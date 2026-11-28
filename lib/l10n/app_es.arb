@@ -122,6 +122,16 @@
   "chatsLastThrough": ", por último a través de {name}",
   "chatsLastThroughEnding": ", por último a través de un nodo que termina en {hex}",
   "chatsCameThrough": "{hops, plural, one{Llegó a través de {hops} repetidor{via}} other{Llegó a través de {hops} repetidores{via}}}",
+  "chatsReply": "Responder",
+  "chatsReplyTo": "Respondiendo a {name}",
+  "@chatsReplyTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatsCancelReply": "Cancelar respuesta",
   "chatsReact": "Reaccionar",
   "chatsReactEmoji": "Reaccionar {emoji}",
   "chatsNoSignal": "Sin lectura de señal",
@@ -344,6 +354,11 @@
   "setAbout2": "Unos {distance}",
   "setLowPowerSub": "La ubicación compartida usa GPS equilibrado y se actualiza cada 15 min o tras moverte 200 m. El enlace de radio y el registro de cobertura no cambian.",
   "setWidgetSub": "Desactivado: el widget solo muestra cuántos mensajes hay sin leer. Activado: también muestra el remitente y el texto, visibles para quien tenga el teléfono.",
+  "setWidgetTrack": "Rastrear un nodo",
+  "setWidgetTrackSub": "Ver el estado de un nodo de un vistazo en el widget.",
+  "setWidgetTrackNone": "Ningún nodo seleccionado",
+  "setWidgetTrackTitle": "Rastrear un nodo en el widget",
+  "setWidgetTrackClear": "Sin rastreo",
   "setDemoSub": "Explora la aplicación con una radio y una malla simuladas. No se envía nada y tus mensajes y ajustes no se tocan.",
   "setDevBuild": "Versión de desarrollo • Compañero independiente para mallas",
   "setConnection": "Conexión",
@@ -486,6 +501,7 @@
   "mapDeleteEveryone": "Eliminar para todos",
   "mapDeleted": "Se eliminó \"{name}\".",
   "mapDeleteFailed": "No se pudo eliminar: {error}",
+  "mapAddZoneHere": "Añadir zona aquí",
   "mapUnknown": "desconocido",
   "mapFromThisRadio": "A {distance} de esta radio",
   "mapPositionHeard": "Posición: {position} • Oído: {heard}",
@@ -547,6 +563,18 @@
   "takStatus": "{count, plural, one{Enviando {count} nodo} other{Enviando {count} nodos}}",
   "takProblem": "No se pudo enviar: {error}",
   "takHowTo": "En ATAK, abre Ajustes, luego Preferencias de red, luego Administrar entradas, y añade una entrada UDP en este puerto. Se omiten los nodos sin posición en la última hora.",
+  "takModeLabel": "Modo de envío",
+  "takModePhone": "Este teléfono",
+  "takModeNetwork": "Red local",
+  "takLanConsentBody": "El nombre y la última posición de cada nodo visible se envían cada 30 segundos al grupo de multidifusión UDP 239.2.3.1 puerto {port} en la red Wi-Fi local. Cualquier dispositivo en la misma red con ATAK los recibirá. Desactiva esto para dejar de compartir.",
+  "@takLanConsentBody": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "takLanHowTo": "En ATAK, abre Ajustes, luego Preferencias de red, luego Administrar entradas, y añade una entrada UDP Multicast en el grupo 239.2.3.1 y este puerto. El puerto 6969 es el puerto multicast SA estándar de ATAK. Se omiten los nodos sin posición en la última hora.",
   "ndFailed": "Falló: {error}",
   "ndSendFailed": "No se pudo enviar: {error}",
   "ndFieldNote": "Nota de campo",
@@ -809,6 +837,16 @@
   "csDefaultName": "(nombre predeterminado)",
   "csCopyLink": "Copiar enlace",
   "csCopied": "Enlace del canal copiado.",
+  "csNfcWrite": "Escribir etiqueta NFC",
+  "csNfcTitle": "Escribir en etiqueta NFC",
+  "csNfcWaiting": "Acerca una etiqueta NFC a la parte trasera de tu teléfono.",
+  "csNfcDone": "Etiqueta NFC escrita.",
+  "csNfcError": "Error al escribir NFC: {reason}",
+  "@csNfcError": {
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
+  },
   "csKeysWarning": "Este código contiene las claves de cifrado de tus canales. Cualquiera que lo escanee podrá leer y enviar en estos canales.",
   "csReplaceQ": "¿Reemplazar todos los canales?",
   "csAddQ": "¿Añadir canales?",
@@ -1238,6 +1276,8 @@
   "takReceiveStatus": "{count, plural, =0{Escuchando. Aún no hay marcadores.} one{Mostrando {count} marcador} other{Mostrando {count} marcadores}}",
   "takReceiveProblem": "No se pudo escuchar: {error}",
   "takReceiveHowTo": "En ATAK, abre Ajustes, luego Preferencias de red, luego Gestionar salidas, y añade una salida UDP a 127.0.0.1 en este puerto. Los marcadores desaparecen cuando ATAK indica que están caducados.",
+  "takLanReceiveIntro": "Muestra marcadores que ATAK comparte por multidifusión en la red Wi-Fi local, como miembros del equipo y puntos del mapa.",
+  "takLanReceiveHowTo": "En ATAK, abre Ajustes, luego Preferencias de red, luego Gestionar salidas, y añade una salida UDP Multicast al grupo 239.2.3.1 en este puerto. El puerto 6969 es el puerto multicast SA estándar de ATAK. Los marcadores desaparecen cuando ATAK indica que están caducados.",
   "takClear": "Borrar marcadores",
   "takFriendly": "Aliado",
   "takHostile": "Hostil",

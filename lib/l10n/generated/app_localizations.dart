@@ -834,6 +834,24 @@ abstract class AppLocalizations {
   /// **'{hops, plural, one{Came through {hops} relay{via}} other{Came through {hops} relays{via}}}'**
   String chatsCameThrough(int hops, String via);
 
+  /// No description provided for @chatsReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get chatsReply;
+
+  /// No description provided for @chatsReplyTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Replying to {name}'**
+  String chatsReplyTo(String name);
+
+  /// No description provided for @chatsCancelReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel reply'**
+  String get chatsCancelReply;
+
   /// No description provided for @chatsReact.
   ///
   /// In en, this message translates to:
@@ -3018,6 +3036,12 @@ abstract class AppLocalizations {
   /// **'Could not delete: {error}'**
   String mapDeleteFailed(String error);
 
+  /// No description provided for @mapAddZoneHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Add zone here'**
+  String get mapAddZoneHere;
+
   /// No description provided for @mapUnknown.
   ///
   /// In en, this message translates to:
@@ -3383,6 +3407,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In ATAK, open Settings, then Network Preferences, then Manage Inputs, and add a UDP input on this port. Nodes with no position in the last hour are left out.'**
   String get takHowTo;
+
+  /// No description provided for @takModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Send mode'**
+  String get takModeLabel;
+
+  /// No description provided for @takModePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone'**
+  String get takModePhone;
+
+  /// No description provided for @takModeNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Local network'**
+  String get takModeNetwork;
+
+  /// No description provided for @takLanConsentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The name and last position of every mesh node you can see are sent every 30 seconds to UDP multicast group 239.2.3.1 port {port} on your local Wi-Fi network. Any device on the same network running ATAK will receive them. Turn this off to stop sharing.'**
+  String takLanConsentBody(int port);
+
+  /// No description provided for @takLanHowTo.
+  ///
+  /// In en, this message translates to:
+  /// **'In ATAK, open Settings, then Network Preferences, then Manage Inputs, and add a UDP Multicast input on group 239.2.3.1 and this port. Port 6969 is the standard ATAK SA multicast port. Nodes with no position in the last hour are left out.'**
+  String get takLanHowTo;
 
   /// No description provided for @ndFailed.
   ///
@@ -4955,6 +5009,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Channel link copied.'**
   String get csCopied;
+
+  /// No description provided for @csNfcWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write NFC tag'**
+  String get csNfcWrite;
+
+  /// No description provided for @csNfcTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to NFC tag'**
+  String get csNfcTitle;
+
+  /// No description provided for @csNfcWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold an NFC tag near the back of your phone.'**
+  String get csNfcWaiting;
+
+  /// No description provided for @csNfcDone.
+  ///
+  /// In en, this message translates to:
+  /// **'NFC tag written.'**
+  String get csNfcDone;
+
+  /// No description provided for @csNfcError.
+  ///
+  /// In en, this message translates to:
+  /// **'NFC write failed: {reason}'**
+  String csNfcError(String reason);
 
   /// No description provided for @csKeysWarning.
   ///
@@ -7542,6 +7626,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In ATAK, open Settings, then Network Preferences, then Manage Outputs, and add a UDP output to 127.0.0.1 on this port. Markers disappear when ATAK says they are stale.'**
   String get takReceiveHowTo;
+
+  /// No description provided for @takLanReceiveIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows markers that ATAK shares via multicast on your local Wi-Fi network, such as team members and map points.'**
+  String get takLanReceiveIntro;
+
+  /// No description provided for @takLanReceiveHowTo.
+  ///
+  /// In en, this message translates to:
+  /// **'In ATAK, open Settings, then Network Preferences, then Manage Outputs, and add a UDP Multicast output to group 239.2.3.1 on this port. Port 6969 is the standard ATAK SA multicast port. Markers disappear when ATAK says they are stale.'**
+  String get takLanReceiveHowTo;
 
   /// No description provided for @takClear.
   ///
