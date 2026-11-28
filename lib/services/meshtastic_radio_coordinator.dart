@@ -2474,11 +2474,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       unawaited(
         _background.keepAlive(radioName: device.name, reconnecting: true),
       );
-      connection.fail(
-        StateError(
-          'Bluetooth is off. NOTORYX Connect will reconnect to ${device.name} when it is turned back on.',
-        ),
-      );
+      // A plain string, so the message doesn't start with "Bad state:".
+      connection.fail(bluetoothOffMessage(device.name));
       notifyListeners();
       return;
     }
@@ -2512,13 +2509,11 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     final recovered = await _reconnect.keepTrying(
       onWaiting: (next) {
         if (_userDisconnected || _busy || _session != null) return;
-        connection.fail(
-          StateError(
-            'Radio link lost; reconnect gave up after $fastAttempts '
-            'attempts. Last error: ${_reconnect.lastError}. '
-            'Still trying: next try in ${_aboutTime(next)}.',
-          ),
-        );
+        // The raw error (with the radio's address) goes to the connection
+        // log for bug reports; the user sees a plain sentence.
+        final raw = _reconnect.lastError;
+        if (raw != null) connectionLog.add('reconnect gave up: $raw');
+        connection.fail(giveUpMessage(device.name, fastAttempts, next));
         notifyListeners();
       },
     );
@@ -2535,6 +2530,19 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       unawaited(_background.release());
     }
   }
+
+  /// What the user sees while Bluetooth is off and a reconnect is waiting.
+  @visibleForTesting
+  static String bluetoothOffMessage(String radioName) =>
+      'Bluetooth is off. NOTORYX Connect will reconnect to $radioName when it is turned back on.';
+
+  /// What the user sees after the fast reconnect tries give up and the slow
+  /// ones take over. Plain words only: no exception text or radio address.
+  /// Keeps "gave up" so the connection doctor still recognises it.
+  @visibleForTesting
+  static String giveUpMessage(String radioName, int attempts, Duration next) =>
+      "Can't reach $radioName. Reconnect gave up after $attempts tries; "
+      'it may be off or out of range. Still trying: next try in ${_aboutTime(next)}.';
 
   static String _aboutTime(Duration d) => d.inSeconds < 60
       ? '${d.inSeconds} s'
