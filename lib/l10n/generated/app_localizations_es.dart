@@ -1836,6 +1836,9 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get mapAddZoneHere => 'Añadir zona aquí';
+
+  @override
   String get mapUnknown => 'desconocido';
 
   @override
@@ -2053,6 +2056,24 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get takHowTo =>
       'En ATAK, abre Ajustes, luego Preferencias de red, luego Administrar entradas, y añade una entrada UDP en este puerto. Se omiten los nodos sin posición en la última hora.';
+
+  @override
+  String get takModeLabel => 'Modo de envío';
+
+  @override
+  String get takModePhone => 'Este teléfono';
+
+  @override
+  String get takModeNetwork => 'Red local';
+
+  @override
+  String takLanConsentBody(int port) {
+    return 'El nombre y la última posición de cada nodo visible se envían cada 30 segundos al grupo de multidifusión UDP 239.2.3.1 puerto $port en la red Wi-Fi local. Cualquier dispositivo en la misma red con ATAK los recibirá. Desactiva esto para dejar de compartir.';
+  }
+
+  @override
+  String get takLanHowTo =>
+      'En ATAK, abre Ajustes, luego Preferencias de red, luego Administrar entradas, y añade una entrada UDP Multicast en el grupo 239.2.3.1 y este puerto. El puerto 6969 es el puerto multicast SA estándar de ATAK. Se omiten los nodos sin posición en la última hora.';
 
   @override
   String ndFailed(String error) {
@@ -2994,6 +3015,24 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get csCopied => 'Enlace del canal copiado.';
+
+  @override
+  String get csNfcWrite => 'Escribir etiqueta NFC';
+
+  @override
+  String get csNfcTitle => 'Escribir en etiqueta NFC';
+
+  @override
+  String get csNfcWaiting =>
+      'Acerca una etiqueta NFC a la parte trasera de tu teléfono.';
+
+  @override
+  String get csNfcDone => 'Etiqueta NFC escrita.';
+
+  @override
+  String csNfcError(String reason) {
+    return 'Error al escribir NFC: $reason';
+  }
 
   @override
   String get csKeysWarning =>
@@ -4565,6 +4604,14 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get takReceiveHowTo =>
       'En ATAK, abre Ajustes, luego Preferencias de red, luego Gestionar salidas, y añade una salida UDP a 127.0.0.1 en este puerto. Los marcadores desaparecen cuando ATAK indica que están caducados.';
+
+  @override
+  String get takLanReceiveIntro =>
+      'Muestra marcadores que ATAK comparte por multidifusión en la red Wi-Fi local, como miembros del equipo y puntos del mapa.';
+
+  @override
+  String get takLanReceiveHowTo =>
+      'En ATAK, abre Ajustes, luego Preferencias de red, luego Gestionar salidas, y añade una salida UDP Multicast al grupo 239.2.3.1 en este puerto. El puerto 6969 es el puerto multicast SA estándar de ATAK. Los marcadores desaparecen cuando ATAK indica que están caducados.';
 
   @override
   String get takClear => 'Borrar marcadores';
