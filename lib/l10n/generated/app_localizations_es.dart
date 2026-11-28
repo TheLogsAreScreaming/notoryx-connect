@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -6161,6 +6162,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chatsNewChat => 'Nuevo chat';
 
   @override
+  String get chatsPinnedSection => 'Fijados';
+
+  @override
   String get chatsChannelsSection => 'Canales';
 
   @override
@@ -6275,8 +6279,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           '$count dispositivos cercanos no son radios Meshtastic, así que están ocultos.',
-      one:
-          '1 dispositivo cercano no es una radio Meshtastic, así que está oculto.',
+      one: '1 dispositivo cercano no es una radio Meshtastic, así que está oculto.',
     );
     return '$_temp0';
   }
