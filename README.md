@@ -33,7 +33,7 @@ NOTORYX Connect pairs your phone with a radio over Bluetooth, Wi-Fi or USB so yo
 
 <sub>Screenshots show the default BLACKOUT theme (and Bare Beauty, the light theme), rendered from the app's built-in demo mode: a pretend radio and mesh with made-up names, not a live radio. Map tiles need the internet, so the base map is blank in these renders.</sub>
 
-> **Status (2026-11-23):** the latest release is **v1.0.0-beta.46** (version 1.0.0, build 50). It is a test beta. Recent betas were checked on one phone (a Samsung Galaxy A15) with one radio (a Seeed T1000-E running Meshtastic firmware). Drive recording was checked parked on that phone (beta.39) but not yet on a real drive, and its optional two-way check is not yet tested over the air. Many features (USB, Wi-Fi, two-way ATAK, MQTT proxy, remote admin, offline map files, trail routing, SOS relay, Windows and macOS builds) have automated tests but have not yet been checked on a range of phones, radios and firmware versions. Don't rely on it as your only way to call for help. Please [report issues](../../issues).
+> **Status (28 November 2026):** the latest release is **v1.0.0-beta.54** (version 1.0.0, build 68). It is a test beta. Recent betas were checked on one phone (a Samsung Galaxy A15) with one radio (a Seeed T1000-E running Meshtastic firmware). Many features (USB, Wi-Fi, MQTT proxy, remote admin, offline map files, trail routing, SOS relay, Windows and macOS builds) have automated tests but have not yet been checked on a range of phones, radios and firmware versions. Don't rely on it as your only way to call for help. Please [report issues](../../issues).
 
 ## Download
 
@@ -85,10 +85,11 @@ The app has five tabs: **Home**, **Chats**, **Nodes**, **Map** and **More**. **M
 ### Messaging
 - Channel and direct messages with delivery receipts that say whether the radio proved delivery, and hop count, signal and relay on each message.
 - Offline queue, **forward** and **send later**, a draft kept for each conversation, and an airtime estimate while you type.
-- Emoji reactions (tap a message), replies, @mentions, pinned messages, unread markers and date dividers.
+- Emoji reactions (tap a message), **swipe-to-reply** (right on incoming, left on outgoing) with a quoted preview bar, @mentions, pinned messages, unread markers and date dividers.
+- **Signing indicator** on message bubbles: a lock for PKI-encrypted messages, a shield for signed-but-not-encrypted ones (firmware 2.8+).
 - Search across all saved messages. Chat history is kept in an on-phone database, separately for each radio, and can be **encrypted**.
 - Reply from the notification. **Ignore** or **mute** nodes, hide words you choose, and get a warning when a node's name looks like another's. An SOS reply from a trip contact is never missed.
-- **SALUTE** and **9-Line** report forms, check-in and assistance templates, and **Bot Mode** with quiet hours, rate limits and loop protection.
+- **SALUTE** and **9-Line** report forms, check-in and assistance templates, and **Bot Mode** with quiet hours, rate limits and loop protection; use `{hops}`, `{hops_emoji}` and `{snr}` in the reply template.
 - **SARNEG code words** (More → Tools → SARNEG code word): send grid references, frequencies and times as letters instead of digits. Your team agrees on a 10-letter word with no repeated letter (with BLACKHORSE, `[SARNEG] LRs KSAC` reads as 17S 4823); the app warns when you pick a widely published word like that one. A SARNEG button in the message box codes the numbers before you press Send, and a received `[SARNEG]` message gets a tap-to-decode line. Share the word by QR code or text, and set a different word for given days. The word stays hidden until you tap to show it, the hand encoder and the clipboard clear themselves after a minute, and Android blocks screenshots of the SARNEG screen. The same format works in every NOTORYX app that has SARNEG. It keeps numbers away from a casual listener; it is **not encryption**.
 - Optional **community moderation** (off by default): report spam, see a Flagged label on banned nodes, and appeal a ban on your own node.
 
@@ -99,6 +100,7 @@ The app has five tabs: **Home**, **Chats**, **Nodes**, **Map** and **More**. **M
 - **Live Traffic map** that animates heard packets hop by hop, **range rings** around your radio, and one shared pin for nodes at the same spot.
 - **NodeVault:** every node your radios have heard, with favorites, a favorites-only filter, a **node journal** (notes and tags), telemetry charts, signal history, neighbors and node-key change alerts.
 - **Traceroute** with SNR for each hop, shown on the map, plus a **network diagram** and **mesh health** (channel use and airtime).
+- **Traceroutes to this radio:** your node page shows traceroutes other nodes ran to your radio, with relay names and SNR for each hop.
 - Map with node positions, waypoints, rally points and routes, a coverage heatmap, and nodes your radio has forgotten. The map can also be read as a list for screen readers.
 - **Place search**, a **topo map** and a line-of-sight **link planner** (Open-Meteo elevation).
 - **Trail routing:** plan walking routes with no signal, over trails you download beforehand from OpenStreetMap (the download sends the area's bounds to the Overpass service).
@@ -110,7 +112,7 @@ The app has five tabs: **Home**, **Chats**, **Nodes**, **Map** and **More**. **M
 - Connect over **Bluetooth**, **Wi-Fi** or **USB**, with a firmware version check, saved radios and a Disconnect button.
 - Every config section and module can be edited through a generated form. Settings the radio can't use are greyed out with the reason, and every save is verified with a fresh read from the same radio.
 - **Remote admin** of other nodes you hold the admin key for.
-- Share and import channels as `meshtastic.org/e/#` links or QR codes.
+- Share and import channels as `meshtastic.org/e/#` links, QR codes or NFC tags; **write a channel URL to an NFC tag** so anyone who taps it imports the channel.
 - **Encrypted radio settings backup** (AES-256-GCM, PBKDF2 with 600,000 iterations), identity key backup, and a checklist for moving to a new radio.
 
 ### Field tools and integrations
@@ -121,11 +123,12 @@ The app has five tabs: **Home**, **Chats**, **Nodes**, **Map** and **More**. **M
 - Deployment checklist, offline checklists, battery runtime estimate and an RSSI field reference.
 - **Timeline** of messages, new nodes, signal changes and waypoints in one feed, and **automations**: rules that send a message, alert you or change channel when something happens.
 - Local alerts on the phone: low battery, new nodes, favorites going quiet, and changes in the mesh.
-- **Two-way ATAK** (asks before sharing positions) with map markers, and an **MQTT client proxy**.
+- **Two-way ATAK** (asks before sharing positions) with map markers, battery level, position accuracy, hop count and SNR in CoT events; local network multicast mode sends CoT to any ATAK device on the same Wi-Fi. **MQTT client proxy**.
+- **Support report** (More → Tools → Support report): a redacted diagnostic log for bug reports.
 - Low-power field mode and a background connection service on Android.
 
 ### Privacy, backups and look
-- No account, no analytics, no ads and no NOTORYX servers. **More → Settings → Privacy & data** lists what's stored and sent, and can delete chat history or all phone data.
+- No account, no analytics, no ads and no NOTORYX servers. **More → Settings → Privacy & data** lists what's stored and sent ("What leaves this phone"), and can delete chat history or all phone data.
 - Optional **app lock**, and an **encrypted phone data backup** of chats, NodeVault, waypoints, field records and settings.
 - Five themes: **BLACKOUT** (the default: matte black, charcoal, steel and frost, with color kept only for status like good signal, warnings and SOS), Blaze, Bare Beauty (light), Okabe-Ito (color-blind safe) and Night Ops (dim reds for low light). An optional second theme for when the phone is in dark mode, and a custom background. Glass cards, Inter type, and side tabs on tablets.
 - In English, Spanish, French and German (follows the phone language; translations are unreviewed). Layouts hold up with large text and screen readers ([accessibility audit](docs/ACCESSIBILITY_AUDIT.md)).
