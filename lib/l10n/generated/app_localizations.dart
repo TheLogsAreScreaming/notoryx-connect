@@ -10177,6 +10177,12 @@ abstract class AppLocalizations {
   /// **'New chat'**
   String get chatsNewChat;
 
+  /// No description provided for @chatsPinnedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get chatsPinnedSection;
+
   /// No description provided for @chatsChannelsSection.
   ///
   /// In en, this message translates to:

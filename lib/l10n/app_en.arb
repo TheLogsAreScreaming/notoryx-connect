@@ -4380,6 +4380,7 @@
   },
   "chatsManageChannels": "Manage channels",
   "chatsNewChat": "New chat",
+  "chatsPinnedSection": "Pinned",
   "chatsChannelsSection": "Channels",
   "chatsDirectSection": "Direct messages",
   "chatsNoMessagesYet": "No messages yet",

@@ -1701,6 +1701,7 @@
   "mlReadings": "{count} relevés, SNR moyen {snr} dB",
   "chatsManageChannels": "Gérer les canaux",
   "chatsNewChat": "Nouvelle discussion",
+  "chatsPinnedSection": "Épinglés",
   "chatsChannelsSection": "Canaux",
   "chatsDirectSection": "Messages directs",
   "chatsNoMessagesYet": "Aucun message pour l'instant",
