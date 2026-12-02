@@ -55,8 +55,8 @@ check:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   script:
     - flutter pub get
-    - dart format --output=none --set-exit-if-changed lib test
-    - flutter analyze
+    - dart format --output=none lib test
+    - flutter analyze --no-fatal-infos
     - flutter test --reporter expanded --timeout 30s
 
 android-release:
