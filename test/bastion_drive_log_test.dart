@@ -115,6 +115,40 @@ void main() {
       expect(await log.observe(packet(), fix(), now), isFalse);
     });
 
+    test('a paused drive saves nothing and carries on with the same radio', () async {
+      final log = await started();
+      final trip = log.current!.id;
+      expect(await log.observe(packet(id: 1), fix(), now), isTrue);
+      log.pause();
+      expect((log.recording, log.paused), (false, true));
+      expect(await log.observe(packet(id: 2, from: 0x77), fix(), now), isFalse);
+      expect(await log.addFix(fix()), isFalse);
+
+      final resumed = await log.start(42, now: now.add(const Duration(minutes: 3)));
+      expect(resumed.id, trip);
+      expect((log.recording, log.paused, log.trips.length), (true, false, 1));
+      expect(await log.observe(packet(id: 3, from: 0x77), fix(), now), isTrue);
+      expect(log.samples.map((s) => s.trip).toSet(), {trip});
+    });
+
+    test('another radio ends the paused drive and starts its own', () async {
+      final log = await started();
+      final first = log.current!.id;
+      log.pause();
+      final second = await log.start(7, now: now.add(const Duration(minutes: 1)));
+      expect(second.id, isNot(first));
+      expect(log.trips.firstWhere((t) => t.id == first).ended, isNotNull);
+      expect(log.recording, isTrue);
+    });
+
+    test('stop finishes a paused drive', () async {
+      final log = await started();
+      log.pause();
+      await log.stop(now: now.add(const Duration(minutes: 2)));
+      expect((log.current, log.paused), (null, false));
+      expect(log.trips.single.ended, now.add(const Duration(minutes: 2)));
+    });
+
     test('a drive cannot be deleted while it runs', () async {
       final log = await started();
       expect(() => log.deleteTrip(log.current!.id), throwsStateError);
@@ -185,7 +219,27 @@ void main() {
     setUp(() async => dir = await Directory.systemTemp.createTemp('drives'));
     tearDown(() => dir.delete(recursive: true));
 
-    test('trips and samples survive a restart; a drive left running is closed', () async {
+    test('a drive cut off by a closed app resumes when reopened soon after', () async {
+      final path = '${dir.path}/drives.db';
+      final log = BastionDriveLog();
+      await log.load(factory: databaseFactoryFfi, path: path);
+      await log.start(42, name: 'Ridge road', now: now);
+      await log.observe(packet(), fix(), now);
+      // No stop: the app was killed mid-drive.
+
+      final reopened = BastionDriveLog();
+      await reopened.load(factory: databaseFactoryFfi, path: path, now: now.add(const Duration(minutes: 20)));
+      expect((reopened.paused, reopened.recording), (true, false));
+      expect(reopened.current!.name, 'Ridge road');
+
+      await reopened.start(42, now: now.add(const Duration(minutes: 21)));
+      expect(reopened.recording, isTrue);
+      expect(reopened.trips, hasLength(1));
+      expect(await reopened.observe(packet(id: 9, from: 0x66), fix(), now), isTrue);
+      expect(reopened.samples, hasLength(2));
+    });
+
+    test('trips and samples survive a restart; an old drive left running is closed', () async {
       final path = '${dir.path}/drives.db';
       final log = BastionDriveLog();
       await log.load(factory: databaseFactoryFfi, path: path);
@@ -195,8 +249,9 @@ void main() {
       // No stop: the app was killed mid-drive.
 
       final reopened = BastionDriveLog();
-      await reopened.load(factory: databaseFactoryFfi, path: path);
+      await reopened.load(factory: databaseFactoryFfi, path: path, now: now.add(const Duration(hours: 7)));
       expect(reopened.recording, isFalse);
+      expect(reopened.paused, isFalse);
       expect(reopened.trips.single.name, 'Ridge road');
       expect(reopened.trips.single.ended, now.add(const Duration(seconds: 5)));
       expect(reopened.samples.map((s) => s.hops), [HopClass.direct, HopClass.unknown]);
