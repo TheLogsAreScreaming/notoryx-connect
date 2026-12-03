@@ -8,6 +8,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'drive_driving_view.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'services/bastion_coverage_grid.dart';
 import 'services/bastion_drive_check.dart';
@@ -178,6 +179,22 @@ class _DrivePageState extends State<DrivePage> {
   Future<void> _stop() => _run(() => widget.radio.setCoverageRecording(false));
 
   Future<void> _resume() => _run(() => widget.radio.setCoverageRecording(true));
+
+  void _openDrivingView() => unawaited(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DrivingView(radio: widget.radio, log: log),
+      ),
+    ),
+  );
+
+  /// Moves the map back to the latest position and, while a drive runs,
+  /// keeps following it.
+  void _recenter(LatLng to) {
+    if (!_mapReady) return;
+    _map.move(to, _map.camera.zoom);
+    if (log.current != null) setState(() => _follow = true);
+  }
 
   Future<void> _rename(DriveTrip trip) async {
     final name = await showDialog<String>(
@@ -372,6 +389,13 @@ class _DrivePageState extends State<DrivePage> {
                 icon: const Icon(Icons.stop),
                 label: Text(l.drvStop),
               ),
+              const SizedBox(height: NxSpace.xs),
+              OutlinedButton.icon(
+                key: const ValueKey('drive-driving-view'),
+                onPressed: _openDrivingView,
+                icon: const Icon(Icons.speed),
+                label: Text(l.drvDrivingView),
+              ),
             ] else ...[
               TextField(
                 key: const ValueKey('drive-name'),
@@ -423,6 +447,7 @@ class _DrivePageState extends State<DrivePage> {
         if (_relayed) HopClass.relayed,
       },
     );
+    final opacity = log.squareOpacity;
     final trail = [
       for (final p in log.pointsOf(trip.id)) LatLng(p.latitude, p.longitude),
     ];
@@ -488,10 +513,12 @@ class _DrivePageState extends State<DrivePage> {
                             LatLng(c.north, c.east),
                             LatLng(c.south, c.east),
                           ],
-                          color: colour(
+                          color: colour(c.band).withValues(
+                            alpha: (0.2 + 0.4 * c.density) * opacity,
+                          ),
+                          borderColor: colour(
                             c.band,
-                          ).withValues(alpha: 0.2 + 0.4 * c.density),
-                          borderColor: colour(c.band),
+                          ).withValues(alpha: opacity),
                           borderStrokeWidth: 1,
                           label: c.meanSnr.toStringAsFixed(0),
                           labelStyle: TextStyle(
@@ -537,6 +564,35 @@ class _DrivePageState extends State<DrivePage> {
                         ),
                       ),
                     ],
+                  ),
+                ],
+              ),
+            ),
+          if (spots.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: NxSpace.md),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      label: l.drvOpacity,
+                      child: Slider(
+                        key: const ValueKey('drive-opacity'),
+                        value: opacity,
+                        min: BastionDriveLog.minSquareOpacity,
+                        divisions: 9,
+                        label: '${(opacity * 100).round()}%',
+                        onChanged: (v) =>
+                            unawaited(log.setSquareOpacity(v, save: false)),
+                        onChangeEnd: (v) => unawaited(log.setSquareOpacity(v)),
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('drive-recenter'),
+                    onPressed: () => _recenter(spots.last),
+                    icon: const Icon(Icons.my_location),
+                    label: Text(l.drvRecenter),
                   ),
                 ],
               ),
