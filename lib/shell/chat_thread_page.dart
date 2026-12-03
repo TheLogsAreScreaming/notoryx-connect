@@ -270,6 +270,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   static const _forwardAction = '\u0000forward';
   static const _reportAction = '\u0000report';
   static const _replyAction = '\u0000reply';
+  static const _resendAction = '\u0000resend';
   static const _reactionChoices = ['👍', '❤️', '😂', '😮', '😢', '✅', '🙏'];
 
   /// The delivery state, plus what the radio said about the receipt.
@@ -358,6 +359,13 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
               title: Text(l.chatsDeleteQueued),
               onTap: () => Navigator.pop(context, _deleteQueuedAction),
             ),
+          if (message.deliveryState == BastionDeliveryState.failed && message.direction == BastionMessageDirection.outgoing)
+            ListTile(
+              key: const ValueKey('chat-resend'),
+              leading: const Icon(Icons.refresh),
+              title: Text(l.chatsResend),
+              onTap: () => Navigator.pop(context, _resendAction),
+            ),
           if (message.direction == BastionMessageDirection.incoming)
             ListTile(
               leading: const Icon(Icons.alt_route),
@@ -402,6 +410,12 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     if (choice == null || !mounted) return;
     if (choice == _sendHeldAction) return radio.sendHeld(message.packetId);
     if (choice == _deleteQueuedAction) return radio.deleteQueued(message.packetId);
+    if (choice == _resendAction) return radio.sendText(
+      text: message.text,
+      destination: message.to,
+      channel: message.channel,
+      replyId: message.replyId,
+    );
     if (choice == _pinAction) return _togglePin(message);
     if (choice == _replyAction) { setState(() => _replyingTo = message); return; }
     if (choice == _forwardAction) return _forward(message);
@@ -498,6 +512,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       else if (message.viaMqtt) l.chatsViaMqtt
       else if (!outgoing)
         if (_hopsLabel(context, message.hops) case final hops?) hops,
+      if (!outgoing && !message.viaMqtt && !message.replayed && message.rxSnr != null)
+        'SNR ${message.rxSnr!.toStringAsFixed(1)} dB',
     ].join(' • ');
     return Align(
       alignment: outgoing ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
