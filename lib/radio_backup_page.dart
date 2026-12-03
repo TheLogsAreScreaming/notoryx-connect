@@ -7,6 +7,7 @@ import 'services/bastion_encrypted_backup.dart';
 import 'services/bastion_identity_key.dart';
 import 'services/bastion_radio_backup.dart';
 import 'services/meshtastic_radio_coordinator.dart';
+import 'theme/notoryx_tokens.dart';
 
 Future<String> _encryptBackup((String, String) input) =>
     BastionEncryptedBackup().encrypt(input.$1, input.$2);
@@ -201,7 +202,7 @@ class _RadioBackupPageState extends State<RadioBackupPage> {
     canPop: !_busy,
     child: Scaffold(
     appBar: AppBar(title: Text(l.rbTitle)),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
+    body: ListView(padding: const EdgeInsets.all(16).safeBottom(context), children: [
       Text(l.rbIntro),
       const SizedBox(height: 16),
       TextField(controller: _password, obscureText: true, enableSuggestions: false,

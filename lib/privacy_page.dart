@@ -11,6 +11,7 @@ import 'services/bastion_phone_backup.dart';
 import 'services/bastion_tile_cache.dart';
 import 'services/meshtastic_connection_controller.dart';
 import 'services/meshtastic_radio_coordinator.dart';
+import 'theme/notoryx_tokens.dart';
 
 /// What the app stores and sends, and controls to delete phone data.
 class PrivacyPage extends StatefulWidget {
@@ -106,7 +107,7 @@ class _PrivacyPageState extends State<PrivacyPage> {
     canPop: !_busy,
     child: Scaffold(
       appBar: AppBar(title: Text(l.pvTitle)),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: const EdgeInsets.all(16).safeBottom(context), children: [
         Text(l.pvIntro),
         const SizedBox(height: 12),
         Card(child: ListTile(

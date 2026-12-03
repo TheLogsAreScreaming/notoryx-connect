@@ -11,6 +11,7 @@ import 'services/app_exit.dart';
 import 'services/bastion_phone_backup.dart';
 import 'services/meshtastic_connection_controller.dart';
 import 'services/meshtastic_radio_coordinator.dart';
+import 'theme/notoryx_tokens.dart';
 
 Future<String> _encrypt((String, String) input) =>
     BastionPhoneBackup.encryption.encrypt(input.$1, input.$2);
@@ -145,7 +146,7 @@ class _PhoneBackupPageState extends State<PhoneBackupPage> {
     canPop: !_busy,
     child: Scaffold(
       appBar: AppBar(title: Text(l.pbTitle)),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: const EdgeInsets.all(16).safeBottom(context), children: [
         Text(l.pbIntro),
         const SizedBox(height: 16),
         TextField(controller: _password, obscureText: true, enableSuggestions: false,
