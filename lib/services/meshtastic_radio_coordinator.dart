@@ -778,7 +778,11 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         notifyListeners();
         throw StateError(problem);
       }
-      await BastionDriveLog.instance.start(_localNodeNum!, name: tripName);
+      await BastionDriveLog.instance.start(
+        _localNodeNum!,
+        name: tripName,
+        settings: driveSettings,
+      );
       try {
         _coverageLocation = _location.watch(background: true).listen(
           (fix) {
@@ -1116,6 +1120,25 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     final sorted = bySlot.values.toList()
       ..sort((a, b) => a.index.compareTo(b.index));
     return List.unmodifiable(sorted);
+  }
+
+  /// What a drive records about the radio: region, preset, frequency slot
+  /// and the primary channel's name. Null before the radio has sent them.
+  DriveRadioSettings? get driveSettings {
+    final lora = loraConfig;
+    final primary = channelMetadata.where((c) => c.index == 0).firstOrNull;
+    if (lora == null && primary == null) return null;
+    final preset = lora == null
+        ? null
+        : lora.usePreset
+        ? MqttProxyConfig.presetChannelName(lora.modemPreset)
+        : 'Custom';
+    return DriveRadioSettings(
+      region: lora?.region.name,
+      preset: preset,
+      slot: lora?.channelNum,
+      channel: primary == null || primary.name.isEmpty ? preset : primary.name,
+    );
   }
 
   /// The radio's current LoRa settings, from the latest config it sent.

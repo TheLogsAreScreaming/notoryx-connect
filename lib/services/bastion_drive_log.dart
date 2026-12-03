@@ -44,6 +44,7 @@ class DriveTrip {
     required this.started,
     this.ended,
     this.radio,
+    this.settings,
   });
 
   final int id;
@@ -52,7 +53,21 @@ class DriveTrip {
   final DateTime? ended;
   final int? radio;
 
+  /// The radio settings the drive was recorded on; null for drives saved
+  /// before they were kept.
+  final DriveRadioSettings? settings;
+
   bool get running => ended == null;
+
+  /// This trip with a new [name] or [ended] time.
+  DriveTrip copyWith({String? name, DateTime? ended}) => DriveTrip(
+    id: id,
+    name: name ?? this.name,
+    started: started,
+    ended: ended ?? this.ended,
+    radio: radio,
+    settings: settings,
+  );
 
   Map<String, Object?> toRow() => {
     'id': id,
@@ -60,6 +75,7 @@ class DriveTrip {
     'started': started.toUtc().toIso8601String(),
     'ended': ended?.toUtc().toIso8601String(),
     'radio': radio,
+    ...DriveRadioSettings.row(settings),
   };
 
   static DriveTrip fromRow(Map<String, Object?> r) => DriveTrip(
@@ -68,7 +84,71 @@ class DriveTrip {
     started: DateTime.parse(r['started']! as String),
     ended: r['ended'] == null ? null : DateTime.parse(r['ended']! as String),
     radio: r['radio'] as int?,
+    settings: DriveRadioSettings.fromJson(r),
   );
+}
+
+/// The radio settings a drive was recorded on, so drives on different
+/// settings can be told apart. Any part may be unknown.
+@immutable
+class DriveRadioSettings {
+  const DriveRadioSettings({this.region, this.preset, this.slot, this.channel});
+
+  /// Region code, such as "US" or "EU_868".
+  final String? region;
+
+  /// Modem preset, such as "LongFast", or "Custom" for custom LoRa settings.
+  final String? preset;
+
+  /// Frequency slot; 0 means the radio picks it from the channel name.
+  final int? slot;
+
+  /// The primary channel's name.
+  final String? channel;
+
+  bool get isEmpty =>
+      region == null && preset == null && slot == null && channel == null;
+
+  /// Database columns for [s], all null when unknown.
+  static Map<String, Object?> row(DriveRadioSettings? s) => {
+    'region': s?.region,
+    'preset': s?.preset,
+    'slot': s?.slot,
+    'channel': s?.channel,
+  };
+
+  /// For drive files: only the known parts.
+  Map<String, Object?> toJson() => {
+    for (final e in row(this).entries)
+      if (e.value != null) e.key: e.value,
+  };
+
+  /// Reads settings from a database row or a drive file, ignoring anything
+  /// out of range. Null when nothing is known.
+  static DriveRadioSettings? fromJson(Object? json) {
+    if (json is! Map) return null;
+    String? text(Object? v) =>
+        v is String && v.trim().isNotEmpty && v.length <= 40 ? v.trim() : null;
+    final slot = json['slot'];
+    final s = DriveRadioSettings(
+      region: text(json['region']),
+      preset: text(json['preset']),
+      slot: slot is int && slot >= 0 && slot <= 10000 ? slot : null,
+      channel: text(json['channel']),
+    );
+    return s.isEmpty ? null : s;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is DriveRadioSettings &&
+      other.region == region &&
+      other.preset == preset &&
+      other.slot == slot &&
+      other.channel == channel;
+
+  @override
+  int get hashCode => Object.hash(region, preset, slot, channel);
 }
 
 /// One packet heard during a drive. The position is always the phone's,
@@ -239,7 +319,12 @@ class DriveSummary {
 abstract interface class DriveLogStore {
   Future<List<DriveTrip>> trips();
   Future<List<DriveSample>> samples();
-  Future<int> addTrip(String name, DateTime started, int? radio);
+  Future<int> addTrip(
+    String name,
+    DateTime started,
+    int? radio, {
+    DriveRadioSettings? settings,
+  });
   Future<void> endTrip(int id, DateTime ended);
   Future<void> addSamples(List<DriveSample> samples);
   Future<void> deleteTrip(int id);
@@ -261,9 +346,22 @@ class MemoryDriveLogStore implements DriveLogStore {
   @override
   Future<List<DriveSample>> samples() async => List.of(_samples);
   @override
-  Future<int> addTrip(String name, DateTime started, int? radio) async {
+  Future<int> addTrip(
+    String name,
+    DateTime started,
+    int? radio, {
+    DriveRadioSettings? settings,
+  }) async {
     final id = _next++;
-    _trips.add(DriveTrip(id: id, name: name, started: started, radio: radio));
+    _trips.add(
+      DriveTrip(
+        id: id,
+        name: name,
+        started: started,
+        radio: radio,
+        settings: settings,
+      ),
+    );
     return id;
   }
 
@@ -271,14 +369,7 @@ class MemoryDriveLogStore implements DriveLogStore {
   Future<void> endTrip(int id, DateTime ended) async {
     final i = _trips.indexWhere((t) => t.id == id);
     if (i < 0) return;
-    final t = _trips[i];
-    _trips[i] = DriveTrip(
-      id: t.id,
-      name: t.name,
-      started: t.started,
-      ended: ended,
-      radio: t.radio,
-    );
+    _trips[i] = _trips[i].copyWith(ended: ended);
   }
 
   @override
@@ -302,14 +393,7 @@ class MemoryDriveLogStore implements DriveLogStore {
   Future<void> renameTrip(int id, String name) async {
     final i = _trips.indexWhere((t) => t.id == id);
     if (i < 0) return;
-    final t = _trips[i];
-    _trips[i] = DriveTrip(
-      id: t.id,
-      name: name,
-      started: t.started,
-      ended: t.ended,
-      radio: t.radio,
-    );
+    _trips[i] = _trips[i].copyWith(name: name);
   }
 }
 
@@ -321,7 +405,7 @@ class SqliteDriveLogStore implements DriveLogStore {
   /// The open database, for the soundness check on open.
   Database get database => _db;
 
-  static const schemaVersion = 2;
+  static const schemaVersion = 3;
 
   static Future<SqliteDriveLogStore> open(
     DatabaseFactory factory,
@@ -334,7 +418,8 @@ class SqliteDriveLogStore implements DriveLogStore {
         onCreate: (db, _) async {
           await db.execute(
             'CREATE TABLE trips (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, '
-            'started TEXT NOT NULL, ended TEXT, radio INTEGER)',
+            'started TEXT NOT NULL, ended TEXT, radio INTEGER, '
+            'region TEXT, preset TEXT, slot INTEGER, channel TEXT)',
           );
           await db.execute(
             'CREATE TABLE samples (id INTEGER PRIMARY KEY AUTOINCREMENT, '
@@ -348,6 +433,16 @@ class SqliteDriveLogStore implements DriveLogStore {
         },
         onUpgrade: (db, from, _) async {
           if (from < 2) await _createPoints(db);
+          if (from < 3) {
+            for (final column in [
+              'region TEXT',
+              'preset TEXT',
+              'slot INTEGER',
+              'channel TEXT',
+            ]) {
+              await db.execute('ALTER TABLE trips ADD COLUMN $column');
+            }
+          }
         },
       ),
     );
@@ -376,12 +471,17 @@ class SqliteDriveLogStore implements DriveLogStore {
       DriveSample.fromRow(r),
   ];
   @override
-  Future<int> addTrip(String name, DateTime started, int? radio) =>
-      _db.insert('trips', {
-        'name': name,
-        'started': started.toUtc().toIso8601String(),
-        'radio': radio,
-      });
+  Future<int> addTrip(
+    String name,
+    DateTime started,
+    int? radio, {
+    DriveRadioSettings? settings,
+  }) => _db.insert('trips', {
+    'name': name,
+    'started': started.toUtc().toIso8601String(),
+    'radio': radio,
+    ...DriveRadioSettings.row(settings),
+  });
   @override
   Future<void> endTrip(int id, DateTime ended) => _db.update(
     'trips',
@@ -595,13 +695,7 @@ class BastionDriveLog extends ChangeNotifier {
       for (final t in open) {
         final end = _lastActivity(t);
         await _store.endTrip(t.id, end);
-        _trips[_trips.indexOf(t)] = DriveTrip(
-          id: t.id,
-          name: t.name,
-          started: t.started,
-          ended: end,
-          radio: t.radio,
-        );
+        _trips[_trips.indexOf(t)] = t.copyWith(ended: end);
       }
       await _importOldReadings();
     } catch (e) {
@@ -686,14 +780,22 @@ class BastionDriveLog extends ChangeNotifier {
     return last;
   }
 
-  /// Starts a new trip for [radio]. Does nothing if one is recording. A
-  /// paused trip of the same radio resumes; one of another radio ends first.
-  Future<DriveTrip> start(int radio, {String? name, DateTime? now}) async {
+  /// Starts a new trip for [radio] on [settings]. Does nothing if one is
+  /// recording. A paused trip of the same radio resumes, unless its known
+  /// settings have changed; any other paused trip ends first.
+  Future<DriveTrip> start(
+    int radio, {
+    String? name,
+    DateTime? now,
+    DriveRadioSettings? settings,
+  }) async {
     if (error != null) throw StateError(error!);
     final open = current;
     if (open != null) {
       if (!_paused) return open;
-      if (open.radio == radio) {
+      final was = open.settings;
+      if (open.radio == radio &&
+          (was == null || settings == null || was == settings)) {
         _paused = false;
         _radio = radio;
         _lastLogged.clear();
@@ -712,8 +814,14 @@ class BastionDriveLog extends ChangeNotifier {
     final label = name?.trim().isNotEmpty == true
         ? name!.trim()
         : _defaultName(at.toLocal());
-    final id = await _store.addTrip(label, at, radio);
-    final trip = DriveTrip(id: id, name: label, started: at, radio: radio);
+    final id = await _store.addTrip(label, at, radio, settings: settings);
+    final trip = DriveTrip(
+      id: id,
+      name: label,
+      started: at,
+      radio: radio,
+      settings: settings,
+    );
     _trips.add(trip);
     _radio = radio;
     _lastLogged.clear();
@@ -745,13 +853,7 @@ class BastionDriveLog extends ChangeNotifier {
     if (running == null) return;
     final at = (now ?? DateTime.now()).toUtc();
     final i = _trips.indexOf(running);
-    _trips[i] = DriveTrip(
-      id: running.id,
-      name: running.name,
-      started: running.started,
-      ended: at,
-      radio: running.radio,
-    );
+    _trips[i] = running.copyWith(ended: at);
     notifyListeners();
     try {
       await _store.endTrip(running.id, at);
@@ -778,14 +880,7 @@ class BastionDriveLog extends ChangeNotifier {
     final i = _trips.indexWhere((t) => t.id == id);
     if (label.isEmpty || i < 0) return;
     await _store.renameTrip(id, label);
-    final t = _trips[i];
-    _trips[i] = DriveTrip(
-      id: t.id,
-      name: label,
-      started: t.started,
-      ended: t.ended,
-      radio: t.radio,
-    );
+    _trips[i] = _trips[i].copyWith(name: label);
     notifyListeners();
   }
 
@@ -798,11 +893,17 @@ class BastionDriveLog extends ChangeNotifier {
     DateTime? ended,
     required List<DrivePoint> points,
     required List<DriveSample> samples,
+    DriveRadioSettings? settings,
   }) async {
     if (error != null) throw StateError(error!);
     final end =
         ended ?? samples.lastOrNull?.time ?? points.lastOrNull?.time ?? started;
-    final id = await _store.addTrip(name, started.toUtc(), null);
+    final id = await _store.addTrip(
+      name,
+      started.toUtc(),
+      null,
+      settings: settings,
+    );
     final moved = [
       for (final s in samples) DriveSample.fromRow({...s.toRow(), 'trip': id}),
     ];
@@ -828,6 +929,7 @@ class BastionDriveLog extends ChangeNotifier {
       name: name,
       started: started.toUtc(),
       ended: end.toUtc(),
+      settings: settings,
     );
     _trips.add(trip);
     _samples.addAll(moved);
