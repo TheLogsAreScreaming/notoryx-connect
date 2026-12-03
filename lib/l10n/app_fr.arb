@@ -175,6 +175,7 @@
   "chatsMessageChannel": "Écrire sur le canal {n}",
   "chatsMessageNode": "Écrire à {name}",
   "chatsSend": "Envoyer",
+  "chatsResend": "Renvoyer",
   "chatsAirtime": "{used}/{max} · ≈{seconds} s d'émission",
   "chatsQuickReplies": "Réponses rapides",
   "chatsMessages": "Messages",

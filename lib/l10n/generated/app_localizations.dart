@@ -1110,6 +1110,12 @@ abstract class AppLocalizations {
   /// **'Send'**
   String get chatsSend;
 
+  /// No description provided for @chatsResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend'**
+  String get chatsResend;
+
   /// Counter under the message box: bytes used, the limit, and the estimated transmit time.
   ///
   /// In en, this message translates to:

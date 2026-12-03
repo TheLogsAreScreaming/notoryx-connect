@@ -665,6 +665,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chatsSend => 'Senden';
 
   @override
+  String get chatsResend => 'Erneut senden';
+
+  @override
   String chatsAirtime(int used, int max, String seconds) {
     return '$used/$max · ≈$seconds s Sendezeit';
   }

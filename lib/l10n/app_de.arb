@@ -175,6 +175,7 @@
   "chatsMessageChannel": "Nachricht an Kanal {n}",
   "chatsMessageNode": "Nachricht an {name}",
   "chatsSend": "Senden",
+  "chatsResend": "Erneut senden",
   "chatsAirtime": "{used}/{max} · ≈{seconds} s Sendezeit",
   "chatsQuickReplies": "Schnellantworten",
   "chatsMessages": "Nachrichten",
