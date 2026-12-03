@@ -4,6 +4,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'services/local_mesh_discovery_plan.dart';
 import 'services/local_mesh_discovery_observation.dart';
 import 'services/meshtastic_radio_coordinator.dart';
+import 'theme/notoryx_tokens.dart';
 
 /// Read-only discovery planning. Does not connect, transmit or change radio settings.
 class LocalMeshDiscoveryPage extends StatefulWidget {
@@ -31,7 +32,7 @@ class _LocalMeshDiscoveryPageState extends State<LocalMeshDiscoveryPage> {
             if (node.lastHeard != null)
               DiscoveryObservation(nodeNumber: node.num, lastHeard: node.lastHeard!, name: node.displayName, snr: node.snr),
         ]);
-        return ListView(padding: const EdgeInsets.all(16), children: [
+        return ListView(padding: const EdgeInsets.all(16).safeBottom(context), children: [
         Text(l.ldPlanOnly),
         const SizedBox(height: 16),
         Text(l.ldPresets, style: Theme.of(context).textTheme.titleMedium),
