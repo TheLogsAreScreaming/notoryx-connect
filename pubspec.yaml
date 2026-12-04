@@ -43,6 +43,7 @@ dependencies:
   local_auth: 3.0.2
   flutter_secure_storage: 11.2.0
   nfc_manager: ^4.4.0
+  h3_flutter: 0.7.1
 
 dev_dependencies:
   flutter_test:
