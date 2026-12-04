@@ -19,6 +19,7 @@ import 'services/bastion_units.dart';
 import 'services/bastion_app_search.dart';
 import 'services/bastion_geo.dart';
 import 'services/bastion_node_groups.dart';
+import 'services/bastion_coverage_upload.dart';
 import 'services/bastion_drive_log.dart';
 import 'services/bastion_field_log.dart';
 import 'app_lock_gate.dart';
@@ -150,6 +151,8 @@ Future<void> main() async {
   await BastionFieldLog.instance.load();
   // Drives live in their own database; old coverage readings move over once.
   await BastionDriveLog.instance.load();
+  // Only reads the sharing switch; nothing is sent until a drive is uploaded.
+  await BastionCoverageUpload.instance.load();
   await BastionBotGuard.instance.load();
   await BastionAppLock.instance.load();
   await BastionScheduledMessages.instance.load();

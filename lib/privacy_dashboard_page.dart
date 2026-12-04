@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'l10n/generated/app_localizations.dart';
+import 'services/bastion_coverage_upload.dart';
 import 'services/bastion_preferences.dart';
 import 'services/bastion_privacy.dart';
 import 'services/bastion_sentinel.dart';
@@ -51,6 +52,7 @@ class _PrivacyDashboardPageState extends State<PrivacyDashboardPage> {
       linkPreviews: prefs.linkPreviews,
       moderation: SentinelService.instance.enabled,
       tak: BastionTakBridge.instance.enabled,
+      coverage: BastionCoverageUpload.instance.enabled,
       sms: BastionSmsRelay.available ? BastionSmsRelay.instance.enabled : null,
     );
 
@@ -63,6 +65,7 @@ class _PrivacyDashboardPageState extends State<PrivacyDashboardPage> {
           PrivacyThing.mqttProxy => l.pdMqtt,
           PrivacyThing.moderation => l.pdModeration,
           PrivacyThing.webhooks => l.pdWebhooks,
+          PrivacyThing.coverage => l.pdCoverage,
           PrivacyThing.location => l.pdLocation,
           PrivacyThing.tak => l.pdTak,
           PrivacyThing.sms => l.pdSms,
@@ -76,6 +79,7 @@ class _PrivacyDashboardPageState extends State<PrivacyDashboardPage> {
           PrivacyThing.mqttProxy => l.pdMqttSub,
           PrivacyThing.moderation => l.pdModerationSub,
           PrivacyThing.webhooks => l.pdWebhooksSub,
+          PrivacyThing.coverage => l.pdCoverageSub,
           PrivacyThing.location => l.pdLocationSub,
           PrivacyThing.tak => l.pdTakSub,
           PrivacyThing.sms => l.pdSmsSub,

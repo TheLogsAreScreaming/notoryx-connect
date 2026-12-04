@@ -26,6 +26,17 @@ void main() {
     expect(items.firstWhere((i) => i.thing == PrivacyThing.mqttProxy).canSwitch, isTrue);
   });
 
+  test('coverage sharing is listed as off until switched on, and is not switched here', () {
+    PrivacyItem item(bool on) => privacyItems(
+            shareLocation: false, mqttProxy: false, linkPreviews: false, moderation: false, tak: false, coverage: on)
+        .firstWhere((i) => i.thing == PrivacyThing.coverage);
+    expect(privacyItems(shareLocation: false, mqttProxy: false, linkPreviews: false, moderation: false, tak: false)
+        .firstWhere((i) => i.thing == PrivacyThing.coverage).state, PrivacyState.off);
+    expect(item(true).state, PrivacyState.on);
+    expect(item(true).route, PrivacyRoute.internet);
+    expect(item(true).canSwitch, isFalse);
+  });
+
   test('the SMS relay shows only in builds that have it', () {
     final items = privacyItems(
         shareLocation: false, mqttProxy: false, linkPreviews: false, moderation: false, tak: false, sms: true);
