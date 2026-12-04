@@ -14,6 +14,7 @@ enum PrivacyThing {
   mqttProxy,
   moderation,
   webhooks,
+  coverage,
   location,
   tak,
   sms,
@@ -38,6 +39,7 @@ List<PrivacyItem> privacyItems({
   required bool linkPreviews,
   required bool moderation,
   required bool tak,
+  bool coverage = false,
   bool? sms,
 }) {
   PrivacyState s(bool on) => on ? PrivacyState.on : PrivacyState.off;
@@ -50,6 +52,8 @@ List<PrivacyItem> privacyItems({
     PrivacyItem(PrivacyThing.mqttProxy, PrivacyRoute.internet, s(mqttProxy), canSwitch: true),
     PrivacyItem(PrivacyThing.moderation, PrivacyRoute.internet, s(moderation), canSwitch: true),
     const PrivacyItem(PrivacyThing.webhooks, PrivacyRoute.internet, PrivacyState.whenAsked),
+    // Switched on the Drive screen, where it says what is sent first.
+    PrivacyItem(PrivacyThing.coverage, PrivacyRoute.internet, s(coverage)),
     PrivacyItem(PrivacyThing.location, PrivacyRoute.mesh, s(shareLocation), canSwitch: true),
     PrivacyItem(PrivacyThing.tak, PrivacyRoute.otherApps, s(tak)),
     if (sms != null) PrivacyItem(PrivacyThing.sms, PrivacyRoute.otherApps, s(sms), canSwitch: true),

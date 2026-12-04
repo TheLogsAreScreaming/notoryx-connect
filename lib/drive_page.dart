@@ -8,9 +8,11 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'drive_coverage_card.dart';
 import 'drive_driving_view.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'services/bastion_coverage_grid.dart';
+import 'services/bastion_coverage_upload.dart';
 import 'services/bastion_drive_check.dart';
 import 'services/bastion_drive_export.dart';
 import 'services/bastion_drive_log.dart';
@@ -40,6 +42,7 @@ class DrivePage extends StatefulWidget {
     this.tiles = true,
     this.share = shareDriveFile,
     this.pick = pickDriveFile,
+    this.coverage,
   });
 
   /// Opens the share sheet with one file.
@@ -84,6 +87,9 @@ class DrivePage extends StatefulWidget {
 
   final DriveShare share;
   final DrivePick pick;
+
+  /// Defaults to [BastionCoverageUpload.instance].
+  final BastionCoverageUpload? coverage;
 
   @override
   State<DrivePage> createState() => _DrivePageState();
@@ -289,6 +295,8 @@ class _DrivePageState extends State<DrivePage> {
                 if (!shown.running) ...[
                   const SizedBox(height: NxSpace.sm),
                   _exportCard(context, shown),
+                  const SizedBox(height: NxSpace.sm),
+                  DriveCoverageCard(trip: shown, upload: widget.coverage),
                 ],
               ],
               const SizedBox(height: NxSpace.sm),
