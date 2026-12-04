@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:bastion/drive_page.dart';
 import 'package:bastion/generated/meshtastic/mesh.pb.dart' as pb;
 import 'package:bastion/l10n/generated/app_localizations.dart';
+import 'package:bastion/services/bastion_coverage_share.dart';
+import 'package:bastion/services/bastion_coverage_upload.dart';
 import 'package:bastion/services/bastion_drive_log.dart';
 import 'package:bastion/services/bastion_phone_position.dart';
 import 'package:bastion/services/meshtastic_radio_coordinator.dart';
@@ -299,7 +301,11 @@ void main() {
       return log;
     }
 
-    Future<void> show(WidgetTester tester, BastionDriveLog log) async {
+    Future<void> show(
+      WidgetTester tester,
+      BastionDriveLog log, {
+      BastionCoverageUpload? coverage,
+    }) async {
       tester.view.physicalSize = const Size(600, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -311,7 +317,9 @@ void main() {
           theme: NotoryxTheme.build(Brightness.dark),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: DrivePage(radio: radio, log: log, tiles: false),
+          home: DrivePage(radio: radio, log: log, tiles: false,
+            coverage: coverage,
+          ),
         ),
       );
       await tester.pump();
@@ -499,6 +507,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Direct and relayed'), findsOneWidget);
       expect(find.textContaining('http'), findsNothing);
+    });
+
+    testWidgets('asks to upload a drive when it ends, and sends it on yes', (
+      tester,
+    ) async {
+      final sent = <SignedCoverageRequest>[];
+      final log = (await tester.runAsync(loaded))!;
+      final sharing = BastionCoverageUpload(
+        log: log,
+        vault: MemoryCoverageKeyVault(),
+        cellOf: (lat, lon) => 'c${((lon + 80.8) / 0.02).round()}',
+        clock: () => now.add(const Duration(hours: 1)),
+        transport: (url, request) async {
+          sent.add(request);
+          return (status: 200, body: '{"stored":${request.cells}}');
+        },
+      );
+      await tester.runAsync(() async {
+        await sharing.load();
+        await sharing.setEnabled(true);
+        sharing.watchDrives();
+      });
+      await show(tester, log, coverage: sharing);
+      expect(find.byKey(const ValueKey('drive-coverage')), findsOneWidget);
+      await tester.runAsync(() async {
+        await log.start(42, now: now);
+        for (var c = 0; c < 7; c++) {
+          final at = now.add(Duration(minutes: c));
+          await log.observe(
+            pb.MeshPacket(
+              from: 0xa1b2c3d4,
+              id: 100 + c,
+              rxTime: at.millisecondsSinceEpoch ~/ 1000,
+              rxSnr: 5,
+              rxRssi: -92,
+              hopStart: 3,
+              hopLimit: 3,
+            ),
+            PhoneFix(
+              latitude: 35.2,
+              longitude: -80.8 + c * 0.02,
+              time: at,
+              accuracyMeters: 8,
+            ),
+            at,
+          );
+        }
+        await log.stop(now: now.add(const Duration(minutes: 8)));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('coverage-ask')), findsOneWidget);
+      expect(sent, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('coverage-ask-upload')));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      expect(sent, hasLength(1));
+      expect(find.byKey(const ValueKey('coverage-ask')), findsNothing);
     });
   });
 

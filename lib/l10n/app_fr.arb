@@ -2416,6 +2416,14 @@
   "drvCovEraseBody": "Cela supprime toutes les mesures que ce téléphone a envoyées à la carte de couverture. Cette action est irréversible.",
   "drvCovErased": "{count, plural, =0{Rien de vous ne figurait sur la carte.} =1{1 mesure effacée de la carte.} other{{count} mesures effacées de la carte.}}",
   "drvCovEraseFailed": "Impossible d'effacer. Vérifiez votre connexion internet et réessayez.",
+  "drvCovSwitchOnAuto": "Activé. Chaque trajet est envoyé quand il se termine.",
+  "drvCovAuto": "Toujours envoyer à la fin d’un trajet",
+  "drvCovAutoSub": "Pas de question après chaque trajet. Le début et la fin restent exclus.",
+  "drvCovUploadAll": "{count, plural, =1{Envoyer 1 trajet non envoyé} other{Envoyer {count} trajets non envoyés}}",
+  "drvCovAllUploaded": "Terminé. Trajets envoyés : {drives}. Relevés enregistrés : {count}.",
+  "drvCovAskTitle": "Envoyer ce trajet à la carte de couverture ?",
+  "drvCovAskBody": "Le début et la fin du trajet sont exclus.",
+  "drvCovAskUpload": "Envoyer",
   "pdCoverage": "Partage de couverture",
   "pdCoverageSub": "Lorsque vous envoyez un trajet, les zones d'environ 1 km où le maillage a été entendu vont à la carte de couverture NOTORYX. Votre itinéraire et vos positions exactes ne sont jamais envoyés. À activer dans l'écran Trajet."
 }

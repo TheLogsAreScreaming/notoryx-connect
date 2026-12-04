@@ -1,7 +1,7 @@
 /// Sends drives to the NOTORYX coverage map, and erases them again.
 ///
-/// Off until the user switches sharing on. Nothing is sent on its own:
-/// each drive goes only when asked for.
+/// Off until the user switches sharing on. A drive goes when asked for,
+/// or when it ends if the user also chose to always upload.
 library;
 
 import 'dart:async';
@@ -155,6 +155,25 @@ class CoverageUploadResult {
   bool get ok => problem == null;
 }
 
+/// How sending every unsent drive went.
+@immutable
+class CoverageBatchResult {
+  const CoverageBatchResult({this.problem, this.drives = 0, this.stored = 0});
+
+  /// Null unless the map couldn't be reached or refused; the drives left
+  /// stay unsent.
+  final CoverageUploadProblem? problem;
+
+  /// Drives the map took readings from.
+  final int drives;
+
+  /// Hexagon readings the map stored.
+  final int stored;
+}
+
+/// A drive that ended and was sent on its own.
+typedef CoverageAutoUpload = ({int trip, CoverageUploadResult result});
+
 /// When a drive was last sent.
 @immutable
 class CoverageUploadRecord {
@@ -200,6 +219,7 @@ class BastionCoverageUpload extends ChangeNotifier {
   static const enabledKey = 'bastion.coverage.share_enabled';
   static const mapperNameKey = 'bastion.coverage.mapper_name';
   static const uploadsKey = 'bastion.coverage.uploads';
+  static const autoUploadKey = 'bastion.coverage.auto_upload';
 
   /// The map keeps at most this many characters of a mapper name.
   static const mapperNameLength = 32;
@@ -215,6 +235,7 @@ class BastionCoverageUpload extends ChangeNotifier {
   BastionDriveLog get _drives => _log ?? BastionDriveLog.instance;
 
   bool _enabled = false;
+  bool _autoUpload = false;
   String _mapperName = '';
   final _uploads = <int, CoverageUploadRecord>{};
   SimpleKeyPair? _keys;
@@ -222,6 +243,10 @@ class BastionCoverageUpload extends ChangeNotifier {
 
   /// Whether the user switched sharing on. Off until they do.
   bool get enabled => _enabled;
+
+  /// Whether a drive is sent as soon as it ends, without asking. Only
+  /// counts while [enabled].
+  bool get autoUpload => _autoUpload;
 
   /// The name shown beside this phone's uploads on the members map.
   /// Empty means none.
@@ -233,9 +258,83 @@ class BastionCoverageUpload extends ChangeNotifier {
   /// When [trip] was last sent, or null if it never was.
   CoverageUploadRecord? uploadOf(int trip) => _uploads[trip];
 
+  /// Finished drives never sent, oldest first.
+  List<int> get unsentTrips => [
+    for (final t in _drives.trips)
+      if (!t.running && !_uploads.containsKey(t.id)) t.id,
+  ];
+
+  /// The drive that just ended and is waiting for the user to say whether
+  /// to send it. Null when there is none.
+  int? get pendingTrip => _pending;
+  int? _pending;
+
+  /// Hands over [pendingTrip] and forgets it, so it is asked about once.
+  int? takePending() {
+    final trip = _pending;
+    _pending = null;
+    return trip;
+  }
+
+  /// The last drive sent on its own when it ended, and how that went.
+  CoverageAutoUpload? get lastAuto => _lastAuto;
+  CoverageAutoUpload? _lastAuto;
+
+  int? _open;
+  bool _watching = false;
+
+  /// Starts noticing when a drive ends, to send it or ask about it.
+  void watchDrives() {
+    if (_watching) return;
+    _watching = true;
+    _open = _drives.current?.id;
+    _drives.addListener(_onDrives);
+  }
+
+  @override
+  void dispose() {
+    if (_watching) _drives.removeListener(_onDrives);
+    super.dispose();
+  }
+
+  void _onDrives() {
+    final was = _open;
+    _open = _drives.current?.id;
+    if (was == null || was == _open || !_enabled) return;
+    final ended = _drives.trips.where((t) => t.id == was).firstOrNull;
+    if (ended == null || ended.running) return;
+    try {
+      if (draftOf(was).isEmpty) return;
+    } catch (_) {
+      // The grid can't be worked out on this device.
+      return;
+    }
+    if (_autoUpload) {
+      unawaited(_sendEnded(was));
+    } else {
+      _pending = was;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _sendEnded(int trip) async {
+    try {
+      _lastAuto = (trip: trip, result: await uploadTrip(trip));
+    } catch (_) {
+      _lastAuto = (
+        trip: trip,
+        result: const CoverageUploadResult(
+          problem: CoverageUploadProblem.refused,
+        ),
+      );
+    }
+    notifyListeners();
+  }
+
   Future<void> load() async {
     final prefs = SharedPreferencesAsync();
     _enabled = await prefs.getBool(enabledKey) ?? false;
+    _autoUpload = await prefs.getBool(autoUploadKey) ?? false;
     _mapperName = await prefs.getString(mapperNameKey) ?? '';
     _uploads.clear();
     try {
@@ -255,7 +354,14 @@ class BastionCoverageUpload extends ChangeNotifier {
 
   Future<void> setEnabled(bool on) async {
     _enabled = on;
+    if (!on) _pending = null;
     await SharedPreferencesAsync().setBool(enabledKey, on);
+    notifyListeners();
+  }
+
+  Future<void> setAutoUpload(bool on) async {
+    _autoUpload = on;
+    await SharedPreferencesAsync().setBool(autoUploadKey, on);
     notifyListeners();
   }
 
@@ -373,6 +479,39 @@ class BastionCoverageUpload extends ChangeNotifier {
       _busy = false;
       notifyListeners();
     }
+  }
+
+  /// Sends every finished drive that was never sent, oldest first. A
+  /// drive with nothing to send is marked so it isn't tried again. Stops
+  /// at the first drive the map can't be reached for or refuses.
+  Future<CoverageBatchResult> uploadUnsent() async {
+    if (!_enabled) {
+      return const CoverageBatchResult(
+        problem: CoverageUploadProblem.sharingOff,
+      );
+    }
+    var drives = 0, stored = 0;
+    for (final trip in unsentTrips) {
+      final result = await uploadTrip(trip);
+      switch (result.problem) {
+        case null:
+          if (result.stored > 0) drives++;
+          stored += result.stored;
+        case CoverageUploadProblem.nothingToSend:
+          _uploads[trip] = CoverageUploadRecord(time: _clock(), stored: 0);
+          await _saveUploads();
+          notifyListeners();
+        case CoverageUploadProblem.offline || CoverageUploadProblem.refused:
+          return CoverageBatchResult(
+            problem: result.problem,
+            drives: drives,
+            stored: stored,
+          );
+        default:
+          break;
+      }
+    }
+    return CoverageBatchResult(drives: drives, stored: stored);
   }
 
   /// Erases everything this phone's coverage key uploaded. Returns how
