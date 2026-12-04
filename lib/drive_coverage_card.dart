@@ -9,13 +9,14 @@ import 'services/bastion_coverage_upload.dart';
 import 'services/bastion_drive_log.dart';
 import 'theme/notoryx_tokens.dart';
 
-/// Sharing one finished drive with the public coverage map: the switch
-/// that turns sharing on (after saying what is sent), the upload button,
-/// the mapper name and erasing.
+/// Sharing drives with the public coverage map: the switch that turns
+/// sharing on (after saying what is sent), uploading the drive on screen
+/// or every unsent drive, always uploading, the mapper name and erasing.
 class DriveCoverageCard extends StatefulWidget {
-  const DriveCoverageCard({super.key, required this.trip, this.upload});
+  const DriveCoverageCard({super.key, this.trip, this.upload});
 
-  final DriveTrip trip;
+  /// The drive on screen. Its own upload button shows once it is finished.
+  final DriveTrip? trip;
 
   /// Defaults to [BastionCoverageUpload.instance].
   final BastionCoverageUpload? upload;
@@ -41,7 +42,7 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
   @override
   void didUpdateWidget(DriveCoverageCard old) {
     super.didUpdateWidget(old);
-    if (old.trip.id != widget.trip.id) _message = null;
+    if (old.trip?.id != widget.trip?.id) _message = null;
   }
 
   @override
@@ -52,9 +53,9 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
 
   /// What uploading would send, or null when the grid can't be worked out
   /// on this device.
-  CoverageDraft? _draft() {
+  CoverageDraft? _draft(DriveTrip trip) {
     try {
-      return upload.draftOf(widget.trip.id);
+      return upload.draftOf(trip.id);
     } catch (_) {
       return null;
     }
@@ -104,16 +105,29 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
     if (agreed == true) await upload.setEnabled(true);
   }
 
-  Future<void> _send() async {
+  String _said(CoverageUploadResult result) => switch (result.problem) {
+    null => l.drvCovUploaded(result.stored),
+    CoverageUploadProblem.offline => l.drvCovOffline,
+    CoverageUploadProblem.refused => l.drvCovRefused,
+    _ => l.drvCovNothing,
+  };
+
+  Future<void> _send(DriveTrip trip) async {
     await upload.setMapperName(_name.text);
-    final result = await upload.uploadTrip(widget.trip.id);
+    final result = await upload.uploadTrip(trip.id);
+    if (!mounted) return;
+    setState(() => _message = _said(result));
+  }
+
+  Future<void> _sendAll() async {
+    await upload.setMapperName(_name.text);
+    final result = await upload.uploadUnsent();
     if (!mounted) return;
     setState(
       () => _message = switch (result.problem) {
-        null => l.drvCovUploaded(result.stored),
+        null => l.drvCovAllUploaded(result.drives, result.stored),
         CoverageUploadProblem.offline => l.drvCovOffline,
-        CoverageUploadProblem.refused => l.drvCovRefused,
-        _ => l.drvCovNothing,
+        _ => l.drvCovRefused,
       },
     );
   }
@@ -162,9 +176,14 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
     listenable: upload,
     builder: (context, _) {
       final on = upload.enabled;
-      final draft = on ? _draft() : null;
-      final sent = upload.uploadOf(widget.trip.id);
-      final message = _message;
+      final shown = widget.trip;
+      final trip = shown != null && !shown.running ? shown : null;
+      final draft = on && trip != null ? _draft(trip) : null;
+      final sent = trip == null ? null : upload.uploadOf(trip.id);
+      final unsent = on ? upload.unsentTrips.length : 0;
+      final auto = upload.lastAuto;
+      final message =
+          _message ?? (on && auto != null ? _said(auto.result) : null);
       return Card(
         key: const ValueKey('drive-coverage'),
         child: Padding(
@@ -180,54 +199,86 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
                 key: const ValueKey('coverage-switch'),
                 contentPadding: EdgeInsets.zero,
                 title: Text(l.drvCovSwitch),
-                subtitle: Text(on ? l.drvCovSwitchOn : l.drvCovSwitchOff),
+                subtitle: Text(
+                  !on
+                      ? l.drvCovSwitchOff
+                      : upload.autoUpload
+                      ? l.drvCovSwitchOnAuto
+                      : l.drvCovSwitchOn,
+                ),
                 value: on,
                 onChanged: upload.busy ? null : (v) => unawaited(_switch(v)),
               ),
               if (on) ...[
-                if (draft == null)
-                  Text(l.drvCovUnavailable)
-                else if (draft.isEmpty)
-                  Text(l.drvCovNothing)
-                else
-                  Text(l.drvCovReady(draft.cells)),
-                if (draft != null && draft.trimmed + draft.notDirect > 0)
-                  Text(
-                    l.drvCovLeftOut(draft.trimmed, draft.notDirect),
-                    style: Theme.of(context).textTheme.bodySmall,
+                if (trip != null) ...[
+                  if (draft == null)
+                    Text(l.drvCovUnavailable)
+                  else if (draft.isEmpty)
+                    Text(l.drvCovNothing)
+                  else
+                    Text(l.drvCovReady(draft.cells)),
+                  if (draft != null && draft.trimmed + draft.notDirect > 0)
+                    Text(
+                      l.drvCovLeftOut(draft.trimmed, draft.notDirect),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  const SizedBox(height: NxSpace.xs),
+                  FilledButton.icon(
+                    key: const ValueKey('coverage-upload'),
+                    onPressed: upload.busy || draft == null || draft.isEmpty
+                        ? null
+                        : () => unawaited(_send(trip)),
+                    icon: const Icon(Icons.cloud_upload_outlined),
+                    label: Text(l.drvCovUpload),
                   ),
-                const SizedBox(height: NxSpace.sm),
+                  if (sent != null && sent.stored > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: NxSpace.xs),
+                      child: Text(
+                        l.drvCovSent(
+                          MaterialLocalizations.of(
+                            context,
+                          ).formatShortDate(sent.time.toLocal()),
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                ],
+                if (unsent > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: NxSpace.xs),
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('coverage-upload-all'),
+                      onPressed: upload.busy
+                          ? null
+                          : () => unawaited(_sendAll()),
+                      icon: const Icon(Icons.cloud_sync_outlined),
+                      label: Text(l.drvCovUploadAll(unsent)),
+                    ),
+                  ),
+                SwitchListTile(
+                  key: const ValueKey('coverage-auto'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l.drvCovAuto),
+                  subtitle: Text(l.drvCovAutoSub),
+                  value: upload.autoUpload,
+                  onChanged: (v) => unawaited(upload.setAutoUpload(v)),
+                ),
                 TextField(
                   key: const ValueKey('coverage-name'),
                   controller: _name,
                   maxLength: BastionCoverageUpload.mapperNameLength,
+                  onSubmitted: (v) => unawaited(upload.setMapperName(v)),
+                  onTapOutside: (_) {
+                    unawaited(upload.setMapperName(_name.text));
+                    FocusManager.instance.primaryFocus?.unfocus();
+                  },
                   decoration: InputDecoration(
                     labelText: l.drvCovName,
                     helperText: l.drvCovNameHelp,
                     helperMaxLines: 3,
                   ),
                 ),
-                const SizedBox(height: NxSpace.xs),
-                FilledButton.icon(
-                  key: const ValueKey('coverage-upload'),
-                  onPressed: upload.busy || draft == null || draft.isEmpty
-                      ? null
-                      : () => unawaited(_send()),
-                  icon: const Icon(Icons.cloud_upload_outlined),
-                  label: Text(l.drvCovUpload),
-                ),
-                if (sent != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: NxSpace.xs),
-                    child: Text(
-                      l.drvCovSent(
-                        MaterialLocalizations.of(
-                          context,
-                        ).formatShortDate(sent.time.toLocal()),
-                      ),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
               ],
               if (message != null)
                 Padding(

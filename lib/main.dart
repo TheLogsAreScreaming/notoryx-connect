@@ -153,6 +153,7 @@ Future<void> main() async {
   await BastionDriveLog.instance.load();
   // Only reads the sharing switch; nothing is sent until a drive is uploaded.
   await BastionCoverageUpload.instance.load();
+  BastionCoverageUpload.instance.watchDrives();
   await BastionBotGuard.instance.load();
   await BastionAppLock.instance.load();
   await BastionScheduledMessages.instance.load();

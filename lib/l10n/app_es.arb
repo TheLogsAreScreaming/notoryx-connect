@@ -2416,6 +2416,14 @@
   "drvCovEraseBody": "Esto elimina todas las lecturas que este teléfono envió al mapa de cobertura. No se puede deshacer.",
   "drvCovErased": "{count, plural, =0{No había nada tuyo en el mapa.} =1{Se borró 1 lectura del mapa.} other{Se borraron {count} lecturas del mapa.}}",
   "drvCovEraseFailed": "No se pudo borrar. Revisa tu conexión a internet e inténtalo de nuevo.",
+  "drvCovSwitchOnAuto": "Activado. Cada recorrido se envía al terminar.",
+  "drvCovAuto": "Subir siempre al terminar un recorrido",
+  "drvCovAutoSub": "Sin pregunta después de cada recorrido. El inicio y el final se siguen omitiendo.",
+  "drvCovUploadAll": "{count, plural, =1{Subir 1 recorrido sin enviar} other{Subir {count} recorridos sin enviar}}",
+  "drvCovAllUploaded": "Listo. Recorridos subidos: {drives}. Lecturas guardadas: {count}.",
+  "drvCovAskTitle": "¿Subir este recorrido al mapa de cobertura?",
+  "drvCovAskBody": "El inicio y el final del recorrido se omiten.",
+  "drvCovAskUpload": "Subir",
   "pdCoverage": "Compartir cobertura",
   "pdCoverageSub": "Cuando subes un recorrido, las zonas de aproximadamente 1 km donde se escuchó la malla van al mapa de cobertura de NOTORYX. Tu ruta y tus posiciones exactas nunca se envían. Se activa en la pantalla Recorrido."
 }

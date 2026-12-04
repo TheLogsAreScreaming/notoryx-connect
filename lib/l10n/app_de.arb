@@ -2416,6 +2416,14 @@
   "drvCovEraseBody": "Das entfernt alle Werte, die dieses Telefon an die Abdeckungskarte gesendet hat. Das lässt sich nicht rückgängig machen.",
   "drvCovErased": "{count, plural, =0{Von dir war nichts auf der Karte.} =1{1 Wert von der Karte gelöscht.} other{{count} Werte von der Karte gelöscht.}}",
   "drvCovEraseFailed": "Löschen fehlgeschlagen. Prüfe deine Internetverbindung und versuche es erneut.",
+  "drvCovSwitchOnAuto": "An. Jede Fahrt wird gesendet, sobald sie endet.",
+  "drvCovAuto": "Immer hochladen, wenn eine Fahrt endet",
+  "drvCovAutoSub": "Keine Frage nach jeder Fahrt. Anfang und Ende bleiben weiterhin weg.",
+  "drvCovUploadAll": "{count, plural, =1{1 ungesendete Fahrt hochladen} other{{count} ungesendete Fahrten hochladen}}",
+  "drvCovAllUploaded": "Fertig. Hochgeladene Fahrten: {drives}. Gespeicherte Messwerte: {count}.",
+  "drvCovAskTitle": "Diese Fahrt auf die Abdeckungskarte hochladen?",
+  "drvCovAskBody": "Anfang und Ende der Fahrt bleiben weg.",
+  "drvCovAskUpload": "Hochladen",
   "pdCoverage": "Abdeckung teilen",
   "pdCoverageSub": "Wenn du eine Fahrt hochlädst, gehen Gebiete von etwa 1 km Breite, in denen das Mesh gehört wurde, an die NOTORYX-Abdeckungskarte. Deine Route und genaue Positionen werden nie gesendet. Einschalten auf dem Bildschirm Fahrt."
 }
