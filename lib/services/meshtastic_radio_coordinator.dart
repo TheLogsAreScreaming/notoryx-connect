@@ -95,7 +95,11 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     BluetoothAvailability? bluetooth,
     BastionSpeaker? speaker,
     BastionLastLink? lastLink,
-  }) : _speaker = speaker ?? TtsSpeaker(),
+    @visibleForTesting
+    MeshtasticLinkTransport Function(MeshtasticBleDevice device)?
+    transportFactory,
+  }) : _transportFactory = transportFactory,
+       _speaker = speaker ?? TtsSpeaker(),
        _lastLink = lastLink ?? BastionLastLink(),
        _background = background ?? BastionForegroundService(),
        _bluetooth = bluetooth ?? UniversalBleAvailability(),
@@ -136,6 +140,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     unawaited(_nodeKeys.load().then((_) => notifyListeners()));
   }
 
+  final MeshtasticLinkTransport Function(MeshtasticBleDevice device)?
+  _transportFactory;
   final BastionFieldAlertEngine _fieldAlerts = BastionFieldAlertEngine();
   Timer? _silenceTimer;
   BastionAlertSettings _alertSettings = const BastionAlertSettings();
@@ -1420,7 +1426,15 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       await _background.release();
       rethrow;
     }
-    if (!_userDisconnected) unawaited(_lastLink.save(device));
+    // disconnect() returns early while a connection is being opened, so
+    // honour a press that arrived during the attempt instead of leaving the
+    // link up.
+    if (_userDisconnected) {
+      await _shutdownSession(resetConnection: true);
+      notifyListeners();
+      return;
+    }
+    unawaited(_lastLink.save(device));
   }
 
   Future<void> _open(MeshtasticBleDevice device) async {
@@ -1442,10 +1456,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       _channelSnapshots.clear();
       _moduleConfigSnapshots.clear();
 
-      final MeshtasticLinkTransport transport = switch ((
-        device.networkAddress,
-        device.usbDeviceId,
-      )) {
+      final MeshtasticLinkTransport transport =
+          _transportFactory?.call(device) ??
+          switch ((device.networkAddress, device.usbDeviceId)) {
         (final address?, _) when device.isWebSocket => MeshtasticWebSocketTransport(
           host: address.host,
           port: address.port,
