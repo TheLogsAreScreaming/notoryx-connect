@@ -415,4 +415,14 @@ void main() {
     expect(find.text('Aide'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Aide activée')), findsOneWidget);
   });
+
+  test('messages remembered as handled stay bounded over a long session', () async {
+    final (engine, source, _) = await ready(const []);
+    for (var batch = 0; batch < 12; batch++) {
+      source.messages = [for (var i = 0; i < 1000; i++) incoming(batch * 1000 + i, 'x')];
+      source.update();
+      await settle();
+    }
+    expect(engine.seenMessageCount, AutomationEngine.seenLimit);
+  });
 }

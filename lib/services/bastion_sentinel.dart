@@ -22,22 +22,38 @@ typedef SentinelResponse = ({int status, String body, String? retryAfter});
 typedef SentinelTransport =
     Future<SentinelResponse> Function(String method, Uri url, String? body);
 
-Future<SentinelResponse> _ioTransport(String method, Uri url, String? body) async {
+Future<SentinelResponse> _ioTransport(String method, Uri url, String? body) =>
+    sentinelHttpExchange(method, url, body);
+
+/// One HTTP exchange with the relay, given up after [timeout] in total.
+///
+/// The connect timeout alone does not cover a server that accepts the
+/// connection and then never answers, which would leave the call waiting
+/// forever.
+@visibleForTesting
+Future<SentinelResponse> sentinelHttpExchange(
+  String method,
+  Uri url,
+  String? body, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
   try {
-    final req = await client.openUrl(method, url);
-    req.headers.set(HttpHeaders.acceptHeader, 'application/json');
-    if (body != null) {
-      req.headers.contentType = ContentType.json;
-      req.add(utf8.encode(body));
-    }
-    final res = await req.close();
-    final text = await res.transform(utf8.decoder).join();
-    return (
-      status: res.statusCode,
-      body: text,
-      retryAfter: res.headers.value('retry-after'),
-    );
+    return await () async {
+      final req = await client.openUrl(method, url);
+      req.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      if (body != null) {
+        req.headers.contentType = ContentType.json;
+        req.add(utf8.encode(body));
+      }
+      final res = await req.close();
+      final text = await res.transform(utf8.decoder).join();
+      return (
+        status: res.statusCode,
+        body: text,
+        retryAfter: res.headers.value('retry-after'),
+      );
+    }().timeout(timeout);
   } finally {
     client.close(force: true);
   }
