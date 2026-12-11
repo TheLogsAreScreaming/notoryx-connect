@@ -32,6 +32,18 @@ if 'android.hardware.usb.host' not in s:
                 '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
                 '    <uses-feature android:name="android.hardware.usb.host" android:required="false" />')
 s=s.replace('android:label="bastion"', 'android:label="NOTORYX Connect"')
+# No Android auto-backup. Settings and history share one SharedPreferences
+# file, so history can't be left out on its own; the app's own encrypted
+# backup is the way to move phones. allowBackup=false stops cloud backup
+# (and all backup before Android 12); the extraction rules also stop
+# device-to-device transfer on Android 12+, which ignores allowBackup.
+if 'android:allowBackup' not in s:
+    if s.count('<application') != 1:
+        raise SystemExit('Could not turn off Android backup')
+    s=s.replace('<application', '<application\n'
+                '        android:allowBackup="false"\n'
+                '        android:fullBackupContent="false"\n'
+                '        android:dataExtractionRules="@xml/data_extraction_rules"', 1)
 # Read aloud (flutter_tts) must see the phone's text-to-speech engines on
 # Android 11+.
 if 'android.intent.action.TTS_SERVICE' not in s:
