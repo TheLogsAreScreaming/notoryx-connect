@@ -5923,5 +5923,7 @@
   "pdCoverage": "Coverage sharing",
   "pdCoverageSub": "When you upload a drive, areas about 1 km across where the mesh was heard go to the NOTORYX coverage map. Your route and exact positions are never sent. Switch it on the Drive screen.",
   "chatsAutomated": "Sent by a bot or script",
-  "chatsAutomatedExplain": "The sender marked this as an automatic message. Bot mode never answers these, so two bots can't keep replying to each other."
+  "chatsAutomatedExplain": "The sender marked this as an automatic message. Bot mode never answers these, so two bots can't keep replying to each other.",
+  "svcFirmwareRefused": "Your radio runs firmware {version}, which is too old for NOTORYX Connect. Update it to {minimum} or newer at {url}, then connect again.",
+  "@svcFirmwareRefused": {"placeholders": {"version": {"type": "String"}, "minimum": {"type": "String"}, "url": {"type": "String"}}}
 }

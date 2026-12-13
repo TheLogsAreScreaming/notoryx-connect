@@ -1,9 +1,28 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bastion/services/bastion_link_errors.dart';
 import 'package:bastion/services/bastion_reconnect_policy.dart';
 import 'package:bastion/services/bastion_reconnect_supervisor.dart';
 
 void main() {
+  test('a terminal error stops retries at once, fast and slow', () async {
+    var calls = 0;
+    final supervisor = BastionReconnectSupervisor(
+      reconnect: () async {
+        calls++;
+        throw const BastionFirmwareRefused('too old');
+      },
+      mayReconnect: () => true,
+      wait: (_) async {},
+    );
+    expect(await supervisor.recover(), isFalse);
+    expect(calls, 1);
+    expect(supervisor.stoppedForGood, isTrue);
+    expect('${supervisor.lastError}', 'too old');
+    expect(await supervisor.keepTrying(), isFalse);
+    expect(calls, 1);
+  });
+
   test('retries transient failures with bounded exponential delays', () async {
     var calls = 0;
     final delays = <Duration>[];

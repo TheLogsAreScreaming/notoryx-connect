@@ -23,3 +23,4 @@ GPL-3.0 (same licence text as above).
 | `lib/services/meshtastic_handshake.dart`: handshake watchdog that extends while data arrives | Meshtastic-Android PR #6848 |
 | `lib/services/meshtastic_handshake.dart`: re-send `want_config` until `my_info` | meshtastic/python PR #1018 |
 | `lib/services/bastion_contact_refresh.dart`: hand the radio a DM recipient's contact (`add_contact`) before sending | meshtastic/web PR #1554 (v2.8.0) |
+| `lib/services/bastion_firmware.dart`: firmware gate thresholds (refuse below 2.3.15, full support from 2.5.14) | Meshtastic-Android PR #7623, Meshtastic-Apple PR #2445 |

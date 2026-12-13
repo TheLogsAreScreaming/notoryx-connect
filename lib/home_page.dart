@@ -53,7 +53,10 @@ class HomePage extends StatelessWidget {
         if (radio.isReady)
           if (BastionFirmware.advice(radio.firmwareVersion) case final advice?)
             NxBanner(
-              tone: radio.firmwareSupport == FirmwareSupport.unsupported ? NxTone.warning : NxTone.info,
+              tone: radio.firmwareSupport == FirmwareSupport.unsupported ||
+                      radio.firmwareSupport == FirmwareSupport.refused
+                  ? NxTone.warning
+                  : NxTone.info,
               icon: Icons.system_update_alt,
               title: l.homeFirmwareTitle,
               message: advice,

@@ -44,6 +44,7 @@ import 'bastion_connection_log.dart';
 import 'bastion_feature_gates.dart';
 import 'bastion_contact_refresh.dart';
 import 'bastion_firmware.dart';
+import 'bastion_link_errors.dart';
 import 'bastion_mqtt_proxy.dart';
 import 'bastion_geofences.dart';
 import 'bastion_node_keys.dart';
@@ -1002,7 +1003,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       !_busy &&
       connection.isReady &&
       _admin != null &&
-      firmwareSupport != FirmwareSupport.unsupported;
+      firmwareSupport != FirmwareSupport.unsupported &&
+      firmwareSupport != FirmwareSupport.refused;
 
   /// How well the radio's firmware suits the app; unknown until it reports.
   FirmwareSupport get firmwareSupport =>
@@ -1717,6 +1719,13 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
 
       await session.connect(deviceName: device.name);
       await handshake.synchronize();
+      // Firmware too old to talk to safely: disconnect and say so, and don't
+      // keep retrying (C11, same floor as Meshtastic-Android #7623).
+      if (firmwareSupport == FirmwareSupport.refused) {
+        final message = BastionFirmware.advice(_firmwareVersion)!;
+        connectionLog.add('refused firmware ${_firmwareVersion ?? '?'}');
+        throw BastionFirmwareRefused(message);
+      }
       final nodeNum = _localNodeNum;
       if (nodeNum != null && nodeNum != 0) {
         _admin = MeshtasticAdminSession(
@@ -1748,8 +1757,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       unawaited(
         _background.keepAlive(radioName: device.name, reconnecting: false),
       );
-    } catch (_) {
+    } catch (error) {
       await _shutdownSession(resetConnection: false);
+      if (error is BastionTerminalLinkError) connection.fail(error);
       rethrow;
     } finally {
       _busy = false;
@@ -2700,6 +2710,13 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     final recovery = _reconnect.recover();
     notifyListeners();
     final recovered = await recovery;
+    if (!recovered && _reconnect.stoppedForGood) {
+      // Retrying can't fix this (e.g. firmware too old); say why and stop.
+      connection.fail(_reconnect.lastError!);
+      unawaited(_background.release());
+      notifyListeners();
+      return;
+    }
     if (!recovered &&
         !_bluetoothOn &&
         device.usesBluetooth &&
@@ -2731,6 +2748,12 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       },
     );
     if (recovered || _userDisconnected || !identical(device, _lastDevice)) {
+      return;
+    }
+    if (_reconnect.stoppedForGood) {
+      connection.fail(_reconnect.lastError!);
+      unawaited(_background.release());
+      notifyListeners();
       return;
     }
     if (!_bluetoothOn && device.usesBluetooth) {

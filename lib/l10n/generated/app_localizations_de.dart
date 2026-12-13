@@ -9025,4 +9025,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get chatsAutomatedExplain =>
       'Der Absender hat dies als automatische Nachricht markiert. Der Bot-Modus antwortet nie darauf, damit sich zwei Bots nicht endlos antworten.';
+
+  @override
+  String svcFirmwareRefused(String version, String minimum, String url) {
+    return 'Dein Funkgerät nutzt Firmware $version, die für NOTORYX Connect zu alt ist. Aktualisiere auf $minimum oder neuer unter $url und verbinde dich dann erneut.';
+  }
 }

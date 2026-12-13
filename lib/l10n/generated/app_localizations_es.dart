@@ -8994,4 +8994,9 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get chatsAutomatedExplain =>
       'El remitente lo marcó como mensaje automático. El modo bot nunca responde a estos, así que dos bots no pueden responderse sin fin.';
+
+  @override
+  String svcFirmwareRefused(String version, String minimum, String url) {
+    return 'Tu radio usa el firmware $version, demasiado antiguo para NOTORYX Connect. Actualízalo a $minimum o posterior en $url y vuelve a conectar.';
+  }
 }

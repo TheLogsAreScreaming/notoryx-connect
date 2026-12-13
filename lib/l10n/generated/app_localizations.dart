@@ -14568,6 +14568,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The sender marked this as an automatic message. Bot mode never answers these, so two bots can\'t keep replying to each other.'**
   String get chatsAutomatedExplain;
+
+  /// No description provided for @svcFirmwareRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Your radio runs firmware {version}, which is too old for NOTORYX Connect. Update it to {minimum} or newer at {url}, then connect again.'**
+  String svcFirmwareRefused(String version, String minimum, String url);
 }
 
 class _AppLocalizationsDelegate

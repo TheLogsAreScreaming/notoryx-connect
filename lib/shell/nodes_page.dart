@@ -191,7 +191,8 @@ class _NodesPage extends StatelessWidget {
             if (BastionFirmware.advice(radio.firmwareVersion)
                 case final advice?)
               NxBanner(
-                tone: radio.firmwareSupport == FirmwareSupport.unsupported
+                tone: radio.firmwareSupport == FirmwareSupport.unsupported ||
+                        radio.firmwareSupport == FirmwareSupport.refused
                     ? NxTone.warning
                     : NxTone.info,
                 icon: Icons.system_update_alt,

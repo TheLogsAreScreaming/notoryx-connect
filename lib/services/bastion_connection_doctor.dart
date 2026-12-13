@@ -196,7 +196,8 @@ abstract final class BastionConnectionDoctor {
     if (f.ready) {
       final support = BastionFirmware.supportOf(f.firmwareVersion);
       final advice = BastionFirmware.advice(f.firmwareVersion);
-      if (support == FirmwareSupport.unsupported) {
+      if (support == FirmwareSupport.unsupported ||
+          support == FirmwareSupport.refused) {
         checks.add(
           DoctorCheck(
             'firmware',
