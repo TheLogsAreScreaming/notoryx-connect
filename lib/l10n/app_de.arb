@@ -2429,5 +2429,6 @@
   "chatsAutomated": "Von einem Bot oder Skript gesendet",
   "chatsAutomatedExplain": "Der Absender hat dies als automatische Nachricht markiert. Der Bot-Modus antwortet nie darauf, damit sich zwei Bots nicht endlos antworten.",
   "svcFirmwareRefused": "Dein Funkgerät nutzt Firmware {version}, die für NOTORYX Connect zu alt ist. Aktualisiere auf {minimum} oder neuer unter {url} und verbinde dich dann erneut.",
-  "rsRefused": "Nicht gespeichert. {reason} Am Funkgerät hat sich nichts geändert."
+  "rsRefused": "Nicht gespeichert. {reason} Am Funkgerät hat sich nichts geändert.",
+  "chatsChannelGone": "Dieser Kanal ist nicht mehr auf deinem Funkgerät, daher können keine Nachrichten an ihn gesendet werden. Sein Verlauf bleibt hier."
 }

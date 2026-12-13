@@ -9035,4 +9035,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String rsRefused(String reason) {
     return 'Nicht gespeichert. $reason Am Funkgerät hat sich nichts geändert.';
   }
+
+  @override
+  String get chatsChannelGone =>
+      'Dieser Kanal ist nicht mehr auf deinem Funkgerät, daher können keine Nachrichten an ihn gesendet werden. Sein Verlauf bleibt hier.';
 }

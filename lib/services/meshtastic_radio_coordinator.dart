@@ -42,7 +42,11 @@ import 'bastion_chat_marks.dart';
 import 'bastion_chat_store.dart';
 import 'bastion_connection_log.dart';
 import 'bastion_feature_gates.dart';
+import 'bastion_channel_identity.dart';
+import 'bastion_chat_drafts.dart';
 import 'bastion_contact_refresh.dart';
+import 'bastion_conversations.dart';
+import 'bastion_pinned_conversations.dart';
 import 'bastion_radio_lists.dart';
 import 'bastion_firmware.dart';
 import 'bastion_link_errors.dart';
@@ -1185,6 +1189,47 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     return List.unmodifiable(sorted);
   }
 
+  /// Each active channel slot's identity (name and key, see
+  /// [BastionChannelIdentity]); empty before the radio has sent channels.
+  Map<int, String> get channelKeys =>
+      BastionChannelIdentity.slotKeys(_channelSnapshots);
+
+  /// The chat for the channel now in [slot].
+  BastionConversation channelConversation(int slot) =>
+      BastionConversation.channel(slot, channelKey: channelKeys[slot]);
+
+  /// The slot to send to for [c]: the slot its channel is in now. Null when
+  /// the radio reported its channels and that channel isn't among them
+  /// (its old slot may hold another channel). Without channel information
+  /// (no radio yet), the slot it was last seen in.
+  int? sendSlotFor(BastionConversation c) {
+    final key = c.channelKey;
+    if (!c.isChannel || key == null) return c.channel;
+    final keys = channelKeys;
+    if (keys.isEmpty) return c.channel;
+    if (keys[c.channel] == key) return c.channel;
+    for (final MapEntry(key: slot, value: k) in keys.entries) {
+      if (k == key) return slot;
+    }
+    return null;
+  }
+
+  /// Keys slot-only channel history by channel identity, once the radio
+  /// has reported its channels, and moves read marks, pins and drafts
+  /// with it.
+  Future<void> _migrateChannelHistory(MeshtasticMessagingService messaging) async {
+    final keys = channelKeys;
+    if (keys.isEmpty) return;
+    final renames = await messaging.assignChannelKeys(keys);
+    if (renames.isEmpty) return;
+    connectionLog.add('channel history keyed by channel for ${renames.length} slot(s)');
+    await _chatMarks.renameConversations(renames);
+    await BastionPinnedConversations.instance.rename(renames);
+    await BastionChatDrafts.rename(renames);
+    if (_messaging == messaging) _syncMessageSnapshot(messaging);
+    notifyListeners();
+  }
+
   /// What a drive records about the radio: region, preset, frequency slot
   /// and the primary channel's name. Null before the radio has sent them.
   DriveRadioSettings? get driveSettings {
@@ -1574,6 +1619,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
             ..isIgnoredSender = filters.isIgnored
             ..requestKey = _sendOwnNodeInfo
             ..beforeDirectSend = _refreshContactBeforeDm;
+      messaging.channelKeyFor = (slot) => channelKeys[slot];
       _nodeVault.detach();
       final handshake = MeshtasticHandshake(
         session: session,
@@ -1843,6 +1889,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
           },
         );
       }
+      await _migrateChannelHistory(messaging);
       await messaging.flush();
       unawaited(_reconcileRadioLists());
       unawaited(_startSharing());

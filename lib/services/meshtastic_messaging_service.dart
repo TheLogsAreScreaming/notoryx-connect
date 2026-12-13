@@ -9,6 +9,7 @@ import 'package:protobuf/protobuf.dart';
 import '../generated/meshtastic/mesh.pb.dart' as pb;
 import '../generated/meshtastic/portnums.pbenum.dart';
 import '../generated/meshtastic/storeforward.pb.dart';
+import 'bastion_channel_identity.dart';
 import 'bastion_chat_message.dart';
 import 'bastion_bot_guard.dart';
 import 'bastion_history_limit.dart';
@@ -204,6 +205,9 @@ class MeshtasticMessagingService {
       replyId: replyId,
       isReaction: reaction,
       isAutomation: automation,
+      channelKey: destination == MeshtasticTextCodec.broadcastNode
+          ? channelKeyFor?.call(channel)
+          : null,
     ));
     _trimHistory();
 
@@ -348,6 +352,35 @@ class MeshtasticMessagingService {
     for (final m in _pending.where((m) => m.handoff && !m.held).toList()) {
       _hold(m);
     }
+  }
+
+  /// The identity of the channel in slot [slot] ([BastionChannelIdentity]),
+  /// recorded on channel messages so history follows the channel.
+  String? Function(int slot)? channelKeyFor;
+
+  /// Gives channel messages saved without an identity the identity of the
+  /// channel now in their slot (a one-time migration of slot-keyed
+  /// history), and saves. Returns the conversation keys that moved, old to
+  /// new, so read marks, pins and drafts can follow.
+  Future<Map<String, String>> assignChannelKeys(Map<int, String> slotKeys) async {
+    await _attaching;
+    final renames = <String, String>{};
+    var changed = false;
+    for (var i = 0; i < _messages.length; i++) {
+      final m = _messages[i];
+      if (!m.isBroadcast || m.channelKey != null) continue;
+      final key = slotKeys[m.channel];
+      if (key == null) continue;
+      _messages[i] = m.copyWith(channelKey: key);
+      renames[BastionChannelIdentity.legacyConversation(m.channel)] =
+          BastionChannelIdentity.conversation(key);
+      changed = true;
+    }
+    if (changed) {
+      _notify();
+      await _archive?.save(messages: _messages, pending: _pending);
+    }
+    return renames;
   }
 
   /// Called before each direct message goes to the radio, e.g. to hand the
@@ -508,6 +541,7 @@ class MeshtasticMessagingService {
         replayed: message.replayed,
         receivedAt: message.replayed ? _clock() : null,
         isAutomation: message.isAutomation,
+        channelKey: message.isBroadcast ? channelKeyFor?.call(message.channel) : null,
       ));
       _trimHistory();
       _incoming.add(message);

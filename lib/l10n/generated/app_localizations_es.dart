@@ -9004,4 +9004,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String rsRefused(String reason) {
     return 'No se guardó. $reason No cambió nada en la radio.';
   }
+
+  @override
+  String get chatsChannelGone =>
+      'Este canal ya no está en tu radio, así que no se le pueden enviar mensajes. Su historial se queda aquí.';
 }

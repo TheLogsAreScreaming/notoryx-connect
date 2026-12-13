@@ -2429,5 +2429,6 @@
   "chatsAutomated": "Enviado por un bot o un script",
   "chatsAutomatedExplain": "El remitente lo marcó como mensaje automático. El modo bot nunca responde a estos, así que dos bots no pueden responderse sin fin.",
   "svcFirmwareRefused": "Tu radio usa el firmware {version}, demasiado antiguo para NOTORYX Connect. Actualízalo a {minimum} o posterior en {url} y vuelve a conectar.",
-  "rsRefused": "No se guardó. {reason} No cambió nada en la radio."
+  "rsRefused": "No se guardó. {reason} No cambió nada en la radio.",
+  "chatsChannelGone": "Este canal ya no está en tu radio, así que no se le pueden enviar mensajes. Su historial se queda aquí."
 }

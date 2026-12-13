@@ -55,7 +55,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   BastionConversation get conversation => widget.conversation;
   MeshtasticRadioCoordinator get radio => widget.radio;
 
-  static const _draftsKey = 'bastion.drafts.v1';
+  static const _draftsKey = BastionChatDrafts.key;
 
   @override
   void initState() {
@@ -135,11 +135,17 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     final text = (quickText ?? composer.text).trim();
     if (text.isEmpty) return;
     final replyId = _replyingTo?.packetId;
+    final slot = radio.sendSlotFor(conversation);
+    if (slot == null) {
+      // The channel is no longer on the radio; its slot may hold another.
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatsChannelGone)));
+      return;
+    }
     try {
       await radio.sendText(
         text: text,
         destination: conversation.destination,
-        channel: conversation.channel,
+        channel: slot,
         replyId: replyId,
       );
       if (quickText == null) {
@@ -190,7 +196,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     );
     if (choice == null || !mounted) return;
     final saved = await _scheduled.add(
-        text: text, destination: conversation.destination, channel: conversation.channel, dueAt: choice);
+        text: text, destination: conversation.destination, channel: radio.sendSlotFor(conversation) ?? conversation.channel, dueAt: choice);
     if (!mounted) return;
     if (!saved) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatsScheduleFull(BastionScheduledMessages.maxItems))));
@@ -810,7 +816,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
         builder: (context, _) {
           final items = [
             for (final m in _scheduled.items)
-              if (m.destination == conversation.destination && (conversation.isChannel ? m.channel == conversation.channel : true)) m
+              if (m.destination == conversation.destination && (conversation.isChannel ? m.channel == (radio.sendSlotFor(conversation) ?? conversation.channel) : true)) m
           ];
           if (items.isEmpty) return const SizedBox.shrink();
           final now = DateTime.now();
@@ -894,7 +900,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                     key: const ValueKey('chat-edit-channel'),
                     tooltip: l.chatsEditChannel,
                     icon: const Icon(Icons.tune),
-                    onPressed: () => openChannelEditor(context, radio, conversation.channel),
+                    onPressed: () => openChannelEditor(context, radio, radio.sendSlotFor(conversation) ?? conversation.channel),
                   ),
                 ] else if (node != null)
                   IconButton(
@@ -1009,8 +1015,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
 /// The name shown for a chat.
 String conversationTitle(AppLocalizations l, MeshtasticRadioCoordinator radio, BastionConversation c) {
   if (c.isChannel) {
+    final slot = radio.sendSlotFor(c);
     for (final m in radio.channelMetadata) {
-      if (m.index == c.channel && m.name.isNotEmpty) return m.name;
+      if (m.index == slot && m.name.isNotEmpty) return m.name;
     }
     return c.channel == 0 ? l.chatsPrimaryChannel : l.chatsChannelN(c.channel);
   }
@@ -1021,8 +1028,11 @@ String conversationTitle(AppLocalizations l, MeshtasticRadioCoordinator radio, B
 /// The line under a chat's name: which channel slot, or a direct chat.
 String conversationSubtitle(AppLocalizations l, MeshtasticRadioCoordinator radio, BastionConversation c) {
   if (!c.isChannel) return l.chatsDirectSub;
-  final active = radio.channelMetadata.any((m) => m.index == c.channel && m.role != 0);
-  return active || radio.channelMetadata.isEmpty ? l.chatsChannelN(c.channel) : l.chatsChannelOffline(c.channel);
+  final slot = radio.sendSlotFor(c);
+  final active = slot != null && radio.channelMetadata.any((m) => m.index == slot && m.role != 0);
+  return active || radio.channelMetadata.isEmpty
+      ? l.chatsChannelN(slot ?? c.channel)
+      : l.chatsChannelOffline(c.channel);
 }
 
 /// Opens the editor for one channel slot, or says a radio is needed.
@@ -1050,6 +1060,7 @@ Future<BastionConversation?> pickConversation(
   final lists = BastionConversations.build(
     messages: radio.messages,
     channelSlots: [for (final c in radio.channelMetadata) if (c.role != 0) c.index],
+    channelKeys: radio.channelKeys,
     unread: (key) => radio.chatMarks.unreadIn(radio.messages, conversation: key),
   );
   final known = {for (final s in lists.direct) s.conversation.node};

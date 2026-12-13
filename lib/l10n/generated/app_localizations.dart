@@ -14580,6 +14580,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not saved. {reason} Nothing changed on the radio.'**
   String rsRefused(String reason);
+
+  /// No description provided for @chatsChannelGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This channel is no longer on your radio, so messages can\'t be sent to it. Its history stays here.'**
+  String get chatsChannelGone;
 }
 
 class _AppLocalizationsDelegate

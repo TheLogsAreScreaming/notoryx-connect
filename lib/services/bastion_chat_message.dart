@@ -30,6 +30,7 @@ class BastionChatMessage {
     this.receivedAt,
     this.heardByMesh = false,
     this.isAutomation = false,
+    this.channelKey,
   });
 
   final int packetId;
@@ -90,6 +91,12 @@ class BastionChatMessage {
   /// (incoming) or sent by this app's Bot Mode (outgoing). Advisory only.
   final bool isAutomation;
 
+  /// For a channel message: which channel it was on, by name and key
+  /// ([BastionChannelIdentity.keyOf]), so history follows the channel when
+  /// it moves to another slot. Null for direct messages and for messages
+  /// saved before this was recorded.
+  final String? channelKey;
+
   bool get isBroadcast => to == MeshtasticTextCodec.broadcastNode;
 
   BastionChatMessage copyWith({
@@ -98,6 +105,7 @@ class BastionChatMessage {
     int? failureCode,
     bool clearFailure = false,
     bool? heardByMesh,
+    String? channelKey,
   }) =>
       BastionChatMessage(
         packetId: packetId,
@@ -123,6 +131,7 @@ class BastionChatMessage {
         receivedAt: receivedAt,
         heardByMesh: heardByMesh ?? this.heardByMesh,
         isAutomation: isAutomation,
+        channelKey: channelKey ?? this.channelKey,
       );
 
   Map<String, Object?> toJson() => {
@@ -149,6 +158,7 @@ class BastionChatMessage {
     if (receivedAt != null) 'receivedAt': receivedAt!.toUtc().toIso8601String(),
     if (heardByMesh) 'heard': true,
     if (isAutomation) 'bot': true,
+    if (channelKey != null) 'chKey': channelKey,
   };
 
   static BastionChatMessage fromJson(Map<String, Object?> json) {
@@ -186,6 +196,7 @@ class BastionChatMessage {
           : null,
       heardByMesh: json['heard'] as bool? ?? false,
       isAutomation: json['bot'] as bool? ?? false,
+      channelKey: json['chKey'] is String ? json['chKey'] as String : null,
     );
   }
 }

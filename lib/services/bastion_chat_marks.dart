@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/bastion_text.dart';
 
+import 'bastion_channel_identity.dart';
 import 'bastion_chat_message.dart';
 
 /// Labels for the date dividers in the message timeline.
@@ -96,11 +97,28 @@ class BastionChatMarks {
     return [for (final id in _pins.reversed) if (byId[id] case final m?) m];
   }
 
-  /// The conversation a message belongs to: `ch<index>` for a channel,
-  /// `dm<node>` for a direct chat with that node.
+  /// The conversation a message belongs to: `ck<identity>` for a channel
+  /// (see [BastionChannelIdentity]), `ch<index>` for a channel message saved
+  /// before identities were recorded, `dm<node>` for a direct chat.
   static String conversationOf(BastionChatMessage m) => m.isBroadcast
-      ? 'ch${m.channel}'
+      ? m.channelKey != null
+          ? BastionChannelIdentity.conversation(m.channelKey!)
+          : BastionChannelIdentity.legacyConversation(m.channel)
       : 'dm${m.direction == BastionMessageDirection.outgoing ? m.to : m.from}';
+
+  /// Moves read marks from slot conversations to channel identities, after
+  /// [BastionChannelIdentity] migration. [renames] maps old to new keys.
+  Future<void> renameConversations(Map<String, String> renames) async {
+    var changed = false;
+    for (final MapEntry(key: from, value: to) in renames.entries) {
+      final at = _readBy.remove(from);
+      if (at == null) continue;
+      final existing = _readBy[to];
+      _readBy[to] = existing != null && existing.isAfter(at) ? existing : at;
+      changed = true;
+    }
+    if (changed && !_loadFailed) await _save();
+  }
 
   /// When [conversation] was last opened, or when Chats as a whole was last
   /// marked read, whichever is later. Null before the first visit.

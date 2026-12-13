@@ -235,6 +235,7 @@ class _ChatsPageState extends State<BastionChatsPage> {
           final lists = BastionConversations.build(
             messages: messages,
             channelSlots: [for (final c in radio.channelMetadata) if (c.role != 0) c.index],
+            channelKeys: radio.channelKeys,
             unread: (key) => radio.chatMarks.unreadIn(messages, conversation: key),
           );
           final scheme = Theme.of(context).colorScheme;
