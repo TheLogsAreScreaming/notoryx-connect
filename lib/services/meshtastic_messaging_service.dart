@@ -171,6 +171,7 @@ class MeshtasticMessagingService {
     int channel = 0,
     int? replyId,
     bool reaction = false,
+    bool automation = false,
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) {
@@ -186,6 +187,7 @@ class MeshtasticMessagingService {
       replyId: replyId,
       isReaction: reaction,
       queuedAt: _clock(),
+      isAutomation: automation,
     );
 
     _messages.add(BastionChatMessage(
@@ -201,6 +203,7 @@ class MeshtasticMessagingService {
           : BastionDeliveryState.queued,
       replyId: replyId,
       isReaction: reaction,
+      isAutomation: automation,
     ));
     _trimHistory();
 
@@ -358,6 +361,7 @@ class MeshtasticMessagingService {
       wantAck: true,
       replyId: message.replyId,
       reaction: message.isReaction,
+      automation: message.isAutomation,
     ));
   }
 
@@ -486,6 +490,7 @@ class MeshtasticMessagingService {
         signed: message.signed,
         replayed: message.replayed,
         receivedAt: message.replayed ? _clock() : null,
+        isAutomation: message.isAutomation,
       ));
       _trimHistory();
       _incoming.add(message);
@@ -504,6 +509,9 @@ class MeshtasticMessagingService {
     if (message.from == ownNode) return;
     if (isIgnoredSender?.call(message.from) ?? false) return;
 
+    // Never answer another bot: the sender flagged it as automated
+    // (protobufs v2.8.3 is_automation), or it carries a known bot prefix.
+    if (message.isAutomation) return;
     final text = message.text.trim();
     final lower = text.toLowerCase();
     if (isBotReply(text)) return;
@@ -520,7 +528,12 @@ class MeshtasticMessagingService {
 
     final response = botResponse(text, _botReply, hops: message.hops, snr: message.rxSnr);
     try {
-      await sendText(text: response, destination: message.from, channel: message.channel);
+      await sendText(
+        text: response,
+        destination: message.from,
+        channel: message.channel,
+        automation: true,
+      );
       botProblem = null;
     } catch (error) {
       botProblem = 'Automatic reply failed: $error';

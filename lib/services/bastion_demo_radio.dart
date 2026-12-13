@@ -379,6 +379,7 @@ class BastionDemoRadio extends MeshtasticRadioCoordinator {
     int destination = 0xffffffff,
     int channel = 0,
     int? replyId,
+    bool automation = false,
   }) => _send(text: text, destination: destination, channel: channel);
 
   Future<int> _send({

@@ -392,6 +392,15 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                 if (message.signed) l.chatsSigned,
               ].join(' • ')),
             ),
+          if (message.isAutomation)
+            ListTile(
+              key: const ValueKey('chat-automated'),
+              leading: const Icon(Icons.smart_toy_outlined),
+              title: Text(l.chatsAutomated),
+              subtitle: message.direction == BastionMessageDirection.incoming
+                  ? Text(l.chatsAutomatedExplain)
+                  : null,
+            ),
           if (message.deliveryState == BastionDeliveryState.held) ...[
             ListTile(
               key: const ValueKey('chat-held-explain'),
@@ -652,6 +661,12 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                             size: 13,
                             semanticLabel: l.chatsSigned,
                             color: NxStatusColors.of(context).success),
+                      if (message.isAutomation)
+                        Icon(Icons.smart_toy_outlined,
+                            key: ValueKey('chat-bot-${message.packetId}'),
+                            size: 13,
+                            semanticLabel: l.chatsAutomated,
+                            color: scheme.onSurfaceVariant),
                     ]),
                     if (failed && message.failureCode != null)
                       Padding(

@@ -2370,11 +2370,14 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     }
   }
 
+  /// Sends [text]. [automation] marks it as sent by a bot or rule rather
+  /// than typed (Data.bitfield is_automation), so other bots ignore it.
   Future<int> sendText({
     required String text,
     int destination = MeshtasticTextCodec.broadcastNode,
     int channel = 0,
     int? replyId,
+    bool automation = false,
   }) async {
     final messaging = _messaging;
     if (messaging != null) {
@@ -2383,6 +2386,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         destination: destination,
         channel: channel,
         replyId: replyId,
+        automation: automation,
       );
       _syncMessageSnapshot(messaging);
       notifyListeners();
@@ -2402,6 +2406,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       packetId: packetId,
       replyId: replyId,
       queuedAt: DateTime.now(),
+      isAutomation: automation,
     );
     await _archiveLoaded;
     _archivedPending = [..._archivedPending, pending];

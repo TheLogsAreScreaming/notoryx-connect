@@ -8987,4 +8987,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get pdCoverageSub =>
       'Cuando subes un recorrido, las zonas de aproximadamente 1 km donde se escuchó la malla van al mapa de cobertura de NOTORYX. Tu ruta y tus posiciones exactas nunca se envían. Se activa en la pantalla Recorrido.';
+
+  @override
+  String get chatsAutomated => 'Enviado por un bot o un script';
+
+  @override
+  String get chatsAutomatedExplain =>
+      'El remitente lo marcó como mensaje automático. El modo bot nunca responde a estos, así que dos bots no pueden responderse sin fin.';
 }

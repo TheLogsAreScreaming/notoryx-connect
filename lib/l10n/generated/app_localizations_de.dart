@@ -9018,4 +9018,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get pdCoverageSub =>
       'Wenn du eine Fahrt hochlädst, gehen Gebiete von etwa 1 km Breite, in denen das Mesh gehört wurde, an die NOTORYX-Abdeckungskarte. Deine Route und genaue Positionen werden nie gesendet. Einschalten auf dem Bildschirm Fahrt.';
+
+  @override
+  String get chatsAutomated => 'Von einem Bot oder Skript gesendet';
+
+  @override
+  String get chatsAutomatedExplain =>
+      'Der Absender hat dies als automatische Nachricht markiert. Der Bot-Modus antwortet nie darauf, damit sich zwei Bots nicht endlos antworten.';
 }

@@ -2425,5 +2425,7 @@
   "drvCovAskBody": "El inicio y el final del recorrido se omiten.",
   "drvCovAskUpload": "Subir",
   "pdCoverage": "Compartir cobertura",
-  "pdCoverageSub": "Cuando subes un recorrido, las zonas de aproximadamente 1 km donde se escuchó la malla van al mapa de cobertura de NOTORYX. Tu ruta y tus posiciones exactas nunca se envían. Se activa en la pantalla Recorrido."
+  "pdCoverageSub": "Cuando subes un recorrido, las zonas de aproximadamente 1 km donde se escuchó la malla van al mapa de cobertura de NOTORYX. Tu ruta y tus posiciones exactas nunca se envían. Se activa en la pantalla Recorrido.",
+  "chatsAutomated": "Enviado por un bot o un script",
+  "chatsAutomatedExplain": "El remitente lo marcó como mensaje automático. El modo bot nunca responde a estos, así que dos bots no pueden responderse sin fin."
 }

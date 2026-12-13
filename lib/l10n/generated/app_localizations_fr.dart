@@ -9019,4 +9019,11 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get pdCoverageSub =>
       'Lorsque vous envoyez un trajet, les zones d\'environ 1 km où le maillage a été entendu vont à la carte de couverture NOTORYX. Votre itinéraire et vos positions exactes ne sont jamais envoyés. À activer dans l\'écran Trajet.';
+
+  @override
+  String get chatsAutomated => 'Envoyé par un bot ou un script';
+
+  @override
+  String get chatsAutomatedExplain =>
+      'L\'expéditeur l\'a marqué comme message automatique. Le mode bot n\'y répond jamais, pour que deux bots ne se répondent pas sans fin.';
 }

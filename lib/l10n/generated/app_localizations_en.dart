@@ -8921,4 +8921,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pdCoverageSub =>
       'When you upload a drive, areas about 1 km across where the mesh was heard go to the NOTORYX coverage map. Your route and exact positions are never sent. Switch it on the Drive screen.';
+
+  @override
+  String get chatsAutomated => 'Sent by a bot or script';
+
+  @override
+  String get chatsAutomatedExplain =>
+      'The sender marked this as an automatic message. Bot mode never answers these, so two bots can\'t keep replying to each other.';
 }

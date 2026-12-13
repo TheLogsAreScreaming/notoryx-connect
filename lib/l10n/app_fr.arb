@@ -2425,5 +2425,7 @@
   "drvCovAskBody": "Le début et la fin du trajet sont exclus.",
   "drvCovAskUpload": "Envoyer",
   "pdCoverage": "Partage de couverture",
-  "pdCoverageSub": "Lorsque vous envoyez un trajet, les zones d'environ 1 km où le maillage a été entendu vont à la carte de couverture NOTORYX. Votre itinéraire et vos positions exactes ne sont jamais envoyés. À activer dans l'écran Trajet."
+  "pdCoverageSub": "Lorsque vous envoyez un trajet, les zones d'environ 1 km où le maillage a été entendu vont à la carte de couverture NOTORYX. Votre itinéraire et vos positions exactes ne sont jamais envoyés. À activer dans l'écran Trajet.",
+  "chatsAutomated": "Envoyé par un bot ou un script",
+  "chatsAutomatedExplain": "L'expéditeur l'a marqué comme message automatique. Le mode bot n'y répond jamais, pour que deux bots ne se répondent pas sans fin."
 }

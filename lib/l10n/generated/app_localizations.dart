@@ -14556,6 +14556,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When you upload a drive, areas about 1 km across where the mesh was heard go to the NOTORYX coverage map. Your route and exact positions are never sent. Switch it on the Drive screen.'**
   String get pdCoverageSub;
+
+  /// No description provided for @chatsAutomated.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent by a bot or script'**
+  String get chatsAutomated;
+
+  /// No description provided for @chatsAutomatedExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender marked this as an automatic message. Bot mode never answers these, so two bots can\'t keep replying to each other.'**
+  String get chatsAutomatedExplain;
 }
 
 class _AppLocalizationsDelegate

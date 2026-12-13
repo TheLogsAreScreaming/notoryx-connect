@@ -29,6 +29,7 @@ class BastionChatMessage {
     this.replayed = false,
     this.receivedAt,
     this.heardByMesh = false,
+    this.isAutomation = false,
   });
 
   final int packetId;
@@ -85,6 +86,10 @@ class BastionChatMessage {
   /// for the recipient's own receipt.
   final bool heardByMesh;
 
+  /// Sent by a bot or script, not typed by a person: flagged by the sender
+  /// (incoming) or sent by this app's Bot Mode (outgoing). Advisory only.
+  final bool isAutomation;
+
   bool get isBroadcast => to == MeshtasticTextCodec.broadcastNode;
 
   BastionChatMessage copyWith({
@@ -117,6 +122,7 @@ class BastionChatMessage {
         replayed: replayed,
         receivedAt: receivedAt,
         heardByMesh: heardByMesh ?? this.heardByMesh,
+        isAutomation: isAutomation,
       );
 
   Map<String, Object?> toJson() => {
@@ -142,6 +148,7 @@ class BastionChatMessage {
     if (replayed) 'replayed': true,
     if (receivedAt != null) 'receivedAt': receivedAt!.toUtc().toIso8601String(),
     if (heardByMesh) 'heard': true,
+    if (isAutomation) 'bot': true,
   };
 
   static BastionChatMessage fromJson(Map<String, Object?> json) {
@@ -178,6 +185,7 @@ class BastionChatMessage {
           ? DateTime.tryParse(json['receivedAt']! as String)?.toLocal()
           : null,
       heardByMesh: json['heard'] as bool? ?? false,
+      isAutomation: json['bot'] as bool? ?? false,
     );
   }
 }
@@ -193,6 +201,7 @@ class PendingTextMessage {
     this.queuedAt,
     this.handoff = false,
     this.held = false,
+    this.isAutomation = false,
   });
 
   final String text;
@@ -214,6 +223,9 @@ class PendingTextMessage {
   /// Waiting for the user to send or delete it; never sent by itself.
   final bool held;
 
+  /// A Bot Mode reply: sent with the is_automation bit.
+  final bool isAutomation;
+
   PendingTextMessage copyWith({bool? handoff, bool? held, DateTime? queuedAt}) =>
       PendingTextMessage(
         text: text,
@@ -225,6 +237,7 @@ class PendingTextMessage {
         queuedAt: queuedAt ?? this.queuedAt,
         handoff: handoff ?? this.handoff,
         held: held ?? this.held,
+        isAutomation: isAutomation,
       );
 
   Map<String, Object?> toJson() => {
@@ -237,6 +250,7 @@ class PendingTextMessage {
     if (queuedAt != null) 'queuedAt': queuedAt!.millisecondsSinceEpoch,
     if (handoff) 'handoff': true,
     if (held) 'held': true,
+    if (isAutomation) 'bot': true,
   };
 
   static PendingTextMessage fromJson(Map<String, Object?> json) =>
@@ -252,5 +266,6 @@ class PendingTextMessage {
             : null,
         handoff: json['handoff'] as bool? ?? false,
         held: json['held'] as bool? ?? false,
+        isAutomation: json['bot'] as bool? ?? false,
       );
 }
