@@ -26,7 +26,7 @@ void main() {
     expect(BastionChatDays.label(now, now), 'Hoy');
     expect(BastionChatDays.label(now.subtract(const Duration(days: 1)), now), 'Ayer');
     expect(BastionChatDays.label(DateTime(2026, 11, 9), now), 'lunes');
-    expect(BastionFirmware.advice('2.3.0'), contains('Tu radio tiene el firmware'));
+    expect(BastionFirmware.advice('2.4.0'), contains('Tu radio tiene el firmware'));
   });
 
   test('Connection doctor and Trip readiness follow the phone language', () {
