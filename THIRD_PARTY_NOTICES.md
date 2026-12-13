@@ -1,0 +1,24 @@
+# Third-party notices
+
+NOTORYX Connect is licensed under GPL-3.0 (see [LICENSE](LICENSE)). It includes
+or reimplements logic from the projects below. Their copyright notices and
+licences apply to the parts listed. Meshtastic® is a registered trademark of
+Meshtastic LLC; NOTORYX Connect is an independent app and is not affiliated
+with or endorsed by Meshtastic LLC.
+
+## meshtastic/protobufs (GPL-3.0)
+
+Generated protocol bindings in `lib/generated/` come from
+<https://github.com/meshtastic/protobufs> v2.8.3. Licence text:
+`licenses/meshtastic-protobufs-GPL-3.0.txt`.
+
+## Behaviour reimplemented from official Meshtastic clients (GPL-3.0)
+
+No source files were copied. The following behaviours were reimplemented in
+Dart after reading the upstream change. Copyright © Meshtastic contributors,
+GPL-3.0 (same licence text as above).
+
+| Where in Connect | Upstream reference |
+|---|---|
+| `lib/services/meshtastic_handshake.dart`: handshake watchdog that extends while data arrives | Meshtastic-Android PR #6848 |
+| `lib/services/meshtastic_handshake.dart`: re-send `want_config` until `my_info` | meshtastic/python PR #1018 |

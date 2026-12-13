@@ -5,11 +5,26 @@ import 'meshtastic_connection_controller.dart';
 import 'meshtastic_phoneapi_codec.dart';
 import 'meshtastic_radio_session.dart';
 
+/// Two-stage want_config handshake with a progress watchdog.
+///
+/// Each stage fails only after [timeout] passes with *nothing* arriving from
+/// the radio, so a large NodeDB dump that keeps streaming is never cut off
+/// midway. [overallCap] bounds the whole handshake so a radio that streams
+/// forever without completing still fails eventually.
+///
+/// While the radio has not yet answered with `my_info`, the stage-1
+/// `want_config` is re-sent every [resendInterval]: a radio that is still
+/// rebooting misses the first request. The progress watchdog follows
+/// Meshtastic-Android #6848 and the resend follows meshtastic/python #1018
+/// (both GPL-3.0; see THIRD_PARTY_NOTICES.md).
 class MeshtasticHandshake {
   MeshtasticHandshake({
     required this.session,
     required this.connection,
     this.timeout = const Duration(seconds: 20),
+    this.overallCap = const Duration(minutes: 3),
+    this.resendInterval = const Duration(seconds: 3),
+    this.maxResends = 5,
     this.settleDelay = const Duration(milliseconds: 100),
   });
 
@@ -18,20 +33,49 @@ class MeshtasticHandshake {
 
   final MeshtasticRadioSession session;
   final MeshtasticConnectionController connection;
+
+  /// Longest silence allowed inside a stage before it fails.
   final Duration timeout;
+
+  /// Upper bound on the whole handshake, however much data keeps arriving.
+  final Duration overallCap;
+
+  /// How often stage 1 re-sends `want_config` until `my_info` arrives.
+  final Duration resendInterval;
+
+  /// Most re-sends before waiting out the stall timeout.
+  final int maxResends;
   final Duration settleDelay;
 
   StreamSubscription<Uint8List>? _subscription;
   Completer<void>? _stage1;
   Completer<void>? _stage2;
+  Timer? _stallTimer;
+  Timer? _capTimer;
+  Timer? _resendTimer;
   int _heartbeatNonce = 2;
+  bool _sawMyInfo = false;
+  int _resends = 0;
   String stage = 'idle';
+
+  /// Items received during the current handshake; useful for diagnostics.
+  int receivedItems = 0;
+
+  /// Number of times stage 1 re-sent `want_config`.
+  int get resends => _resends;
 
   Future<void> synchronize() async {
     connection.beginSync();
     stage = 'initial configuration';
     _stage1 = Completer<void>();
     _stage2 = Completer<void>();
+    // Either stage can fail while the other is not yet awaited; mark both
+    // as handled so the failure surfaces only through `synchronize`.
+    _stage1!.future.ignore();
+    _stage2!.future.ignore();
+    _sawMyInfo = false;
+    _resends = 0;
+    receivedItems = 0;
 
     await _subscription?.cancel();
     _subscription = session.incomingEnvelopes.listen(
@@ -42,10 +86,21 @@ class MeshtasticHandshake {
       },
     );
 
+    _capTimer?.cancel();
+    _capTimer = Timer(overallCap, () {
+      _completeError(TimeoutException(
+        'Handshake did not finish within ${overallCap.inSeconds} s during '
+        '$stage ($receivedItems items received)',
+        overallCap,
+      ));
+    });
+
     try {
       await session.send(MeshtasticPhoneApiCodec.wantConfig(configNonce));
-      await _stage1!.future.timeout(timeout,
-        onTimeout: () => throw TimeoutException('No configComplete(69420) during $stage', timeout));
+      _armStall(configNonce);
+      _armResend();
+      await _stage1!.future;
+      _resendTimer?.cancel();
       stage = 'node database synchronization';
 
       await Future<void>.delayed(settleDelay);
@@ -55,41 +110,116 @@ class MeshtasticHandshake {
       await Future<void>.delayed(settleDelay);
 
       await session.send(MeshtasticPhoneApiCodec.wantConfig(nodeDbNonce));
-      await _stage2!.future.timeout(timeout,
-        onTimeout: () => throw TimeoutException('No configComplete(69421) during $stage', timeout));
+      _armStall(nodeDbNonce);
+      await _stage2!.future;
       stage = 'ready';
+      _cancelTimers();
       connection.markReady();
     } catch (error) {
+      _cancelTimers();
       connection.fail(error);
       rethrow;
     }
   }
 
+  void _armStall(int nonce) {
+    _stallTimer?.cancel();
+    _stallTimer = Timer(timeout, () {
+      _completeError(TimeoutException(
+        'No configComplete($nonce) during $stage: nothing arrived for '
+        '${timeout.inSeconds} s ($receivedItems items received)',
+        timeout,
+      ));
+    });
+  }
+
+  void _armResend() {
+    _resendTimer?.cancel();
+    _resendTimer = Timer.periodic(resendInterval, (timer) {
+      if (_sawMyInfo ||
+          (_stage1?.isCompleted ?? true) ||
+          _resends >= maxResends) {
+        timer.cancel();
+        return;
+      }
+      _resends++;
+      unawaited(
+        session
+            .send(MeshtasticPhoneApiCodec.wantConfig(configNonce))
+            .catchError((Object _) {}),
+      );
+    });
+  }
+
   void _handleEnvelope(Uint8List bytes) {
-    final envelope = MeshtasticPhoneApiCodec.decodeFromRadio(bytes);
+    receivedItems++;
+    final FromRadioEnvelope envelope;
+    try {
+      envelope = MeshtasticPhoneApiCodec.decodeFromRadio(bytes);
+    } on FormatException {
+      return;
+    }
 
     if (envelope.rebooted) {
+      // A radio that is still starting up can announce its reboot before it
+      // has answered anything. Ask again instead of failing the handshake.
+      if (!_sawMyInfo && !(_stage1?.isCompleted ?? true)) {
+        _armStall(configNonce);
+        unawaited(
+          session
+              .send(MeshtasticPhoneApiCodec.wantConfig(configNonce))
+              .catchError((Object _) {}),
+        );
+        return;
+      }
       final error = StateError('Meshtastic radio rebooted during handshake.');
       connection.fail(error);
       _completeError(error);
       return;
     }
 
+    if (envelope.kind == FromRadioPayloadKind.myInfo) {
+      _sawMyInfo = true;
+      _resendTimer?.cancel();
+    }
+
+    // Any arrival is progress: extend the current stage's stall deadline.
+    if (!(_stage1?.isCompleted ?? true)) {
+      _armStall(configNonce);
+    } else if (!(_stage2?.isCompleted ?? true) && _stallTimer != null) {
+      _armStall(nodeDbNonce);
+    }
+
     final completeId = envelope.configCompleteId;
     if (completeId == configNonce && !(_stage1?.isCompleted ?? true)) {
+      _stallTimer?.cancel();
+      _stallTimer = null;
       _stage1!.complete();
     } else if (completeId == nodeDbNonce &&
         !(_stage2?.isCompleted ?? true)) {
+      _stallTimer?.cancel();
+      _stallTimer = null;
       _stage2!.complete();
     }
   }
 
   void _completeError(Object error) {
+    _cancelTimers();
     if (!(_stage1?.isCompleted ?? true)) _stage1!.completeError(error);
     if (!(_stage2?.isCompleted ?? true)) _stage2!.completeError(error);
   }
 
+  void _cancelTimers() {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    _capTimer?.cancel();
+    _capTimer = null;
+    _resendTimer?.cancel();
+    _resendTimer = null;
+  }
+
   Future<void> dispose() async {
+    _cancelTimers();
     await _subscription?.cancel();
     _subscription = null;
   }

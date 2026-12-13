@@ -6,6 +6,7 @@ import 'package:bastion/services/meshtastic_handshake.dart';
 import 'package:bastion/services/meshtastic_phoneapi_codec.dart';
 import 'package:bastion/services/meshtastic_radio_session.dart';
 import 'package:bastion/services/meshtastic_radio_transport.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class HandshakeTransport implements MeshtasticRadioTransport {
@@ -58,7 +59,184 @@ List<int> _encodeVarint(int value) {
   return out;
 }
 
+/// A radio scripted by the test: it records writes and only answers what the
+/// test pushes into [inbound].
+class ScriptedTransport implements MeshtasticRadioTransport {
+  final inbound = StreamController<Uint8List>.broadcast(sync: true);
+  final sent = <Uint8List>[];
+  void Function(Uint8List envelope)? onSend;
+  bool connected = false;
+
+  @override
+  Stream<Uint8List> get fromRadio => inbound.stream;
+  @override
+  bool get isConnected => connected;
+  @override
+  Future<void> connect() async => connected = true;
+  @override
+  Future<void> disconnect() async => connected = false;
+  @override
+  Future<void> sendToRadio(Uint8List envelope) async {
+    sent.add(envelope);
+    onSend?.call(envelope);
+  }
+
+  int countWantConfig(int nonce) => sent
+      .where((e) => _listEquals(e, MeshtasticPhoneApiCodec.wantConfig(nonce)))
+      .length;
+}
+
+bool _listEquals(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+Uint8List _complete(int nonce) =>
+    Uint8List.fromList([0x38, ..._encodeVarint(nonce)]);
+// FromRadio.my_info (field 3) carrying my_node_num = 1.
+final _myInfo = Uint8List.fromList([0x1a, 0x02, 0x08, 0x01]);
+// FromRadio.node_info (field 4) with an empty NodeInfo.
+final _nodeInfo = Uint8List.fromList([0x22, 0x00]);
+final _rebooted = Uint8List.fromList([0x40, 0x01]);
+
 void main() {
+  group('handshake watchdog', () {
+    late ScriptedTransport transport;
+    late MeshtasticConnectionController connection;
+    late MeshtasticRadioSession session;
+
+    MeshtasticHandshake build() => MeshtasticHandshake(
+          session: session,
+          connection: connection,
+          settleDelay: Duration.zero,
+        );
+
+    void setUpRadio(FakeAsync async) {
+      transport = ScriptedTransport();
+      connection = MeshtasticConnectionController();
+      session = MeshtasticRadioSession(
+        transport: transport,
+        connection: connection,
+      );
+      session.connect(deviceName: 'Test');
+      async.flushMicrotasks();
+    }
+
+    test('a long node dump that keeps arriving is not cut off', () {
+      fakeAsync((async) {
+        setUpRadio(async);
+        transport.onSend = (e) {
+          if (_listEquals(e, MeshtasticPhoneApiCodec.wantConfig(69420))) {
+            scheduleMicrotask(() {
+              transport.inbound
+                ..add(_myInfo)
+                ..add(_complete(69420));
+            });
+          }
+        };
+        Object? error;
+        var done = false;
+        build().synchronize().then((_) => done = true, onError: (e) => error = e);
+        async.flushMicrotasks();
+        // Stream a node every 5 s for 90 s: far longer than the 20 s stall
+        // timeout, but never silent for 20 s.
+        for (var i = 0; i < 18; i++) {
+          async.elapse(const Duration(seconds: 5));
+          transport.inbound.add(_nodeInfo);
+        }
+        transport.inbound.add(_complete(69421));
+        async.elapse(const Duration(milliseconds: 10));
+        expect(error, isNull);
+        expect(done, isTrue);
+        expect(connection.state, MeshtasticConnectionState.ready);
+      });
+    });
+
+    test('a silent stage fails after the stall timeout', () {
+      fakeAsync((async) {
+        setUpRadio(async);
+        Object? error;
+        build().synchronize().catchError((Object e) => error = e);
+        async.elapse(const Duration(seconds: 19));
+        expect(error, isNull);
+        async.elapse(const Duration(seconds: 2));
+        expect(error, isA<TimeoutException>());
+        expect(connection.state, MeshtasticConnectionState.error);
+      });
+    });
+
+    test('want_config is re-sent every 3 s until my_info arrives', () {
+      fakeAsync((async) {
+        setUpRadio(async);
+        final handshake = build();
+        var done = false;
+        handshake.synchronize().then((_) => done = true);
+        async.flushMicrotasks();
+        expect(transport.countWantConfig(69420), 1);
+        async.elapse(const Duration(seconds: 3));
+        expect(transport.countWantConfig(69420), 2);
+        async.elapse(const Duration(seconds: 3));
+        expect(transport.countWantConfig(69420), 3);
+        // The radio finally answers: re-sends stop.
+        transport.inbound.add(_myInfo);
+        async.elapse(const Duration(seconds: 9));
+        expect(transport.countWantConfig(69420), 3);
+        transport.inbound.add(_complete(69420));
+        async.elapse(const Duration(milliseconds: 10));
+        transport.inbound.add(_complete(69421));
+        async.elapse(const Duration(milliseconds: 10));
+        expect(done, isTrue);
+        expect(handshake.resends, 2);
+      });
+    });
+
+    test('a reboot notice before my_info asks again instead of failing', () {
+      fakeAsync((async) {
+        setUpRadio(async);
+        Object? error;
+        build().synchronize().catchError((Object e) => error = e);
+        async.flushMicrotasks();
+        transport.inbound.add(_rebooted);
+        async.flushMicrotasks();
+        expect(error, isNull);
+        expect(transport.countWantConfig(69420), 2);
+      });
+    });
+
+    test('a reboot after my_info still fails the handshake', () {
+      fakeAsync((async) {
+        setUpRadio(async);
+        Object? error;
+        build().synchronize().catchError((Object e) => error = e);
+        async.flushMicrotasks();
+        transport.inbound
+          ..add(_myInfo)
+          ..add(_rebooted);
+        async.flushMicrotasks();
+        expect(error, isA<StateError>());
+      });
+    });
+
+    test('a stream that never completes stops at the overall cap', () {
+      fakeAsync((async) {
+        setUpRadio(async);
+        Object? error;
+        build().synchronize().catchError((Object e) => error = e);
+        async.flushMicrotasks();
+        transport.inbound.add(_myInfo);
+        for (var i = 0; i < 40 && error == null; i++) {
+          async.elapse(const Duration(seconds: 5));
+          transport.inbound.add(_nodeInfo);
+        }
+        expect(error, isA<TimeoutException>());
+        expect('$error', contains('within 180 s'));
+      });
+    });
+  });
+
   test('PhoneAPI codec encodes config request and decodes completion', () {
     expect(
       MeshtasticPhoneApiCodec.wantConfig(69420),
