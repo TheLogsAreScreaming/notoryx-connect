@@ -29,3 +29,4 @@ GPL-3.0 (same licence text as above).
 | `lib/services/bastion_channel_identity.dart`: key channel conversations by channel (name and key), not slot | Meshtastic-Apple PR #2942 |
 | `lib/services/bastion_radio_identity.dart`: keep a radio's data when it changes node number on the same link or with the same public key | Meshtastic-Apple PR #2398; firmware PR #11732 (node number from public key) |
 | `lib/services/bastion_ble_reconnect.dart`, `BastionBondLost` in `lib/services/bastion_link_errors.dart`: scan before reconnecting, scan-only after repeated failures, lost pairing ends retries | Meshtastic-Android #5912, #6871, #5967; Meshtastic-Apple PR #2442 |
+| `lib/services/bastion_phone_position.dart`: rest the phone GPS after 3 fixes in one precision cell, wake on movement | Meshtastic-Android PR #8144 |

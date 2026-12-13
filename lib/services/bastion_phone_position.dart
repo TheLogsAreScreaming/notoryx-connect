@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart' hide Position;
+import 'package:geolocator/geolocator.dart' as geo show Position;
 
 import '../generated/meshtastic/mesh.pb.dart';
 import '../generated/meshtastic/portnums.pbenum.dart';
@@ -36,7 +37,15 @@ abstract interface class PhoneLocationSource {
   Stream<PhoneFix> watch({bool lowPower = false, bool background = false});
 }
 
-class GeolocatorLocationSource implements PhoneLocationSource {
+/// A location source that can also wait cheaply for the phone to move,
+/// for resting the GPS while the phone is still.
+abstract interface class RestingLocationSource implements PhoneLocationSource {
+  /// Low-power fixes that come only after the phone moves about [meters]
+  /// (network and Wi-Fi location with a distance filter, no GPS).
+  Stream<PhoneFix> watchForMovement(double meters);
+}
+
+class GeolocatorLocationSource implements RestingLocationSource {
   /// Title of the Android notification shown while a drive records.
   static const driveNotificationTitle = 'Recording a drive';
 
@@ -97,6 +106,36 @@ class GeolocatorLocationSource implements PhoneLocationSource {
     };
   }
 
+  /// Settings while the GPS rests: coarse, power-saving fixes only after
+  /// the phone has moved about [meters]. Public for tests.
+  static LocationSettings restingSettings(double meters, {TargetPlatform? platform}) {
+    final distance = meters.ceil().clamp(100, 10000);
+    if (kIsWeb) return LocationSettings(accuracy: LocationAccuracy.medium, distanceFilter: distance);
+    return switch (platform ?? defaultTargetPlatform) {
+      TargetPlatform.iOS => AppleSettings(
+          accuracy: LocationAccuracy.medium,
+          distanceFilter: distance,
+          activityType: ActivityType.other,
+          pauseLocationUpdatesAutomatically: true,
+          // Like the GPS feed it replaces: only while the app is in use.
+          allowBackgroundLocationUpdates: false,
+        ),
+      _ => LocationSettings(accuracy: LocationAccuracy.medium, distanceFilter: distance),
+    };
+  }
+
+  @override
+  Stream<PhoneFix> watchForMovement(double meters) =>
+      Geolocator.getPositionStream(locationSettings: restingSettings(meters)).map(_fix);
+
+  static PhoneFix _fix(geo.Position p) => PhoneFix(
+        latitude: p.latitude,
+        longitude: p.longitude,
+        altitudeMeters: p.altitude,
+        accuracyMeters: p.accuracy,
+        time: p.timestamp,
+      );
+
   @override
   Stream<PhoneFix> watch({bool lowPower = false, bool background = false}) => Geolocator.getPositionStream(
         locationSettings: settingsFor(lowPower: lowPower, background: background),
@@ -114,6 +153,12 @@ class GeolocatorLocationSource implements PhoneLocationSource {
 ///
 /// Throttled: at most one update per [minInterval], plus one whenever the
 /// phone moves more than [minDistanceMeters] after [movingInterval].
+///
+/// The GPS rests while the phone is still (after Meshtastic-Android #8144):
+/// after [stillFixes] fixes in a row inside the same precision cell, the GPS
+/// feed stops and only low-power location runs, waiting for the phone to
+/// move [wakeMeters]; then the GPS starts again. Needs a
+/// [RestingLocationSource]; other sources keep the GPS on.
 class BastionPhonePositionSharer {
   BastionPhonePositionSharer({
     required this.source,
@@ -156,16 +201,79 @@ class BastionPhonePositionSharer {
   DateTime? get lastSentAt => _lastSent?.time;
   bool get isRunning => _subscription != null;
 
+  /// Fixes in a row inside one cell before the GPS rests.
+  static const stillFixes = 3;
+
+  final List<PhoneFix> _recent = [];
+  PhoneFix? _restingAt;
+
+  /// Whether the GPS is resting because the phone is still.
+  bool get isResting => _restingAt != null;
+
+  /// How far the phone must move to wake the GPS: the precision cell, and
+  /// never less than [minDistanceMeters].
+  double get wakeMeters {
+    final cell = (precisionChoices[precisionBits] ?? 0).toDouble();
+    return cell > minDistanceMeters ? cell : minDistanceMeters;
+  }
+
   /// Starts sharing. Returns an error message when location is unavailable.
   Future<String?> start() async {
     if (_subscription != null) return null;
     final problem = await source.ensureAccess();
     if (problem != null) return problem;
-    _subscription = source.watch(lowPower: lowPower).listen(
-      (fix) => unawaited(handleFix(fix)),
+    _listen(source.watch(lowPower: lowPower));
+    return null;
+  }
+
+  void _listen(Stream<PhoneFix> fixes) {
+    unawaited(_subscription?.cancel());
+    _subscription = fixes.listen(
+      (fix) => unawaited(_onFix(fix)),
       onError: (Object _) {},
     );
-    return null;
+  }
+
+  Future<void> _onFix(PhoneFix fix) async {
+    final restingAt = _restingAt;
+    if (restingAt != null) {
+      final moved = BastionGeo.distanceMeters(
+          restingAt.latitude, restingAt.longitude, fix.latitude, fix.longitude);
+      if (moved < wakeMeters) return;
+      // Moving again: back to the GPS.
+      _restingAt = null;
+      _recent.clear();
+      if (_subscription != null) _listen(source.watch(lowPower: lowPower));
+      await handleFix(fix);
+      return;
+    }
+    await handleFix(fix);
+    _noteForRest(fix);
+  }
+
+  void _noteForRest(PhoneFix fix) {
+    final resting = source;
+    if (resting is! RestingLocationSource) return;
+    _recent.add(fix);
+    if (_recent.length > stillFixes) _recent.removeAt(0);
+    if (_recent.length < stillFixes) return;
+    final first = _recent.first;
+    if (!_recent.every((f) => sameCell(first, f))) return;
+    _restingAt = first;
+    _recent.clear();
+    if (_subscription != null) _listen(resting.watchForMovement(wakeMeters));
+  }
+
+  /// Whether [a] and [b] are in the same precision cell: the same rounded
+  /// coordinates when sharing approximately, within [minDistanceMeters]
+  /// when sharing the exact fix.
+  bool sameCell(PhoneFix a, PhoneFix b) {
+    if (precisionBits >= precise) {
+      return BastionGeo.distanceMeters(a.latitude, a.longitude, b.latitude, b.longitude) <=
+          minDistanceMeters;
+    }
+    int cell(double degrees) => coarsen((degrees * 1e7).round(), precisionBits);
+    return cell(a.latitude) == cell(b.latitude) && cell(a.longitude) == cell(b.longitude);
   }
 
   /// Sends [fix] if the throttle allows it. Public for tests.
@@ -216,5 +324,7 @@ class BastionPhonePositionSharer {
   Future<void> stop() async {
     await _subscription?.cancel();
     _subscription = null;
+    _restingAt = null;
+    _recent.clear();
   }
 }
