@@ -2432,5 +2432,6 @@
   "rsRefused": "Nicht gespeichert. {reason} Am Funkgerät hat sich nichts geändert.",
   "chatsChannelGone": "Dieser Kanal ist nicht mehr auf deinem Funkgerät, daher können keine Nachrichten an ihn gesendet werden. Sein Verlauf bleibt hier.",
   "homeRadioRenumberedTitle": "Dein Funkgerät hat eine neue Knoten-ID",
-  "homeRadioRenumberedBody": "Das ist dasselbe Funkgerät wie {previous} (gleicher Schlüssel). Nachrichten, NodeVault, Spuren und Telemetrie wurden unter der neuen ID behalten. Kontakte müssen dich im Mesh eventuell neu entdecken."
+  "homeRadioRenumberedBody": "Das ist dasselbe Funkgerät wie {previous} (gleicher Schlüssel). Nachrichten, NodeVault, Spuren und Telemetrie wurden unter der neuen ID behalten. Kontakte müssen dich im Mesh eventuell neu entdecken.",
+  "svcBondLost": "{radio} erkennt dieses Telefon nicht mehr: Die Bluetooth-Kopplung wurde entfernt (Funkgerät zurückgesetzt oder neu geflasht, oder das Telefon hat es vergessen). Das Wiederverbinden wurde beendet. So behebst du es: Öffne die Bluetooth-Einstellungen des Telefons, entferne {radio}, verbinde dich dann erneut in NOTORYX Connect und gib die PIN des Funkgeräts ein."
 }

@@ -9048,4 +9048,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String homeRadioRenumberedBody(String previous) {
     return 'Das ist dasselbe Funkgerät wie $previous (gleicher Schlüssel). Nachrichten, NodeVault, Spuren und Telemetrie wurden unter der neuen ID behalten. Kontakte müssen dich im Mesh eventuell neu entdecken.';
   }
+
+  @override
+  String svcBondLost(String radio) {
+    return '$radio erkennt dieses Telefon nicht mehr: Die Bluetooth-Kopplung wurde entfernt (Funkgerät zurückgesetzt oder neu geflasht, oder das Telefon hat es vergessen). Das Wiederverbinden wurde beendet. So behebst du es: Öffne die Bluetooth-Einstellungen des Telefons, entferne $radio, verbinde dich dann erneut in NOTORYX Connect und gib die PIN des Funkgeräts ein.';
+  }
 }

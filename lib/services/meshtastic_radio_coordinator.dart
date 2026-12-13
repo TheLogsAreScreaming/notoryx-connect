@@ -38,6 +38,7 @@ import 'bastion_settings_evidence.dart';
 import 'bastion_waypoints.dart';
 import 'bastion_beacons.dart';
 import 'bastion_radio_data.dart';
+import 'bastion_ble_reconnect.dart';
 import 'bastion_radio_identity.dart';
 import 'bastion_chat_marks.dart';
 import 'bastion_chat_store.dart';
@@ -103,7 +104,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     BluetoothAvailability? bluetooth,
     BastionSpeaker? speaker,
     BastionLastLink? lastLink,
+    BastionBleSighting? bleSighting,
   }) : _speaker = speaker ?? TtsSpeaker(),
+       _bleReconnect = BastionBleReconnect(sighting: bleSighting),
        _lastLink = lastLink ?? BastionLastLink(),
        _background = background ?? BastionForegroundService(),
        _bluetooth = bluetooth ?? UniversalBleAvailability(),
@@ -591,6 +594,12 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   late final AppLifecycleListener _lifecycle;
   bool _inForeground = true;
   final BastionSpeaker _speaker;
+  final BastionBleReconnect _bleReconnect;
+
+  /// Whether automatic reconnects to the Bluetooth radio now only scan for
+  /// it, after repeated failures, and connect once it is seen again.
+  bool get reconnectScanOnly => _bleReconnect.scanOnly;
+
   late final BastionReconnectSupervisor _reconnect = BastionReconnectSupervisor(
     reconnect: _reconnectLastDevice,
     mayReconnect: () =>
@@ -1616,6 +1625,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _reconnect.cancel();
     _userDisconnected = false;
     _lastDevice = device;
+    _bleReconnect.reset();
     try {
       await _open(device);
     } catch (_) {
@@ -1976,8 +1986,17 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       );
     } catch (error) {
       await _shutdownSession(resetConnection: false);
-      if (error is BastionTerminalLinkError) connection.fail(error);
-      rethrow;
+      // A removed pairing can't be retried away: stop and say how to re-pair.
+      final terminal = error is BastionTerminalLinkError
+          ? error
+          : device.usesBluetooth && BastionBondLost.matches(error)
+          ? BastionBondLost(BastionText.l.svcBondLost(device.name))
+          : null;
+      if (terminal == null) rethrow;
+      connectionLog.add('stopped: ${terminal.runtimeType}');
+      connection.fail(terminal);
+      if (identical(terminal, error)) rethrow;
+      throw terminal;
     } finally {
       _busy = false;
       notifyListeners();
@@ -3004,7 +3023,15 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   Future<void> _reconnectLastDevice() async {
     final device = _lastDevice;
     if (device == null) throw StateError('No radio to reconnect.');
-    await _open(device);
+    if (device.usesBluetooth) {
+      await _bleReconnect.attempt(
+        deviceId: device.id,
+        radioName: device.name,
+        connect: () => _open(device),
+      );
+    } else {
+      await _open(device);
+    }
     // The user may have pressed disconnect while this attempt was in flight.
     if (_userDisconnected) await _shutdownSession(resetConnection: true);
   }

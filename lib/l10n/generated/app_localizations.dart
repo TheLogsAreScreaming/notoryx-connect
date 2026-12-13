@@ -14598,6 +14598,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This is the same radio as {previous} (same encryption key). Its messages, NodeVault, trails and telemetry were kept under the new ID. Contacts may need to rediscover you on the mesh.'**
   String homeRadioRenumberedBody(String previous);
+
+  /// No description provided for @svcBondLost.
+  ///
+  /// In en, this message translates to:
+  /// **'{radio} no longer recognises this phone: its Bluetooth pairing was removed (the radio was reset or re-flashed, or the phone forgot it). Reconnecting stopped. To fix it: open your phone\'s Bluetooth settings, forget {radio}, then connect again from NOTORYX Connect and enter the radio\'s PIN.'**
+  String svcBondLost(String radio);
 }
 
 class _AppLocalizationsDelegate

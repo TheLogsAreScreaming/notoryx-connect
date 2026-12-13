@@ -9016,4 +9016,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String homeRadioRenumberedBody(String previous) {
     return 'Es la misma radio que $previous (misma clave de cifrado). Sus mensajes, NodeVault, rutas y telemetría se conservaron con el nuevo ID. Puede que tus contactos tengan que volver a descubrirte en la malla.';
   }
+
+  @override
+  String svcBondLost(String radio) {
+    return '$radio ya no reconoce este teléfono: se eliminó su emparejamiento Bluetooth (la radio se restableció o se reprogramó, o el teléfono la olvidó). Se dejó de reconectar. Para arreglarlo: abre los ajustes de Bluetooth del teléfono, olvida $radio y vuelve a conectar desde NOTORYX Connect introduciendo el PIN de la radio.';
+  }
 }

@@ -9048,4 +9048,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String homeRadioRenumberedBody(String previous) {
     return 'C\'est la même radio que $previous (même clé de chiffrement). Ses messages, NodeVault, traces et télémétrie ont été conservés sous le nouvel ID. Vos contacts devront peut-être vous redécouvrir sur le maillage.';
   }
+
+  @override
+  String svcBondLost(String radio) {
+    return '$radio ne reconnaît plus ce téléphone : son appairage Bluetooth a été supprimé (radio réinitialisée ou reflashée, ou oubliée par le téléphone). La reconnexion est arrêtée. Pour corriger : ouvrez les réglages Bluetooth du téléphone, oubliez $radio, puis reconnectez-vous depuis NOTORYX Connect et saisissez le code PIN de la radio.';
+  }
 }

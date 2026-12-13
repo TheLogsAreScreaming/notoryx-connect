@@ -28,3 +28,4 @@ GPL-3.0 (same licence text as above).
 | `lib/services/meshtastic_stream_transport.dart`: periodic TCP heartbeat (300 s in the Python client), never nonce 1 | meshtastic/python `TCPInterface` heartbeat; Meshtastic-Android PR #7078 |
 | `lib/services/bastion_channel_identity.dart`: key channel conversations by channel (name and key), not slot | Meshtastic-Apple PR #2942 |
 | `lib/services/bastion_radio_identity.dart`: keep a radio's data when it changes node number on the same link or with the same public key | Meshtastic-Apple PR #2398; firmware PR #11732 (node number from public key) |
+| `lib/services/bastion_ble_reconnect.dart`, `BastionBondLost` in `lib/services/bastion_link_errors.dart`: scan before reconnecting, scan-only after repeated failures, lost pairing ends retries | Meshtastic-Android #5912, #6871, #5967; Meshtastic-Apple PR #2442 |

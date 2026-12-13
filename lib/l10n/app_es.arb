@@ -2432,5 +2432,6 @@
   "rsRefused": "No se guardó. {reason} No cambió nada en la radio.",
   "chatsChannelGone": "Este canal ya no está en tu radio, así que no se le pueden enviar mensajes. Su historial se queda aquí.",
   "homeRadioRenumberedTitle": "Tu radio tiene un nuevo ID de nodo",
-  "homeRadioRenumberedBody": "Es la misma radio que {previous} (misma clave de cifrado). Sus mensajes, NodeVault, rutas y telemetría se conservaron con el nuevo ID. Puede que tus contactos tengan que volver a descubrirte en la malla."
+  "homeRadioRenumberedBody": "Es la misma radio que {previous} (misma clave de cifrado). Sus mensajes, NodeVault, rutas y telemetría se conservaron con el nuevo ID. Puede que tus contactos tengan que volver a descubrirte en la malla.",
+  "svcBondLost": "{radio} ya no reconoce este teléfono: se eliminó su emparejamiento Bluetooth (la radio se restableció o se reprogramó, o el teléfono la olvidó). Se dejó de reconectar. Para arreglarlo: abre los ajustes de Bluetooth del teléfono, olvida {radio} y vuelve a conectar desde NOTORYX Connect introduciendo el PIN de la radio."
 }
