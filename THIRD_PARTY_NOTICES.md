@@ -32,3 +32,4 @@ GPL-3.0 (same licence text as above).
 | `lib/services/bastion_phone_position.dart`: rest the phone GPS after 3 fixes in one precision cell, wake on movement | Meshtastic-Android PR #8144 |
 | `lib/services/bastion_unheard_nodes.dart`: mark and offer to prune nodes not heard on the current LoRa settings | Meshtastic-Android PR #7055; protobufs #1061 |
 | `lib/services/bastion_node_trust.dart`, `SigningPolicyField` in `lib/proto_form.dart`: packet signing policy with confirmation before Strict; node marks (key mismatch > verified > signed > lock) | firmware PR #11422; protobufs #983, #1141; Meshtastic-Android #5976, #6178, #7117; web #1555 |
+| `lib/services/bastion_key_verification.dart`, `lib/key_verification_sheet.dart`: key verification (security number, then compare characters) over the admin and ClientNotification messages | firmware PR #6892 and later (KeyVerificationModule); protobufs `KeyVerificationAdmin` |

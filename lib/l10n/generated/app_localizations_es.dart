@@ -9109,4 +9109,68 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sigPolicyUnsupported => 'Requiere firmware 2.8 o posterior.';
+
+  @override
+  String get svcKeyVerifyUnavailable =>
+      'Conéctate a tu propia radio con acceso de administración para verificar claves.';
+
+  @override
+  String get kvVerifyKey => 'Verificar clave';
+
+  @override
+  String get kvTitle => 'Verificación de clave';
+
+  @override
+  String kvWaiting(String name) {
+    return 'Se preguntó a $name por la malla. Esperando la respuesta de su radio; puede tardar un minuto.';
+  }
+
+  @override
+  String kvShowNumber(String name) {
+    return '$name quiere verificar tu clave. Léele este número:';
+  }
+
+  @override
+  String get kvShowNumberHelp =>
+      'Díselo en persona o por llamada, nunca por la malla.';
+
+  @override
+  String kvEnterNumber(String name) {
+    return 'Pide a $name el número de 4 cifras que muestra ahora su radio e introdúcelo.';
+  }
+
+  @override
+  String get kvNumberLabel => 'Número de seguridad';
+
+  @override
+  String get kvNumberInvalid => 'Introduce exactamente 4 cifras.';
+
+  @override
+  String get kvSend => 'Enviar';
+
+  @override
+  String kvCompare(String name) {
+    return '¿Tú y $name veis los mismos caracteres?';
+  }
+
+  @override
+  String get kvCompareHelp =>
+      'Compáralos en persona o por llamada. Si no coinciden, alguien podría estar haciéndose pasar por esa persona.';
+
+  @override
+  String get kvMatch => 'Coinciden';
+
+  @override
+  String get kvNoMatch => 'No coinciden';
+
+  @override
+  String get kvBannerTitle => 'Una verificación de clave te espera';
+
+  @override
+  String kvBannerBody(String name) {
+    return 'Con $name.';
+  }
+
+  @override
+  String get kvOpen => 'Abrir';
 }

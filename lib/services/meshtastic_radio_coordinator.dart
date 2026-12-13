@@ -38,6 +38,7 @@ import 'bastion_settings_evidence.dart';
 import 'bastion_waypoints.dart';
 import 'bastion_beacons.dart';
 import 'bastion_radio_data.dart';
+import 'bastion_key_verification.dart';
 import 'bastion_unheard_nodes.dart';
 import 'bastion_ble_reconnect.dart';
 import 'bastion_radio_identity.dart';
@@ -656,6 +657,93 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   /// send stopped by the airtime limit, ...), until dismissed or the link
   /// ends.
   RadioNotice? get radioNotice => _radioNotice;
+
+  KeyVerificationStep? _keyVerification;
+  int? _keyVerificationTarget;
+  String? _keyVerificationProblem;
+
+  /// The key verification step waiting for the person, if any.
+  KeyVerificationStep? get keyVerification => _keyVerification;
+
+  /// The node being verified when this phone started it; null for one the
+  /// other side started.
+  int? get keyVerificationTarget => _keyVerificationTarget;
+
+  /// Why the last key verification answer didn't reach the radio.
+  String? get keyVerificationProblem => _keyVerificationProblem;
+
+  /// Whether this radio can run key verification with [num]: admin access,
+  /// and the node shared a key.
+  bool canVerifyKey(int num) =>
+      canAdminister &&
+      num != _localNodeNum &&
+      allNodes.any((n) => n.num == num && n.publicKey != null);
+
+  /// Starts verifying [num]'s key. The radio then asks for the number the
+  /// other radio shows ([keyVerification] becomes a
+  /// [KeyVerificationEnterNumber]).
+  Future<bool> startKeyVerification(int num) async {
+    _keyVerification = null;
+    _keyVerificationTarget = num;
+    return _sendKeyVerification(BastionKeyVerification.start(num));
+  }
+
+  /// Answers [KeyVerificationEnterNumber] with the number the other radio
+  /// shows.
+  Future<bool> provideSecurityNumber(int number) async {
+    final step = _keyVerification;
+    if (step is! KeyVerificationEnterNumber) return false;
+    _keyVerification = null;
+    return _sendKeyVerification(BastionKeyVerification.provideNumber(step.nonce, number));
+  }
+
+  /// Answers [KeyVerificationCompare]: whether both sides see the same
+  /// characters. A match marks the key verified on the radio.
+  Future<bool> finishKeyVerification({required bool matches}) async {
+    final step = _keyVerification;
+    if (step is! KeyVerificationCompare) return false;
+    _keyVerification = null;
+    final ok = await _sendKeyVerification(BastionKeyVerification.finish(step.nonce, matches: matches));
+    final target = _keyVerificationTarget;
+    if (ok && matches && step.outgoing && target != null) {
+      // The radio records it; show it now rather than after the next sync.
+      _nodeDatabase?.setKeyVerified(target);
+    }
+    _keyVerificationTarget = null;
+    notifyListeners();
+    return ok;
+  }
+
+  /// Ends the current verification without verifying.
+  Future<void> cancelKeyVerification() async {
+    final step = _keyVerification;
+    _keyVerification = null;
+    _keyVerificationTarget = null;
+    notifyListeners();
+    if (step != null) {
+      await _sendKeyVerification(BastionKeyVerification.finish(step.nonce, matches: false));
+    }
+  }
+
+  Future<bool> _sendKeyVerification(KeyVerificationAdmin message) async {
+    final admin = _admin;
+    if (admin == null || !canAdminister) {
+      _keyVerificationProblem = BastionText.l.svcKeyVerifyUnavailable;
+      notifyListeners();
+      return false;
+    }
+    try {
+      await admin.keyVerification(message);
+      _keyVerificationProblem = null;
+      return true;
+    } on MeshtasticAdminException catch (error) {
+      _keyVerificationProblem = error.plainReason;
+    } catch (error) {
+      _keyVerificationProblem = '$error';
+    }
+    notifyListeners();
+    return false;
+  }
 
   /// Hides [radioNotice] until the radio sends another one.
   void dismissRadioNotice() {
@@ -1802,6 +1890,12 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
           );
           if (notice != null) {
             _radioNotice = notice;
+            notifyListeners();
+          }
+          final step = KeyVerificationStep.fromPayload(envelope.payload!);
+          if (step != null) {
+            _keyVerification = step;
+            _keyVerificationProblem = null;
             notifyListeners();
           }
         }
@@ -3159,6 +3253,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _moduleConfigSnapshots.clear();
     _localNodeNum = null;
     _renumberedOnLink = null;
+    _keyVerification = null;
+    _keyVerificationTarget = null;
     _firmwareVersion = null;
     _deviceMetadata = null;
     _radioNotice = null;

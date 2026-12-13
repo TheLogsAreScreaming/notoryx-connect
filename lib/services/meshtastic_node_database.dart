@@ -268,6 +268,36 @@ class MeshtasticNodeDatabase {
     _changes.add(nodes);
   }
 
+  /// Records that [num]'s key was just verified on the radio.
+  void setKeyVerified(int num) {
+    final node = _nodes[num];
+    if (node == null) return;
+    _nodes[num] = MeshtasticNode(
+      num: node.num,
+      id: node.id,
+      longName: node.longName,
+      shortName: node.shortName,
+      hardwareModel: node.hardwareModel,
+      latitude: node.latitude,
+      longitude: node.longitude,
+      altitudeMeters: node.altitudeMeters,
+      positionTime: node.positionTime,
+      positionPrecisionBits: node.positionPrecisionBits,
+      lastHeard: node.lastHeard,
+      snr: node.snr,
+      hopsAway: node.hopsAway,
+      batteryLevel: node.batteryLevel,
+      publicKey: node.publicKey,
+      viaMqtt: node.viaMqtt,
+      radioFavorite: node.radioFavorite,
+      radioIgnored: node.radioIgnored,
+      heardOnCurrentLora: node.heardOnCurrentLora,
+      keyVerified: true,
+      signs: node.signs,
+    );
+    _changes.add(nodes);
+  }
+
   /// Forgets [num] after the radio was told to remove it.
   void remove(int num) {
     if (_nodes.remove(num) != null) _changes.add(nodes);

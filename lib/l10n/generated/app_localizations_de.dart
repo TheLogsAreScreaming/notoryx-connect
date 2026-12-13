@@ -9142,4 +9142,68 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sigPolicyUnsupported => 'Erfordert Firmware 2.8 oder neuer.';
+
+  @override
+  String get svcKeyVerifyUnavailable =>
+      'Verbinde dich mit deinem eigenen Funkgerät mit Admin-Zugriff, um Schlüssel zu verifizieren.';
+
+  @override
+  String get kvVerifyKey => 'Schlüssel verifizieren';
+
+  @override
+  String get kvTitle => 'Schlüsselverifizierung';
+
+  @override
+  String kvWaiting(String name) {
+    return '$name wurde über das Mesh gefragt. Warte auf die Antwort des Funkgeräts; das kann eine Minute dauern.';
+  }
+
+  @override
+  String kvShowNumber(String name) {
+    return '$name möchte deinen Schlüssel verifizieren. Lies diese Zahl vor:';
+  }
+
+  @override
+  String get kvShowNumberHelp =>
+      'Sag es persönlich oder am Telefon, nie über das Mesh.';
+
+  @override
+  String kvEnterNumber(String name) {
+    return 'Frag $name nach der 4-stelligen Zahl, die das Funkgerät jetzt zeigt, und gib sie ein.';
+  }
+
+  @override
+  String get kvNumberLabel => 'Sicherheitsnummer';
+
+  @override
+  String get kvNumberInvalid => 'Gib genau 4 Ziffern ein.';
+
+  @override
+  String get kvSend => 'Senden';
+
+  @override
+  String kvCompare(String name) {
+    return 'Sehen du und $name dieselben Zeichen?';
+  }
+
+  @override
+  String get kvCompareHelp =>
+      'Vergleiche persönlich oder am Telefon. Wenn sie abweichen, gibt sich vielleicht jemand als diese Person aus.';
+
+  @override
+  String get kvMatch => 'Sie stimmen überein';
+
+  @override
+  String get kvNoMatch => 'Sie stimmen nicht überein';
+
+  @override
+  String get kvBannerTitle => 'Eine Schlüsselverifizierung wartet auf dich';
+
+  @override
+  String kvBannerBody(String name) {
+    return 'Mit $name.';
+  }
+
+  @override
+  String get kvOpen => 'Öffnen';
 }

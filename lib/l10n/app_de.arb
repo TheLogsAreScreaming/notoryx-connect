@@ -2457,5 +2457,22 @@
   "sigPolicyStrictConfirmTitle": "Alle unsignierten Pakete verwerfen?",
   "sigPolicyStrictConfirmBody": "Dein Funkgerät ignoriert Nachrichten, Positionen und Knoteninfos von Funkgeräten, die nicht signieren, auch von allen mit Firmware vor 2.8 und allem, was über sie weitergeleitet wird. In den meisten Meshes hörst du dann viele Leute nicht mehr.",
   "sigPolicyStrictConfirm": "Streng verwenden",
-  "sigPolicyUnsupported": "Erfordert Firmware 2.8 oder neuer."
+  "sigPolicyUnsupported": "Erfordert Firmware 2.8 oder neuer.",
+  "svcKeyVerifyUnavailable": "Verbinde dich mit deinem eigenen Funkgerät mit Admin-Zugriff, um Schlüssel zu verifizieren.",
+  "kvVerifyKey": "Schlüssel verifizieren",
+  "kvTitle": "Schlüsselverifizierung",
+  "kvWaiting": "{name} wurde über das Mesh gefragt. Warte auf die Antwort des Funkgeräts; das kann eine Minute dauern.",
+  "kvShowNumber": "{name} möchte deinen Schlüssel verifizieren. Lies diese Zahl vor:",
+  "kvShowNumberHelp": "Sag es persönlich oder am Telefon, nie über das Mesh.",
+  "kvEnterNumber": "Frag {name} nach der 4-stelligen Zahl, die das Funkgerät jetzt zeigt, und gib sie ein.",
+  "kvNumberLabel": "Sicherheitsnummer",
+  "kvNumberInvalid": "Gib genau 4 Ziffern ein.",
+  "kvSend": "Senden",
+  "kvCompare": "Sehen du und {name} dieselben Zeichen?",
+  "kvCompareHelp": "Vergleiche persönlich oder am Telefon. Wenn sie abweichen, gibt sich vielleicht jemand als diese Person aus.",
+  "kvMatch": "Sie stimmen überein",
+  "kvNoMatch": "Sie stimmen nicht überein",
+  "kvBannerTitle": "Eine Schlüsselverifizierung wartet auf dich",
+  "kvBannerBody": "Mit {name}.",
+  "kvOpen": "Öffnen"
 }

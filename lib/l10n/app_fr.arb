@@ -2457,5 +2457,22 @@
   "sigPolicyStrictConfirmTitle": "Rejeter tous les paquets non signés ?",
   "sigPolicyStrictConfirmBody": "Votre radio ignorera les messages, positions et infos de nœud des radios qui ne signent pas, y compris toutes celles en firmware antérieur à 2.8 et tout ce qui transite par elles. Sur la plupart des maillages, vous n'entendrez plus beaucoup de monde.",
   "sigPolicyStrictConfirm": "Utiliser Strict",
-  "sigPolicyUnsupported": "Nécessite le firmware 2.8 ou ultérieur."
+  "sigPolicyUnsupported": "Nécessite le firmware 2.8 ou ultérieur.",
+  "svcKeyVerifyUnavailable": "Connectez-vous à votre propre radio avec l'accès administrateur pour vérifier des clés.",
+  "kvVerifyKey": "Vérifier la clé",
+  "kvTitle": "Vérification de clé",
+  "kvWaiting": "Demande envoyée à {name} via le maillage. En attente de la réponse de sa radio ; cela peut prendre une minute.",
+  "kvShowNumber": "{name} veut vérifier votre clé. Lisez-lui ce numéro :",
+  "kvShowNumberHelp": "Dites-le en personne ou par téléphone, jamais via le maillage.",
+  "kvEnterNumber": "Demandez à {name} le numéro à 4 chiffres affiché sur sa radio, puis saisissez-le.",
+  "kvNumberLabel": "Numéro de sécurité",
+  "kvNumberInvalid": "Saisissez exactement 4 chiffres.",
+  "kvSend": "Envoyer",
+  "kvCompare": "Vous et {name} voyez-vous les mêmes caractères ?",
+  "kvCompareHelp": "Comparez en personne ou par téléphone. S'ils diffèrent, quelqu'un se fait peut-être passer pour cette personne.",
+  "kvMatch": "Ils correspondent",
+  "kvNoMatch": "Ils ne correspondent pas",
+  "kvBannerTitle": "Une vérification de clé vous attend",
+  "kvBannerBody": "Avec {name}.",
+  "kvOpen": "Ouvrir"
 }

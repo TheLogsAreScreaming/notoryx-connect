@@ -1,3 +1,4 @@
+import 'key_verification_sheet.dart';
 import 'local_name_dialog.dart';
 import 'services/bastion_node_trust.dart';
 import 'services/bastion_local_names.dart';
@@ -709,6 +710,16 @@ class _KeyCard extends StatelessWidget {
         ?trustLine,
       ].join('\n'), style: type.bodyMedium),
       isThreeLine: known != null || trustLine != null,
+      trailing: radio.canVerifyKey(nodeNum) && trust != NodeTrust.verified
+          ? TextButton(
+              key: const ValueKey('node-verify-key'),
+              onPressed: () {
+                radio.startKeyVerification(nodeNum);
+                showKeyVerificationSheet(context, radio);
+              },
+              child: Text(l.kvVerifyKey),
+            )
+          : null,
     ));
   }
 }

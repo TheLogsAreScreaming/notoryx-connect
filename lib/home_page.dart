@@ -1,4 +1,5 @@
 import 'checkin_delivery_page.dart';
+import 'key_verification_sheet.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -85,6 +86,19 @@ class HomePage extends StatelessWidget {
             action: TextButton(
               onPressed: radio.dismissNodeIdMigrationAlert,
               child: Text(l.homeNodeIdMigrationAction),
+            ),
+          ),
+        if (radio.keyVerification case final step?)
+          NxBanner(
+            key: const ValueKey('home-key-verification'),
+            tone: NxTone.warning,
+            icon: Icons.verified_user_outlined,
+            title: l.kvBannerTitle,
+            message: l.kvBannerBody(step.remoteName.isEmpty ? '?' : step.remoteName),
+            action: FilledButton(
+              key: const ValueKey('home-key-verification-open'),
+              onPressed: () => showKeyVerificationSheet(context, radio),
+              child: Text(l.kvOpen),
             ),
           ),
         if (radio.radioNotice case final notice?)

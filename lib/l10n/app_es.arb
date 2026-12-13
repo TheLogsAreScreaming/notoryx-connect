@@ -2457,5 +2457,22 @@
   "sigPolicyStrictConfirmTitle": "¿Descartar todos los paquetes sin firmar?",
   "sigPolicyStrictConfirmBody": "Tu radio ignorará mensajes, posiciones e información de nodo de radios que no firman, incluidas todas las radios con firmware anterior a 2.8 y todo lo que pase por ellas. En la mayoría de mallas dejarás de oír a mucha gente.",
   "sigPolicyStrictConfirm": "Usar Estricto",
-  "sigPolicyUnsupported": "Requiere firmware 2.8 o posterior."
+  "sigPolicyUnsupported": "Requiere firmware 2.8 o posterior.",
+  "svcKeyVerifyUnavailable": "Conéctate a tu propia radio con acceso de administración para verificar claves.",
+  "kvVerifyKey": "Verificar clave",
+  "kvTitle": "Verificación de clave",
+  "kvWaiting": "Se preguntó a {name} por la malla. Esperando la respuesta de su radio; puede tardar un minuto.",
+  "kvShowNumber": "{name} quiere verificar tu clave. Léele este número:",
+  "kvShowNumberHelp": "Díselo en persona o por llamada, nunca por la malla.",
+  "kvEnterNumber": "Pide a {name} el número de 4 cifras que muestra ahora su radio e introdúcelo.",
+  "kvNumberLabel": "Número de seguridad",
+  "kvNumberInvalid": "Introduce exactamente 4 cifras.",
+  "kvSend": "Enviar",
+  "kvCompare": "¿Tú y {name} veis los mismos caracteres?",
+  "kvCompareHelp": "Compáralos en persona o por llamada. Si no coinciden, alguien podría estar haciéndose pasar por esa persona.",
+  "kvMatch": "Coinciden",
+  "kvNoMatch": "No coinciden",
+  "kvBannerTitle": "Una verificación de clave te espera",
+  "kvBannerBody": "Con {name}.",
+  "kvOpen": "Abrir"
 }

@@ -14748,6 +14748,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Needs firmware 2.8 or later.'**
   String get sigPolicyUnsupported;
+
+  /// No description provided for @svcKeyVerifyUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to your own radio with admin access to verify keys.'**
+  String get svcKeyVerifyUnavailable;
+
+  /// No description provided for @kvVerifyKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify key'**
+  String get kvVerifyKey;
+
+  /// No description provided for @kvTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Key verification'**
+  String get kvTitle;
+
+  /// No description provided for @kvWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked {name} over the mesh. Waiting for their radio to answer; this can take a minute.'**
+  String kvWaiting(String name);
+
+  /// No description provided for @kvShowNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wants to verify your key. Read them this number:'**
+  String kvShowNumber(String name);
+
+  /// No description provided for @kvShowNumberHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell them in person or on a call, never over the mesh.'**
+  String get kvShowNumberHelp;
+
+  /// No description provided for @kvEnterNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask {name} for the 4-digit number their radio shows now, and enter it.'**
+  String kvEnterNumber(String name);
+
+  /// No description provided for @kvNumberLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Security number'**
+  String get kvNumberLabel;
+
+  /// No description provided for @kvNumberInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter exactly 4 digits.'**
+  String get kvNumberInvalid;
+
+  /// No description provided for @kvSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get kvSend;
+
+  /// No description provided for @kvCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Do you and {name} see the same characters?'**
+  String kvCompare(String name);
+
+  /// No description provided for @kvCompareHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare in person or on a call. If they differ, someone may be posing as them.'**
+  String get kvCompareHelp;
+
+  /// No description provided for @kvMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'They match'**
+  String get kvMatch;
+
+  /// No description provided for @kvNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'They don\'t match'**
+  String get kvNoMatch;
+
+  /// No description provided for @kvBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Key verification waiting for you'**
+  String get kvBannerTitle;
+
+  /// No description provided for @kvBannerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'With {name}.'**
+  String kvBannerBody(String name);
+
+  /// No description provided for @kvOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get kvOpen;
 }
 
 class _AppLocalizationsDelegate

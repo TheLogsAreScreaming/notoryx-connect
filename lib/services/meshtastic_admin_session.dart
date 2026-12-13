@@ -222,6 +222,10 @@ class MeshtasticAdminSession {
   Future<void> removeFavoriteNode(int nodeNum) =>
       _write(AdminMessage(removeFavoriteNode: nodeNum), 'favourite');
 
+  /// One step of key verification (KeyVerificationAdmin, firmware 2.6+).
+  Future<void> keyVerification(KeyVerificationAdmin step) =>
+      _write(AdminMessage(keyVerification: step), 'key verification');
+
   /// Removes [nodeNum] from the radio's NodeDB (it comes back if heard
   /// again).
   Future<void> removeNode(int nodeNum) =>

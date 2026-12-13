@@ -9042,4 +9042,68 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sigPolicyUnsupported => 'Needs firmware 2.8 or later.';
+
+  @override
+  String get svcKeyVerifyUnavailable =>
+      'Connect to your own radio with admin access to verify keys.';
+
+  @override
+  String get kvVerifyKey => 'Verify key';
+
+  @override
+  String get kvTitle => 'Key verification';
+
+  @override
+  String kvWaiting(String name) {
+    return 'Asked $name over the mesh. Waiting for their radio to answer; this can take a minute.';
+  }
+
+  @override
+  String kvShowNumber(String name) {
+    return '$name wants to verify your key. Read them this number:';
+  }
+
+  @override
+  String get kvShowNumberHelp =>
+      'Tell them in person or on a call, never over the mesh.';
+
+  @override
+  String kvEnterNumber(String name) {
+    return 'Ask $name for the 4-digit number their radio shows now, and enter it.';
+  }
+
+  @override
+  String get kvNumberLabel => 'Security number';
+
+  @override
+  String get kvNumberInvalid => 'Enter exactly 4 digits.';
+
+  @override
+  String get kvSend => 'Send';
+
+  @override
+  String kvCompare(String name) {
+    return 'Do you and $name see the same characters?';
+  }
+
+  @override
+  String get kvCompareHelp =>
+      'Compare in person or on a call. If they differ, someone may be posing as them.';
+
+  @override
+  String get kvMatch => 'They match';
+
+  @override
+  String get kvNoMatch => 'They don\'t match';
+
+  @override
+  String get kvBannerTitle => 'Key verification waiting for you';
+
+  @override
+  String kvBannerBody(String name) {
+    return 'With $name.';
+  }
+
+  @override
+  String get kvOpen => 'Open';
 }
