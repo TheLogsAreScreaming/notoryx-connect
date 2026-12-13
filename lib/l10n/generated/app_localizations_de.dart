@@ -9206,4 +9206,35 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get kvOpen => 'Öffnen';
+
+  @override
+  String formNeedsFirmware(String version) {
+    return 'Erfordert Firmware $version oder neuer.';
+  }
+
+  @override
+  String get formBase64Help =>
+      'Base64, wie andere Meshtastic-Apps es anzeigen.';
+
+  @override
+  String get formBase64Invalid => 'Kein gültiges Base64.';
+
+  @override
+  String get formReveal => 'Anzeigen';
+
+  @override
+  String get formHide => 'Verbergen';
+
+  @override
+  String get formAdd => 'Hinzufügen';
+
+  @override
+  String get formRemove => 'Entfernen';
+
+  @override
+  String get formKeyLength => 'Ein Schlüssel hat 32 Bytes (44 Base64-Zeichen).';
+
+  @override
+  String get rsLicensedOnly =>
+      'Dieses Band ist nur für lizenzierte Funkamateure. Nutze es nur mit Lizenz.';
 }

@@ -9106,4 +9106,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get kvOpen => 'Open';
+
+  @override
+  String formNeedsFirmware(String version) {
+    return 'Needs firmware $version or later.';
+  }
+
+  @override
+  String get formBase64Help => 'Base64, as other Meshtastic apps show it.';
+
+  @override
+  String get formBase64Invalid => 'Not valid base64.';
+
+  @override
+  String get formReveal => 'Show';
+
+  @override
+  String get formHide => 'Hide';
+
+  @override
+  String get formAdd => 'Add';
+
+  @override
+  String get formRemove => 'Remove';
+
+  @override
+  String get formKeyLength => 'A key is 32 bytes (44 base64 characters).';
+
+  @override
+  String get rsLicensedOnly =>
+      'This band is for licensed (amateur radio) operators only. Use it only if you hold a licence.';
 }

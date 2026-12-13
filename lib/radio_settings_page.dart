@@ -12,6 +12,7 @@ import 'generated/meshtastic/config.pb.dart';
 import 'generated/meshtastic/mesh.pb.dart' show User;
 import 'generated/meshtastic/module_config.pb.dart';
 import 'proto_form.dart';
+import 'services/bastion_region_presets.dart';
 import 'services/bastion_channel_precision.dart';
 import 'services/bastion_feature_gates.dart';
 import 'services/bastion_channel_validation.dart';
@@ -605,7 +606,7 @@ class _LoraEditor extends StatelessWidget {
         value: draft.region,
         values: BastionRadioPolicy.availableRegions(radio.firmwareVersion),
         onChanged: (v) {
-          BastionRadioPolicy.chooseRegion(draft, v, radio.firmwareVersion);
+          BastionRadioPolicy.chooseRegion(draft, v, radio.firmwareVersion, presets: radio.regionPresets);
           changed();
         },
       ),
@@ -618,11 +619,18 @@ class _LoraEditor extends StatelessWidget {
           changed();
         },
       ),
+      if (BastionRegionPresets.licensedOnly(radio.regionPresets, draft.region))
+        Padding(
+          key: const ValueKey('lora-licensed-only'),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(_l(context).rsLicensedOnly),
+        ),
       if (draft.usePreset)
         _enumField(
           label: _l(context).rsModemPreset,
           value: draft.modemPreset,
-          values: Config_LoRaConfig_ModemPreset.values,
+          // The radio's region map says which presets this region allows.
+          values: BastionRegionPresets.presetsFor(radio.regionPresets, draft.region, current: draft.modemPreset),
           onChanged: (v) {
             draft.modemPreset = v;
             changed();

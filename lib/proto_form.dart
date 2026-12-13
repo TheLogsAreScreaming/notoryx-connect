@@ -1,18 +1,25 @@
+import 'dart:convert';
+
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:protobuf/protobuf.dart';
 
 import 'generated/meshtastic/config.pb.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'services/bastion_field_metadata.dart';
 import 'services/bastion_node_trust.dart';
 import 'services/bastion_radio_policy.dart';
 
 /// Renders an editable form for any generated protobuf message.
 ///
 /// Used for Meshtastic settings that have no hand-built editor, so every
-/// config and module field the firmware defines is reachable. Bytes and
-/// repeated fields are shown read-only. Nested messages are created only
-/// when one of their fields is edited, so viewing never marks a draft dirty.
+/// config and module field the firmware defines is reachable. Labels, help
+/// text, units, bounds, firmware gates and secret fields come from the
+/// meshtastic/protobufs field metadata registry ([BastionFieldMetadata])
+/// where it describes the field. Bytes fields (keys) are edited as base64;
+/// repeated bytes (admin keys) as a list. Other repeated fields are shown
+/// read-only. Nested messages are created only when one of their fields is
+/// edited, so viewing never marks a draft dirty.
 class ProtoFieldList extends StatelessWidget {
   const ProtoFieldList({
     super.key,
@@ -115,9 +122,28 @@ class ProtoFieldList extends StatelessWidget {
 
   Widget _field(BuildContext context, FieldInfo<dynamic> field) {
     final tag = field.tagNumber;
-    final name = label(field.name);
+    final meta = BastionFieldMetadata.of(message, field);
+    final name = meta?.label ?? label(field.name);
+    final help = meta?.description;
+    final unit = meta?.unit;
     final base = _base(field.type);
     final value = message.getField(tag);
+
+    switch (BastionFieldMetadata.fit(meta, firmwareVersion)) {
+      case FieldFit.tooNew:
+        return ListTile(
+          key: ValueKey('proto-too-new-$tag'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(name),
+          subtitle: Text(AppLocalizations.of(context).formNeedsFirmware(meta!.sinceFirmware!)),
+          enabled: false,
+        );
+      case FieldFit.retired when !message.hasField(tag):
+        // The radio no longer reads it; shown only while it holds a value.
+        return const SizedBox.shrink();
+      case _:
+        break;
+    }
 
     // The generic editor must honor the same capability gate as the LoRa page.
     if (message is Config_LoRaConfig &&
@@ -152,6 +178,25 @@ class ProtoFieldList extends StatelessWidget {
       }
     }
 
+    if (field.isRepeated && !field.isMapField && base == PbFieldType.BYTES_BIT) {
+      return _BytesListValue(
+        key: ValueKey('proto-bytes-list-$tag'),
+        keyLength: message is Config_SecurityConfig ? 32 : null,
+        label: name,
+        help: help,
+        sensitive: meta?.sensitive ?? false,
+        initial: [for (final b in value as List) List<int>.from(b as List<int>)],
+        onChanged: (list) {
+          final target = writable();
+          if (target.unknownFields.hasField(tag)) target.unknownFields.clearField(tag);
+          final repeated = target.getField(tag) as List;
+          repeated
+            ..clear()
+            ..addAll(list);
+          changed();
+        },
+      );
+    }
     if (field.isRepeated || field.isMapField) {
       final count = (value as List).length;
       return ListTile(
@@ -178,6 +223,7 @@ class ProtoFieldList extends StatelessWidget {
             message: value as GeneratedMessage,
             writable: nested,
             changed: changed,
+            firmwareVersion: firmwareVersion,
           ),
         ],
       );
@@ -200,7 +246,7 @@ class ProtoFieldList extends StatelessWidget {
       return DropdownButtonFormField<ProtobufEnum>(
         initialValue: values.contains(current) ? current : null,
         isExpanded: true,
-        decoration: InputDecoration(labelText: name),
+        decoration: InputDecoration(labelText: name, helperText: help, helperMaxLines: 3),
         items: [
           for (final v in values)
             DropdownMenuItem(value: v, child: Text(enumLabel(v))),
@@ -214,24 +260,48 @@ class ProtoFieldList extends StatelessWidget {
       return SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(name),
+        subtitle: help == null ? null : Text(help),
         value: value as bool,
         onChanged: (v) => _set(tag, v),
       );
     }
-    if (base == PbFieldType.BYTES_BIT) {
-      final length = (value as List<int>).length;
+    // Keys are 32 bytes. The public key follows from the private key, so it
+    // is shown, not edited.
+    final isKey = message is Config_SecurityConfig && (tag == 1 || tag == 2 || tag == 3);
+    if (base == PbFieldType.BYTES_BIT && message is Config_SecurityConfig && tag == 1) {
+      final key = base64Encode(value as List<int>);
       return ListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(name),
-        subtitle: Text(
-          length == 0 ? 'Not set' : '$length bytes • not editable here',
-        ),
+        subtitle: SelectableText(key.isEmpty ? '-' : key),
+      );
+    }
+    if (base == PbFieldType.BYTES_BIT) {
+      final l = AppLocalizations.of(context);
+      String? check(String v) {
+        final bytes = decodeBase64(v);
+        if (bytes == null) return l.formBase64Invalid;
+        if (isKey && bytes.isNotEmpty && bytes.length != 32) return l.formKeyLength;
+        return null;
+      }
+      return _TextValue(
+        key: ValueKey(tag),
+        label: name,
+        help: help ?? l.formBase64Help,
+        secret: meta?.sensitive ?? false,
+        initial: base64Encode(value as List<int>),
+        validator: check,
+        onChanged: (v) {
+          if (check(v) == null) _set(tag, decodeBase64(v)!);
+        },
       );
     }
     if (base == PbFieldType.STRING_BIT) {
       return _TextValue(
         key: ValueKey(tag),
         label: name,
+        help: help,
+        secret: meta?.sensitive ?? false,
         initial: value as String,
         onChanged: (v) => _set(tag, v),
       );
@@ -240,15 +310,21 @@ class ProtoFieldList extends StatelessWidget {
       return _TextValue(
         key: ValueKey(tag),
         label: name,
+        help: help,
+        unit: unit,
         initial: '$value',
         keyboardType: const TextInputType.numberWithOptions(
           decimal: true,
           signed: true,
         ),
-        validator: (v) => double.tryParse(v) == null ? 'Enter a number' : null,
+        validator: (v) {
+          final parsed = double.tryParse(v);
+          if (parsed == null) return 'Enter a number';
+          return BastionFieldMetadata.outOfRange(meta, parsed);
+        },
         onChanged: (v) {
           final parsed = double.tryParse(v);
-          if (parsed != null) _set(tag, parsed);
+          if (parsed != null && BastionFieldMetadata.outOfRange(meta, parsed) == null) _set(tag, parsed);
         },
       );
     }
@@ -267,17 +343,22 @@ class ProtoFieldList extends StatelessWidget {
       return _TextValue(
         key: ValueKey(tag),
         label: name,
+        help: help,
+        unit: unit,
         initial: '$value',
         keyboardType: TextInputType.numberWithOptions(signed: !unsigned),
-        validator: (v) => parse(v) == null
-            ? (unsigned
-                  ? 'Enter a whole number, 0 or more'
-                  : 'Enter a whole number')
-            : null,
+        validator: (v) {
+          final parsed = parse(v);
+          if (parsed == null) {
+            return unsigned ? 'Enter a whole number, 0 or more' : 'Enter a whole number';
+          }
+          return BastionFieldMetadata.outOfRange(meta, parsed);
+        },
         onChanged: (v) {
           final parsed = parse(v);
-          if (parsed != null)
+          if (parsed != null && BastionFieldMetadata.outOfRange(meta, parsed) == null) {
             _set(tag, _isInt64(base) ? Int64(parsed) : parsed);
+          }
         },
       );
     }
@@ -289,6 +370,17 @@ class ProtoFieldList extends StatelessWidget {
   }
 }
 
+/// Bytes from base64 text (blank is empty), or null when it isn't base64.
+List<int>? decodeBase64(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return const [];
+  try {
+    return base64Decode(t.length % 4 == 0 ? t : t.padRight(t.length + (4 - t.length % 4), '='));
+  } on FormatException {
+    return null;
+  }
+}
+
 class _TextValue extends StatefulWidget {
   const _TextValue({
     super.key,
@@ -297,6 +389,9 @@ class _TextValue extends StatefulWidget {
     required this.onChanged,
     this.keyboardType,
     this.validator,
+    this.help,
+    this.unit,
+    this.secret = false,
   });
 
   final String label;
@@ -304,6 +399,11 @@ class _TextValue extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final TextInputType? keyboardType;
   final String? Function(String)? validator;
+  final String? help;
+  final String? unit;
+
+  /// A password or key: hidden until the person asks to see it.
+  final bool secret;
 
   @override
   State<_TextValue> createState() => _TextValueState();
@@ -314,6 +414,7 @@ class _TextValueState extends State<_TextValue> {
     text: widget.initial,
   );
   String? _error;
+  late bool _hidden = widget.secret;
 
   @override
   void dispose() {
@@ -322,15 +423,150 @@ class _TextValueState extends State<_TextValue> {
   }
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: _controller,
-    keyboardType: widget.keyboardType,
-    decoration: InputDecoration(labelText: widget.label, errorText: _error),
-    onChanged: (v) {
-      setState(() => _error = widget.validator?.call(v));
-      widget.onChanged(v);
-    },
-  );
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      keyboardType: widget.keyboardType,
+      obscureText: _hidden,
+      enableSuggestions: !widget.secret,
+      autocorrect: !widget.secret,
+      decoration: InputDecoration(
+        labelText: widget.label,
+        errorText: _error,
+        helperText: widget.help,
+        helperMaxLines: 3,
+        suffixText: widget.unit,
+        suffixIcon: widget.secret
+            ? IconButton(
+                tooltip: _hidden
+                    ? AppLocalizations.of(context).formReveal
+                    : AppLocalizations.of(context).formHide,
+                icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                onPressed: () => setState(() => _hidden = !_hidden),
+              )
+            : null,
+      ),
+      onChanged: (v) {
+        setState(() => _error = widget.validator?.call(v));
+        widget.onChanged(v);
+      },
+    );
+  }
+}
+
+/// A list of keys (repeated bytes, such as the admin keys) edited as base64,
+/// one per line, with add and remove.
+class _BytesListValue extends StatefulWidget {
+  const _BytesListValue({
+    super.key,
+    required this.label,
+    required this.initial,
+    required this.onChanged,
+    this.help,
+    this.sensitive = false,
+    this.keyLength,
+  });
+
+  final String label;
+  final String? help;
+  final bool sensitive;
+
+  /// The length every entry must have, when fixed (32 for keys).
+  final int? keyLength;
+  final List<List<int>> initial;
+  final ValueChanged<List<List<int>>> onChanged;
+
+  @override
+  State<_BytesListValue> createState() => _BytesListValueState();
+}
+
+class _BytesListValueState extends State<_BytesListValue> {
+  late final List<TextEditingController> _rows = [
+    for (final b in widget.initial) TextEditingController(text: base64Encode(b)),
+  ];
+  final _errors = <int, String>{};
+
+  @override
+  void dispose() {
+    for (final c in _rows) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  bool _wrongLength(List<int> bytes) =>
+      widget.keyLength != null && bytes.isNotEmpty && bytes.length != widget.keyLength;
+
+  void _publish() {
+    final values = <List<int>>[];
+    for (final c in _rows) {
+      final bytes = decodeBase64(c.text);
+      if (bytes == null || _wrongLength(bytes)) return;
+      if (bytes.isNotEmpty) values.add(bytes);
+    }
+    widget.onChanged(values);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final type = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(widget.label, style: type.titleSmall),
+        if (widget.help != null) Text(widget.help!, style: type.bodySmall),
+        for (var i = 0; i < _rows.length; i++)
+          Row(children: [
+            Expanded(
+              child: TextField(
+                key: ValueKey('${widget.key}-row-$i'),
+                controller: _rows[i],
+                obscureText: widget.sensitive,
+                decoration: InputDecoration(
+                  labelText: '${widget.label} ${i + 1}',
+                  helperText: l.formBase64Help,
+                  errorText: _errors[i],
+                ),
+                onChanged: (v) {
+                  setState(() {
+                    final bytes = decodeBase64(v);
+                    if (bytes == null) {
+                      _errors[i] = l.formBase64Invalid;
+                    } else if (_wrongLength(bytes)) {
+                      _errors[i] = l.formKeyLength;
+                    } else {
+                      _errors.remove(i);
+                    }
+                  });
+                  _publish();
+                },
+              ),
+            ),
+            IconButton(
+              tooltip: l.formRemove,
+              icon: const Icon(Icons.remove_circle_outline),
+              onPressed: () {
+                setState(() {
+                  _rows.removeAt(i).dispose();
+                  _errors.clear();
+                });
+                _publish();
+              },
+            ),
+          ]),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: ValueKey('${widget.key}-add'),
+            icon: const Icon(Icons.add),
+            label: Text(l.formAdd),
+            onPressed: () => setState(() => _rows.add(TextEditingController())),
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
 /// Compatible / Balanced / Strict with what each does, and a confirmation

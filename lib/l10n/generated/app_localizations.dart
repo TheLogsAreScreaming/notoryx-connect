@@ -14850,6 +14850,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open'**
   String get kvOpen;
+
+  /// No description provided for @formNeedsFirmware.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs firmware {version} or later.'**
+  String formNeedsFirmware(String version);
+
+  /// No description provided for @formBase64Help.
+  ///
+  /// In en, this message translates to:
+  /// **'Base64, as other Meshtastic apps show it.'**
+  String get formBase64Help;
+
+  /// No description provided for @formBase64Invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Not valid base64.'**
+  String get formBase64Invalid;
+
+  /// No description provided for @formReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get formReveal;
+
+  /// No description provided for @formHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get formHide;
+
+  /// No description provided for @formAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get formAdd;
+
+  /// No description provided for @formRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get formRemove;
+
+  /// No description provided for @formKeyLength.
+  ///
+  /// In en, this message translates to:
+  /// **'A key is 32 bytes (44 base64 characters).'**
+  String get formKeyLength;
+
+  /// No description provided for @rsLicensedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This band is for licensed (amateur radio) operators only. Use it only if you hold a licence.'**
+  String get rsLicensedOnly;
 }
 
 class _AppLocalizationsDelegate

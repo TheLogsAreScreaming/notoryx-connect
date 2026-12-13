@@ -99,8 +99,7 @@ void main() {
         firmwareVersion: '2.7.15',
       )));
       expect(find.byKey(const ValueKey('signing-policy')), findsNothing);
-      expect(find.byKey(const ValueKey('signing-policy-unsupported')), findsOneWidget);
-      expect(find.text('Needs firmware 2.8 or later.'), findsOneWidget);
+      expect(find.textContaining('Needs firmware 2.8'), findsOneWidget);
     });
   });
 }

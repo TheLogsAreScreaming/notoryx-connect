@@ -11,7 +11,7 @@ import '../generated/meshtastic/channel.pb.dart';
 import '../generated/meshtastic/config.pb.dart';
 import '../generated/meshtastic/mesh.pb.dart'
     as pb
-    show Data, FromRadio, MeshPacket, Position, ToRadio, DeviceMetadata, HardwareModel;
+    show Data, FromRadio, MeshPacket, Position, ToRadio, DeviceMetadata, HardwareModel, LoRaRegionPresetMap;
 import '../generated/meshtastic/mesh.pb.dart' show User;
 import '../generated/meshtastic/mesh_beacon.pb.dart';
 import '../generated/meshtastic/module_config.pb.dart';
@@ -652,6 +652,12 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   String? get firmwareVersion => _firmwareVersion;
 
   RadioNotice? _radioNotice;
+
+  pb.LoRaRegionPresetMap? _regionPresets;
+
+  /// Which modem presets each region allows, as the radio reported it
+  /// (firmware 2.8+), or null.
+  pb.LoRaRegionPresetMap? get regionPresets => _regionPresets;
 
   /// The latest notice the connected radio sent (a weak or duplicated key, a
   /// send stopped by the airtime limit, ...), until dismissed or the link
@@ -1857,6 +1863,11 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       _waypointSubscription = session.incomingEnvelopes.listen((bytes) async {
         try {
           final envelope = pb.FromRadio.fromBuffer(bytes);
+          if (envelope.hasRegionPresets()) {
+            _regionPresets = envelope.regionPresets;
+            notifyListeners();
+            return;
+          }
           if (envelope.hasPacket() &&
               (await _waypoints.handlePacket(envelope.packet) ||
                   await _beacons.handlePacket(envelope.packet))) {
@@ -3255,6 +3266,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _renumberedOnLink = null;
     _keyVerification = null;
     _keyVerificationTarget = null;
+    _regionPresets = null;
     _firmwareVersion = null;
     _deviceMetadata = null;
     _radioNotice = null;

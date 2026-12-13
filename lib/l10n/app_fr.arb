@@ -2474,5 +2474,14 @@
   "kvNoMatch": "Ils ne correspondent pas",
   "kvBannerTitle": "Une vérification de clé vous attend",
   "kvBannerBody": "Avec {name}.",
-  "kvOpen": "Ouvrir"
+  "kvOpen": "Ouvrir",
+  "formNeedsFirmware": "Nécessite le firmware {version} ou ultérieur.",
+  "formBase64Help": "Base64, comme l'affichent les autres apps Meshtastic.",
+  "formBase64Invalid": "Base64 invalide.",
+  "formReveal": "Afficher",
+  "formHide": "Masquer",
+  "formAdd": "Ajouter",
+  "formRemove": "Retirer",
+  "formKeyLength": "Une clé fait 32 octets (44 caractères base64).",
+  "rsLicensedOnly": "Cette bande est réservée aux opérateurs titulaires d'une licence (radioamateurs). Utilisez-la seulement si vous en avez une."
 }

@@ -2474,5 +2474,14 @@
   "kvNoMatch": "Sie stimmen nicht überein",
   "kvBannerTitle": "Eine Schlüsselverifizierung wartet auf dich",
   "kvBannerBody": "Mit {name}.",
-  "kvOpen": "Öffnen"
+  "kvOpen": "Öffnen",
+  "formNeedsFirmware": "Erfordert Firmware {version} oder neuer.",
+  "formBase64Help": "Base64, wie andere Meshtastic-Apps es anzeigen.",
+  "formBase64Invalid": "Kein gültiges Base64.",
+  "formReveal": "Anzeigen",
+  "formHide": "Verbergen",
+  "formAdd": "Hinzufügen",
+  "formRemove": "Entfernen",
+  "formKeyLength": "Ein Schlüssel hat 32 Bytes (44 Base64-Zeichen).",
+  "rsLicensedOnly": "Dieses Band ist nur für lizenzierte Funkamateure. Nutze es nur mit Lizenz."
 }
