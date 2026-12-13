@@ -8933,4 +8933,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String svcFirmwareRefused(String version, String minimum, String url) {
     return 'Your radio runs firmware $version, which is too old for NOTORYX Connect. Update it to $minimum or newer at $url, then connect again.';
   }
+
+  @override
+  String rsRefused(String reason) {
+    return 'Not saved. $reason Nothing changed on the radio.';
+  }
 }

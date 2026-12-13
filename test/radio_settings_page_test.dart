@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:bastion/radio_settings_page.dart';
 import 'package:bastion/generated/meshtastic/admin.pb.dart';
-import 'package:bastion/generated/meshtastic/mesh.pb.dart' show User;
+import 'package:bastion/generated/meshtastic/mesh.pb.dart' show Routing_Error, User;
 import 'package:bastion/generated/meshtastic/module_config.pb.dart';
 import 'package:bastion/services/meshtastic_admin_session.dart';
 import 'package:bastion/services/meshtastic_radio_coordinator.dart';
@@ -28,7 +28,31 @@ class SaveVerificationRadio extends MeshtasticRadioCoordinator {
   @override Future<void> waitForSettingsRadio(int node) async { await reconnect?.future; }
 }
 
+class RefusingRadio extends SaveVerificationRadio {
+  RefusingRadio() : super(apply: false);
+  @override Future<void> writeOwner(User value) async {
+    writes++;
+    throw MeshtasticAdminException('Radio rejected the request: NOT_AUTHORIZED.',
+        routingError: Routing_Error.NOT_AUTHORIZED);
+  }
+}
+
 void main() {
+  testWidgets('a write the radio refused says "not saved" and allows another try', (tester) async {
+    final radio = RefusingRadio(); addTearDown(radio.dispose);
+    await tester.pumpWidget(MaterialApp(localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: RadioSettingsPage(radio: radio)));
+    await tester.tap(find.text('Owner')); await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Trail Updated'); await tester.pump();
+    await tester.tap(find.text('SAVE')); await tester.pumpAndSettle();
+    await tester.tap(find.text('Save')); await tester.pumpAndSettle();
+    expect(radio.writes, 1);
+    expect(find.textContaining('Not saved.'), findsOneWidget);
+    expect(find.textContaining('may have applied'), findsNothing);
+    expect(find.textContaining('NOT_AUTHORIZED'), findsNothing);
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'SAVE')).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('draft text remains correct while reconnect verification is pending', (tester) async {
     final radio = SaveVerificationRadio(apply: true)..reconnect = Completer<void>();
     addTearDown(radio.dispose);

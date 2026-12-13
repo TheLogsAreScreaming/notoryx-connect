@@ -14574,6 +14574,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your radio runs firmware {version}, which is too old for NOTORYX Connect. Update it to {minimum} or newer at {url}, then connect again.'**
   String svcFirmwareRefused(String version, String minimum, String url);
+
+  /// No description provided for @rsRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved. {reason} Nothing changed on the radio.'**
+  String rsRefused(String reason);
 }
 
 class _AppLocalizationsDelegate

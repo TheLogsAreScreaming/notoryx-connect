@@ -5925,5 +5925,7 @@
   "chatsAutomated": "Sent by a bot or script",
   "chatsAutomatedExplain": "The sender marked this as an automatic message. Bot mode never answers these, so two bots can't keep replying to each other.",
   "svcFirmwareRefused": "Your radio runs firmware {version}, which is too old for NOTORYX Connect. Update it to {minimum} or newer at {url}, then connect again.",
-  "@svcFirmwareRefused": {"placeholders": {"version": {"type": "String"}, "minimum": {"type": "String"}, "url": {"type": "String"}}}
+  "@svcFirmwareRefused": {"placeholders": {"version": {"type": "String"}, "minimum": {"type": "String"}, "url": {"type": "String"}}},
+  "rsRefused": "Not saved. {reason} Nothing changed on the radio.",
+  "@rsRefused": {"placeholders": {"reason": {"type": "String"}}}
 }

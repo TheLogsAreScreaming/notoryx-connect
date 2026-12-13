@@ -26,19 +26,39 @@ class MeshtasticAdminException implements Exception {
   /// The mesh routing error behind this failure, when there was one.
   final Routing_Error? routingError;
 
+  /// The radio said no: the change was not applied. Firmware 2.8.3+ sends
+  /// these NAKs for refused admin writes (fw #12225); older firmware sent a
+  /// plain ACK, which the read-back check then catches.
+  bool get refused => switch (routingError) {
+        Routing_Error.NOT_AUTHORIZED ||
+        Routing_Error.ADMIN_PUBLIC_KEY_UNAUTHORIZED ||
+        Routing_Error.ADMIN_BAD_SESSION_KEY ||
+        Routing_Error.RATE_LIMIT_EXCEEDED ||
+        Routing_Error.DUTY_CYCLE_LIMIT ||
+        Routing_Error.BAD_REQUEST =>
+          true,
+        _ => false,
+      };
+
   /// A plain-language reason for showing to people.
   String get plainReason => switch (routingError) {
-        Routing_Error.NOT_AUTHORIZED || Routing_Error.ADMIN_PUBLIC_KEY_UNAUTHORIZED =>
-          'The node refused: it hasn\'t added your radio\'s admin key.',
+        Routing_Error.ADMIN_PUBLIC_KEY_UNAUTHORIZED =>
+          'Refused: the node hasn\'t added your radio\'s admin key, so it won\'t take changes from it.',
+        Routing_Error.NOT_AUTHORIZED =>
+          'Refused: the node hasn\'t added your radio\'s admin key, or it is managed and won\'t take changes from here.',
+        Routing_Error.BAD_REQUEST =>
+          'Refused: the radio didn\'t accept that change.',
         Routing_Error.PKI_FAILED || Routing_Error.PKI_UNKNOWN_PUBKEY ||
         Routing_Error.PKI_SEND_FAIL_PUBLIC_KEY =>
           'Your radio couldn\'t encrypt for this node. Wait until it has heard the node\'s key, then try again.',
         Routing_Error.ADMIN_BAD_SESSION_KEY =>
-          'The node\'s admin session expired. Try again.',
+          'Refused: the admin session expired before the change arrived. Try again.',
         Routing_Error.MAX_RETRANSMIT || Routing_Error.TIMEOUT ||
         Routing_Error.NO_RESPONSE || Routing_Error.NO_ROUTE || Routing_Error.GOT_NAK =>
           'The node didn\'t answer. It may be out of range or asleep.',
-        Routing_Error.DUTY_CYCLE_LIMIT || Routing_Error.RATE_LIMIT_EXCEEDED =>
+        Routing_Error.RATE_LIMIT_EXCEEDED =>
+          'Refused: too many requests in a short time. Wait a minute and try again.',
+        Routing_Error.DUTY_CYCLE_LIMIT =>
           'The radio is over its airtime limit. Wait a minute and try again.',
         _ => message,
       };
@@ -231,6 +251,13 @@ class MeshtasticAdminSession {
     try {
       await _sendWrite(message, what);
     } on MeshtasticAdminException catch (error) {
+      // The session key expired between the read and this write. The radio
+      // refused it, so nothing was applied: get a fresh key and try once.
+      if (error.routingError == Routing_Error.ADMIN_BAD_SESSION_KEY) {
+        await ensureAuthorized();
+        await _sendWrite(message, what);
+        return;
+      }
       // Only writes to another node use airtime, and this write was refused
       // before it went out, so sending it again is safe.
       if (!isRemote || !_isAirtimeLimit(error.routingError)) rethrow;

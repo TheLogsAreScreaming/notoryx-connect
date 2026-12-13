@@ -9030,4 +9030,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String svcFirmwareRefused(String version, String minimum, String url) {
     return 'Dein Funkgerät nutzt Firmware $version, die für NOTORYX Connect zu alt ist. Aktualisiere auf $minimum oder neuer unter $url und verbinde dich dann erneut.';
   }
+
+  @override
+  String rsRefused(String reason) {
+    return 'Nicht gespeichert. $reason Am Funkgerät hat sich nichts geändert.';
+  }
 }

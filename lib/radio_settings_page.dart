@@ -344,6 +344,12 @@ class _AdminEditorState<T extends GeneratedMessage>
       navigator.pop();
     } catch (error) {
       if (!mounted) return;
+      if (error is MeshtasticAdminException && error.refused) {
+        // The radio said no (a NAK, firmware 2.8.3+): nothing was applied,
+        // so saving again is safe.
+        setState(() { _saving = false; _saveAttempted = false; _saveProblem = l.rsRefused(error.plainReason); });
+        return;
+      }
       setState(() { _saving = false; _saveProblem = 'Save not verified: $error\nThe radio may have applied the change. Reload to inspect its current value; nothing will be resent automatically.'; });
     }
   }
