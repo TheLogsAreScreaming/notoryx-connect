@@ -9008,4 +9008,12 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get chatsChannelGone =>
       'Este canal ya no está en tu radio, así que no se le pueden enviar mensajes. Su historial se queda aquí.';
+
+  @override
+  String get homeRadioRenumberedTitle => 'Tu radio tiene un nuevo ID de nodo';
+
+  @override
+  String homeRadioRenumberedBody(String previous) {
+    return 'Es la misma radio que $previous (misma clave de cifrado). Sus mensajes, NodeVault, rutas y telemetría se conservaron con el nuevo ID. Puede que tus contactos tengan que volver a descubrirte en la malla.';
+  }
 }

@@ -2430,5 +2430,7 @@
   "chatsAutomatedExplain": "L'expéditeur l'a marqué comme message automatique. Le mode bot n'y répond jamais, pour que deux bots ne se répondent pas sans fin.",
   "svcFirmwareRefused": "Votre radio utilise le firmware {version}, trop ancien pour NOTORYX Connect. Mettez-le à jour vers {minimum} ou plus récent sur {url}, puis reconnectez-vous.",
   "rsRefused": "Non enregistré. {reason} Rien n'a changé sur la radio.",
-  "chatsChannelGone": "Ce canal n'est plus sur votre radio, on ne peut donc plus y envoyer de messages. Son historique reste ici."
+  "chatsChannelGone": "Ce canal n'est plus sur votre radio, on ne peut donc plus y envoyer de messages. Son historique reste ici.",
+  "homeRadioRenumberedTitle": "Votre radio a un nouvel ID de nœud",
+  "homeRadioRenumberedBody": "C'est la même radio que {previous} (même clé de chiffrement). Ses messages, NodeVault, traces et télémétrie ont été conservés sous le nouvel ID. Vos contacts devront peut-être vous redécouvrir sur le maillage."
 }

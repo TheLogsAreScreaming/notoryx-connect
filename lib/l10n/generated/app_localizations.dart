@@ -14586,6 +14586,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This channel is no longer on your radio, so messages can\'t be sent to it. Its history stays here.'**
   String get chatsChannelGone;
+
+  /// No description provided for @homeRadioRenumberedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your radio has a new node ID'**
+  String get homeRadioRenumberedTitle;
+
+  /// No description provided for @homeRadioRenumberedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the same radio as {previous} (same encryption key). Its messages, NodeVault, trails and telemetry were kept under the new ID. Contacts may need to rediscover you on the mesh.'**
+  String homeRadioRenumberedBody(String previous);
 }
 
 class _AppLocalizationsDelegate

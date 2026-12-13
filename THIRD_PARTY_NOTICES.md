@@ -27,3 +27,4 @@ GPL-3.0 (same licence text as above).
 | `lib/services/bastion_radio_lists.dart`: keep favourites and ignored nodes on the radio as well as in the app | Meshtastic-Android PR #8251 |
 | `lib/services/meshtastic_stream_transport.dart`: periodic TCP heartbeat (300 s in the Python client), never nonce 1 | meshtastic/python `TCPInterface` heartbeat; Meshtastic-Android PR #7078 |
 | `lib/services/bastion_channel_identity.dart`: key channel conversations by channel (name and key), not slot | Meshtastic-Apple PR #2942 |
+| `lib/services/bastion_radio_identity.dart`: keep a radio's data when it changes node number on the same link or with the same public key | Meshtastic-Apple PR #2398; firmware PR #11732 (node number from public key) |

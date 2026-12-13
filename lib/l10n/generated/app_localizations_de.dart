@@ -9039,4 +9039,13 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get chatsChannelGone =>
       'Dieser Kanal ist nicht mehr auf deinem Funkgerät, daher können keine Nachrichten an ihn gesendet werden. Sein Verlauf bleibt hier.';
+
+  @override
+  String get homeRadioRenumberedTitle =>
+      'Dein Funkgerät hat eine neue Knoten-ID';
+
+  @override
+  String homeRadioRenumberedBody(String previous) {
+    return 'Das ist dasselbe Funkgerät wie $previous (gleicher Schlüssel). Nachrichten, NodeVault, Spuren und Telemetrie wurden unter der neuen ID behalten. Kontakte müssen dich im Mesh eventuell neu entdecken.';
+  }
 }

@@ -61,6 +61,20 @@ class HomePage extends StatelessWidget {
               title: l.homeFirmwareTitle,
               message: advice,
             ),
+        if (radio.radioRenumberedFrom case final previous?)
+          NxBanner(
+            key: const ValueKey('home-radio-renumbered'),
+            tone: NxTone.info,
+            icon: Icons.swap_horiz,
+            title: l.homeRadioRenumberedTitle,
+            message: l.homeRadioRenumberedBody(
+              '!${previous.toRadixString(16).padLeft(8, '0')}',
+            ),
+            action: TextButton(
+              onPressed: radio.dismissRadioRenumbered,
+              child: Text(l.homeNodeIdMigrationAction),
+            ),
+          ),
         if (radio.isReady && radio.nodeIdMigrationAlert)
           NxBanner(
             key: const ValueKey('home-node-id-migration'),

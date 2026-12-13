@@ -2430,5 +2430,7 @@
   "chatsAutomatedExplain": "Der Absender hat dies als automatische Nachricht markiert. Der Bot-Modus antwortet nie darauf, damit sich zwei Bots nicht endlos antworten.",
   "svcFirmwareRefused": "Dein Funkgerät nutzt Firmware {version}, die für NOTORYX Connect zu alt ist. Aktualisiere auf {minimum} oder neuer unter {url} und verbinde dich dann erneut.",
   "rsRefused": "Nicht gespeichert. {reason} Am Funkgerät hat sich nichts geändert.",
-  "chatsChannelGone": "Dieser Kanal ist nicht mehr auf deinem Funkgerät, daher können keine Nachrichten an ihn gesendet werden. Sein Verlauf bleibt hier."
+  "chatsChannelGone": "Dieser Kanal ist nicht mehr auf deinem Funkgerät, daher können keine Nachrichten an ihn gesendet werden. Sein Verlauf bleibt hier.",
+  "homeRadioRenumberedTitle": "Dein Funkgerät hat eine neue Knoten-ID",
+  "homeRadioRenumberedBody": "Das ist dasselbe Funkgerät wie {previous} (gleicher Schlüssel). Nachrichten, NodeVault, Spuren und Telemetrie wurden unter der neuen ID behalten. Kontakte müssen dich im Mesh eventuell neu entdecken."
 }

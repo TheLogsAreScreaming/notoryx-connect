@@ -5928,5 +5928,8 @@
   "@svcFirmwareRefused": {"placeholders": {"version": {"type": "String"}, "minimum": {"type": "String"}, "url": {"type": "String"}}},
   "rsRefused": "Not saved. {reason} Nothing changed on the radio.",
   "@rsRefused": {"placeholders": {"reason": {"type": "String"}}},
-  "chatsChannelGone": "This channel is no longer on your radio, so messages can't be sent to it. Its history stays here."
+  "chatsChannelGone": "This channel is no longer on your radio, so messages can't be sent to it. Its history stays here.",
+  "homeRadioRenumberedTitle": "Your radio has a new node ID",
+  "homeRadioRenumberedBody": "This is the same radio as {previous} (same encryption key). Its messages, NodeVault, trails and telemetry were kept under the new ID. Contacts may need to rediscover you on the mesh.",
+  "@homeRadioRenumberedBody": {"placeholders": {"previous": {"type": "String"}}}
 }

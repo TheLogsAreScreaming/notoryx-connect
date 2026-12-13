@@ -38,6 +38,7 @@ import 'bastion_settings_evidence.dart';
 import 'bastion_waypoints.dart';
 import 'bastion_beacons.dart';
 import 'bastion_radio_data.dart';
+import 'bastion_radio_identity.dart';
 import 'bastion_chat_marks.dart';
 import 'bastion_chat_store.dart';
 import 'bastion_connection_log.dart';
@@ -574,7 +575,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     if (dismissed) return;
     final key = '$_nodeIdPrevNumPrefix${longName.hashCode}';
     final prevNum = await prefs.getInt(key);
-    if (prevNum != null && prevNum != currentNum) {
+    if (prevNum != null &&
+        prevNum != currentNum &&
+        _radioRenumberedFrom == null) {
       _nodeIdMigrationAlert = true;
       notifyListeners();
     }
@@ -1462,6 +1465,57 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       _telemetryHistory.seriesOf(num, metric);
 
   final BastionRadioData _radioData = BastionRadioData();
+  final BastionRadioIdentity _radioIdentity = BastionRadioIdentity();
+
+  /// The node number this radio had before, when the app just carried its
+  /// data over to its new one (same public key, new number: the 2.7 to 2.8
+  /// upgrade). Cleared by [dismissRadioRenumbered].
+  int? get radioRenumberedFrom => _radioRenumberedFrom;
+  int? _radioRenumberedFrom;
+
+  void dismissRadioRenumbered() {
+    _radioRenumberedFrom = null;
+    notifyListeners();
+  }
+
+  /// The number this radio reported earlier on the current link, when it
+  /// then reported another.
+  int? _renumberedOnLink;
+
+  /// When the connected radio is one this phone knew under another node
+  /// number, renames that radio's messages, NodeVault, trails and telemetry
+  /// to the new number instead of starting over. It is the same radio only
+  /// when it changed number on the same link, or has exactly the public key
+  /// the other number had, so two different radios are never merged.
+  Future<void> _adoptRenumberedRadio(
+    MeshtasticMessagingService messaging,
+    int nodeNum,
+  ) async {
+    final key = localPublicKey;
+    final onLink = _renumberedOnLink;
+    _renumberedOnLink = null;
+    final previous =
+        onLink ?? await _radioIdentity.previousNumber(key, nodeNum);
+    if (_messaging != messaging || _localNodeNum != nodeNum) return;
+    if (previous != null) {
+      final stored = await storedRadios();
+      if (stored.any((r) => r.radio == previous)) {
+        await _useRadioHistory(messaging, nodeNum);
+        final problem = await moveRadioData(previous);
+        connectionLog.add(
+          'radio renumbered ${previous.toRadixString(16)} -> '
+          '${nodeNum.toRadixString(16)}: ${problem ?? 'data renamed'}',
+        );
+        // Keep the old mapping so the next connection tries again.
+        if (problem != null) return;
+        _radioRenumberedFrom = previous;
+        // The generic "node ID changed" banner would repeat this.
+        _nodeIdMigrationAlert = false;
+        notifyListeners();
+      }
+    }
+    await _radioIdentity.remember(key, nodeNum);
+  }
 
   /// Radios with messages, NodeVault history or trails on this phone.
   Future<List<StoredRadio>> storedRadios() => _radioData.list();
@@ -1788,6 +1842,18 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
             envelope.payload!,
           );
           if (nodeNum != null) {
+            // A new number on the same link is the same radio: firmware 2.8
+            // moves to crc32(public key) when its key is first made, and
+            // says so with a fresh my_info mid-session.
+            final before = _localNodeNum;
+            if (before != null && before != 0 && nodeNum != 0 && before != nodeNum) {
+              _renumberedOnLink = before;
+              if (connection.isReady) {
+                scheduleMicrotask(
+                  () => unawaited(_adoptRenumberedRadio(messaging, nodeNum)),
+                );
+              }
+            }
             _localNodeNum = nodeNum;
             unawaited(_useRadioHistory(messaging, nodeNum));
             messaging.configureBot(
@@ -1891,6 +1957,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       }
       await _migrateChannelHistory(messaging);
       await messaging.flush();
+      if (nodeNum != null && nodeNum != 0) {
+        unawaited(_adoptRenumberedRadio(messaging, nodeNum));
+      }
       unawaited(_reconcileRadioLists());
       unawaited(_startSharing());
       if (nodeNum != null && nodeNum != 0) {
@@ -3017,6 +3086,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _channelSnapshots.clear();
     _moduleConfigSnapshots.clear();
     _localNodeNum = null;
+    _renumberedOnLink = null;
     _firmwareVersion = null;
     _deviceMetadata = null;
     _radioNotice = null;

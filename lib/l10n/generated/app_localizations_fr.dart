@@ -9040,4 +9040,12 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get chatsChannelGone =>
       'Ce canal n\'est plus sur votre radio, on ne peut donc plus y envoyer de messages. Son historique reste ici.';
+
+  @override
+  String get homeRadioRenumberedTitle => 'Votre radio a un nouvel ID de nœud';
+
+  @override
+  String homeRadioRenumberedBody(String previous) {
+    return 'C\'est la même radio que $previous (même clé de chiffrement). Ses messages, NodeVault, traces et télémétrie ont été conservés sous le nouvel ID. Vos contacts devront peut-être vous redécouvrir sur le maillage.';
+  }
 }
