@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../generated/meshtastic/mesh.pb.dart' show Heartbeat, ToRadio;
 import 'meshtastic_radio_transport.dart';
 
 /// The Meshtastic stream framing used over TCP (Wi-Fi/Ethernet) and USB
@@ -61,17 +62,28 @@ class MeshtasticStreamFramer {
 
 /// Meshtastic PhoneAPI over TCP, for radios on Wi-Fi or Ethernet. The
 /// firmware listens on port 4403.
+///
+/// The firmware drops an API client it hasn't heard from for 15 minutes,
+/// so a heartbeat goes out every [heartbeatEvery], as the Python client
+/// does every 300 s. Its nonce is always 0: nonce 1 makes firmware 2.7.23+
+/// broadcast its NodeInfo (Meshtastic-Android #7078).
 class MeshtasticTcpTransport implements MeshtasticLinkTransport {
   MeshtasticTcpTransport({
     required this.host,
     this.port = defaultPort,
+    this.heartbeatEvery = const Duration(minutes: 5),
     Future<Socket> Function(String host, int port, {Duration? timeout})? connector,
   }) : _connector = connector ?? Socket.connect;
 
   static const defaultPort = 4403;
 
+  /// The heartbeat sent on an idle link. Never nonce 1.
+  static final heartbeat = ToRadio(heartbeat: Heartbeat()).writeToBuffer();
+
   final String host;
   final int port;
+  final Duration heartbeatEvery;
+  Timer? _heartbeat;
   final Future<Socket> Function(String host, int port, {Duration? timeout}) _connector;
 
   final StreamController<Uint8List> _incoming = StreamController<Uint8List>.broadcast();
@@ -112,9 +124,21 @@ class MeshtasticTcpTransport implements MeshtasticLinkTransport {
       onDone: _dropped,
       cancelOnError: true,
     );
+    _heartbeat?.cancel();
+    _heartbeat = Timer.periodic(heartbeatEvery, (_) {
+      final open = _socket;
+      if (open == null) return;
+      try {
+        open.add(MeshtasticStreamFramer.frame(heartbeat));
+      } catch (_) {
+        _dropped();
+      }
+    });
   }
 
   void _dropped() {
+    _heartbeat?.cancel();
+    _heartbeat = null;
     final wasOpen = _socket != null;
     _socket = null;
     unawaited(_subscription?.cancel());
@@ -133,6 +157,8 @@ class MeshtasticTcpTransport implements MeshtasticLinkTransport {
   @override
   Future<void> disconnect() async {
     _closing = true;
+    _heartbeat?.cancel();
+    _heartbeat = null;
     final socket = _socket;
     _socket = null;
     await _subscription?.cancel();

@@ -102,7 +102,27 @@ final _myInfo = Uint8List.fromList([0x1a, 0x02, 0x08, 0x01]);
 final _nodeInfo = Uint8List.fromList([0x22, 0x00]);
 final _rebooted = Uint8List.fromList([0x40, 0x01]);
 
+class _DrainableTransport extends HandshakeTransport
+    implements MeshtasticDrainableTransport {
+  int drains = 0;
+  @override
+  void drainNow() => drains++;
+}
+
 void main() {
+  test('a BLE-style transport is drained once more after the handshake', () async {
+    final transport = _DrainableTransport();
+    final connection = MeshtasticConnectionController();
+    final session = MeshtasticRadioSession(transport: transport, connection: connection);
+    await session.connect(deviceName: 'Radio');
+    final handshake = MeshtasticHandshake(
+        session: session, connection: connection, settleDelay: Duration.zero);
+    await handshake.synchronize();
+    expect(connection.state, MeshtasticConnectionState.ready);
+    expect(transport.drains, 1);
+    await handshake.dispose();
+  });
+
   group('handshake watchdog', () {
     late ScriptedTransport transport;
     late MeshtasticConnectionController connection;

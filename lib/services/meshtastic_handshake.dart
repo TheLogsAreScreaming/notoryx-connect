@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'meshtastic_connection_controller.dart';
 import 'meshtastic_phoneapi_codec.dart';
 import 'meshtastic_radio_session.dart';
+import 'meshtastic_radio_transport.dart';
 
 /// Two-stage want_config handshake with a progress watchdog.
 ///
@@ -115,6 +116,13 @@ class MeshtasticHandshake {
       stage = 'ready';
       _cancelTimers();
       connection.markReady();
+      // Firmware before 2.8.1 doesn't nudge FromNum after config_complete
+      // (fw #11818), so packets that arrived during the dump could sit in
+      // the BLE mailbox until other traffic woke the app. Read once more.
+      final transport = session.transport;
+      if (transport is MeshtasticDrainableTransport) {
+        (transport as MeshtasticDrainableTransport).drainNow();
+      }
     } catch (error) {
       _cancelTimers();
       connection.fail(error);

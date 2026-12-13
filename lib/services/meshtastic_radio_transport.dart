@@ -21,6 +21,13 @@ abstract interface class MeshtasticLinkTransport implements MeshtasticRadioTrans
   Stream<void> get linkLost;
 }
 
+/// A transport that only delivers FromRadio when it reads a mailbox (BLE),
+/// so it can be asked to read once more.
+abstract interface class MeshtasticDrainableTransport {
+  /// Reads the mailbox until it is empty, soon.
+  void drainNow();
+}
+
 /// Stable Meshtastic BLE GATT identifiers used by the PhoneAPI.
 abstract final class MeshtasticBleGatt {
   static const service = '6ba1b218-15a8-461f-9fa8-5dcae273eafd';
@@ -36,7 +43,8 @@ abstract final class MeshtasticBleGatt {
 /// Meshtastic's FromNum notification is a wake-up signal. Every wake drains
 /// FromRadio until the mailbox returns an empty value. ToRadio uses
 /// acknowledged writes.
-class MeshtasticUniversalBleTransport implements MeshtasticLinkTransport {
+class MeshtasticUniversalBleTransport
+    implements MeshtasticLinkTransport, MeshtasticDrainableTransport {
   MeshtasticUniversalBleTransport({required this.deviceId});
 
   final String deviceId;
@@ -170,6 +178,9 @@ class MeshtasticUniversalBleTransport implements MeshtasticLinkTransport {
       _scheduleDrain();
     }
   }
+
+  @override
+  void drainNow() => _scheduleDrain();
 
   void _scheduleDrain() {
     if (!_connected) return;

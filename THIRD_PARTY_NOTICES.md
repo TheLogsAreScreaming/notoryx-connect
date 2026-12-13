@@ -25,3 +25,4 @@ GPL-3.0 (same licence text as above).
 | `lib/services/bastion_contact_refresh.dart`: hand the radio a DM recipient's contact (`add_contact`) before sending | meshtastic/web PR #1554 (v2.8.0) |
 | `lib/services/bastion_firmware.dart`: firmware gate thresholds (refuse below 2.3.15, full support from 2.5.14) | Meshtastic-Android PR #7623, Meshtastic-Apple PR #2445 |
 | `lib/services/bastion_radio_lists.dart`: keep favourites and ignored nodes on the radio as well as in the app | Meshtastic-Android PR #8251 |
+| `lib/services/meshtastic_stream_transport.dart`: periodic TCP heartbeat (300 s in the Python client), never nonce 1 | meshtastic/python `TCPInterface` heartbeat; Meshtastic-Android PR #7078 |
