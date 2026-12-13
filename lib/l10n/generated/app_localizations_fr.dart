@@ -9092,4 +9092,54 @@ class AppLocalizationsFr extends AppLocalizations {
   String nodesUnheardStopped(int count, String reason) {
     return '$count retirés, puis arrêt. $reason';
   }
+
+  @override
+  String get trustKeyMismatch => 'Clé modifiée';
+
+  @override
+  String get trustVerified => 'Contact vérifié';
+
+  @override
+  String get trustSigned => 'Signe ses paquets';
+
+  @override
+  String get trustEncrypted => 'Messages directs chiffrés';
+
+  @override
+  String get sigPolicyTitle => 'Signature des paquets';
+
+  @override
+  String get sigPolicyCompatible => 'Compatible';
+
+  @override
+  String get sigPolicyCompatibleHelp =>
+      'Ne signe pas. Accepte les paquets non signés. Fonctionne avec toutes les radios. Valeur par défaut.';
+
+  @override
+  String get sigPolicyBalanced => 'Équilibré';
+
+  @override
+  String get sigPolicyBalancedHelp =>
+      'Signe les diffusions, les infos de nœud et la position. Accepte encore les paquets non signés, mais une info de nœud non signée ne peut pas renommer un nœud qui a déjà signé. Idéal si aucun relais n\'a un firmware antérieur à 2.8.';
+
+  @override
+  String get sigPolicyStrict => 'Strict';
+
+  @override
+  String get sigPolicyStrictHelp =>
+      'Signe comme Équilibré et rejette tous les paquets non signés.';
+
+  @override
+  String get sigPolicyStrictConfirmTitle =>
+      'Rejeter tous les paquets non signés ?';
+
+  @override
+  String get sigPolicyStrictConfirmBody =>
+      'Votre radio ignorera les messages, positions et infos de nœud des radios qui ne signent pas, y compris toutes celles en firmware antérieur à 2.8 et tout ce qui transite par elles. Sur la plupart des maillages, vous n\'entendrez plus beaucoup de monde.';
+
+  @override
+  String get sigPolicyStrictConfirm => 'Utiliser Strict';
+
+  @override
+  String get sigPolicyUnsupported => 'Nécessite le firmware 2.8 ou ultérieur.';
 }

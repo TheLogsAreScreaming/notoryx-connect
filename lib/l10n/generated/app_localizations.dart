@@ -14658,6 +14658,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Removed {count}, then stopped. {reason}'**
   String nodesUnheardStopped(int count, String reason);
+
+  /// No description provided for @trustKeyMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Key changed'**
+  String get trustKeyMismatch;
+
+  /// No description provided for @trustVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified contact'**
+  String get trustVerified;
+
+  /// No description provided for @trustSigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Signs its packets'**
+  String get trustSigned;
+
+  /// No description provided for @trustEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted direct messages'**
+  String get trustEncrypted;
+
+  /// No description provided for @sigPolicyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Packet signing'**
+  String get sigPolicyTitle;
+
+  /// No description provided for @sigPolicyCompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'Compatible'**
+  String get sigPolicyCompatible;
+
+  /// No description provided for @sigPolicyCompatibleHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Doesn\'t sign. Accepts unsigned packets. Works with every radio. Firmware default.'**
+  String get sigPolicyCompatibleHelp;
+
+  /// No description provided for @sigPolicyBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get sigPolicyBalanced;
+
+  /// No description provided for @sigPolicyBalancedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Signs broadcasts, node info and position. Still accepts unsigned packets, but an unsigned node info can\'t rename a node that signed before. Best when no relays run firmware older than 2.8.'**
+  String get sigPolicyBalancedHelp;
+
+  /// No description provided for @sigPolicyStrict.
+  ///
+  /// In en, this message translates to:
+  /// **'Strict'**
+  String get sigPolicyStrict;
+
+  /// No description provided for @sigPolicyStrictHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Signs like Balanced and drops every unsigned packet.'**
+  String get sigPolicyStrictHelp;
+
+  /// No description provided for @sigPolicyStrictConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop all unsigned packets?'**
+  String get sigPolicyStrictConfirmTitle;
+
+  /// No description provided for @sigPolicyStrictConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your radio will ignore messages, positions and node info from radios that don\'t sign, including every radio on firmware older than 2.8 and anything relayed through one. On most meshes that means you stop hearing many people.'**
+  String get sigPolicyStrictConfirmBody;
+
+  /// No description provided for @sigPolicyStrictConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Strict'**
+  String get sigPolicyStrictConfirm;
+
+  /// No description provided for @sigPolicyUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs firmware 2.8 or later.'**
+  String get sigPolicyUnsupported;
 }
 
 class _AppLocalizationsDelegate

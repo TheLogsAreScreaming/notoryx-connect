@@ -1095,6 +1095,14 @@ class _NodeRow extends StatelessWidget {
       if (radio.isUnheardOnCurrentLora(node.num)) l.nodesNotOnCurrentLora,
     ];
     final keyChanged = radio.nodeKeys.hasChanged(node.num);
+    final trust = BastionNodeTrust.of(node, keyChanged: keyChanged, firmware: radio.firmwareVersion);
+    final trustMark = switch (trust) {
+      NodeTrust.verified => (Icons.verified, l.trustVerified, scheme.primary),
+      NodeTrust.signed => (Icons.verified_user_outlined, l.trustSigned, scheme.primary),
+      NodeTrust.encrypted => (Icons.lock_outline, l.trustEncrypted, scheme.onSurfaceVariant),
+      // A changed key shows as the warning at the end of the row.
+      NodeTrust.keyMismatch || NodeTrust.none => null,
+    };
     final like = radio.lookalikeOf(node.num);
     final bars = BastionNodeGroups.bars(node.snr);
     final warning = keyChanged
@@ -1114,6 +1122,7 @@ class _NodeRow extends StatelessWidget {
       label: [
         node.displayName,
         if (favorite) l.nodesFavorite,
+        ?trustMark?.$2,
         ...details,
         if (signal != null) '${l.ndSignal}: $signal',
         ?warning,
@@ -1137,6 +1146,11 @@ class _NodeRow extends StatelessWidget {
                   if (favorite) Padding(
                     padding: const EdgeInsetsDirectional.only(start: 4),
                     child: Icon(Icons.star, size: 16, color: scheme.primary),
+                  ),
+                  if (trustMark case (final icon, _, final color)) Padding(
+                    key: ValueKey('node-${node.num}-trust-${trust.name}'),
+                    padding: const EdgeInsetsDirectional.only(start: 4),
+                    child: Icon(icon, size: 16, color: color),
                   ),
                   // Shape and words, not only colour, say the node is stale.
                   if (stale) Padding(

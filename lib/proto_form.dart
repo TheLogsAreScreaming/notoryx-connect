@@ -4,6 +4,7 @@ import 'package:protobuf/protobuf.dart';
 
 import 'generated/meshtastic/config.pb.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'services/bastion_node_trust.dart';
 import 'services/bastion_radio_policy.dart';
 
 /// Renders an editable form for any generated protobuf message.
@@ -20,7 +21,12 @@ class ProtoFieldList extends StatelessWidget {
     required this.changed,
     this.hiddenFields = const {},
     this.notice,
+    this.firmwareVersion,
   });
+
+  /// The radio's firmware, for settings that need a newer one; null when
+  /// unknown (then nothing is gated).
+  final String? firmwareVersion;
 
   /// The values to display. May be a read-only default for an unset field.
   final GeneratedMessage message;
@@ -125,6 +131,25 @@ class ProtoFieldList extends StatelessWidget {
         ),
         enabled: false,
       );
+    }
+
+    if (message is Config_SecurityConfig && tag == 9) {
+      if (firmwareVersion != null && !BastionSigningPolicy.supported(firmwareVersion)) {
+        final l = AppLocalizations.of(context);
+        return ListTile(
+          key: const ValueKey('signing-policy-unsupported'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(l.sigPolicyTitle),
+          subtitle: Text(l.sigPolicyUnsupported),
+          enabled: false,
+        );
+      }
+      if (!message.unknownFields.hasField(tag)) {
+        return SigningPolicyField(
+          value: value as Config_SecurityConfig_PacketSignaturePolicy,
+          onChanged: (v) => _set(tag, v),
+        );
+      }
     }
 
     if (field.isRepeated || field.isMapField) {
@@ -306,4 +331,82 @@ class _TextValueState extends State<_TextValue> {
       widget.onChanged(v);
     },
   );
+}
+
+/// Compatible / Balanced / Strict with what each does, and a confirmation
+/// before Strict, which drops every unsigned packet.
+class SigningPolicyField extends StatelessWidget {
+  const SigningPolicyField({super.key, required this.value, required this.onChanged});
+
+  final Config_SecurityConfig_PacketSignaturePolicy value;
+  final ValueChanged<Config_SecurityConfig_PacketSignaturePolicy> onChanged;
+
+  Future<void> _choose(BuildContext context, Config_SecurityConfig_PacketSignaturePolicy choice) async {
+    if (choice == value) return;
+    if (BastionSigningPolicy.needsConfirmation(choice)) {
+      final l = AppLocalizations.of(context);
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          icon: const Icon(Icons.warning_amber_rounded),
+          title: Text(l.sigPolicyStrictConfirmTitle),
+          content: Text(l.sigPolicyStrictConfirmBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
+            ),
+            FilledButton(
+              key: const ValueKey('signing-strict-confirm'),
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(l.sigPolicyStrictConfirm),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    onChanged(choice);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    String title(Config_SecurityConfig_PacketSignaturePolicy p) => switch (p.value) {
+      1 => l.sigPolicyBalanced,
+      2 => l.sigPolicyStrict,
+      _ => l.sigPolicyCompatible,
+    };
+    String help(Config_SecurityConfig_PacketSignaturePolicy p) => switch (p.value) {
+      1 => l.sigPolicyBalancedHelp,
+      2 => l.sigPolicyStrictHelp,
+      _ => l.sigPolicyCompatibleHelp,
+    };
+    return Column(
+      key: const ValueKey('signing-policy'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 4),
+          child: Text(l.sigPolicyTitle, style: Theme.of(context).textTheme.titleSmall),
+        ),
+        RadioGroup<Config_SecurityConfig_PacketSignaturePolicy>(
+          groupValue: value,
+          onChanged: (v) {
+            if (v != null) _choose(context, v);
+          },
+          child: Column(children: [
+            for (final p in BastionSigningPolicy.choices)
+              RadioListTile<Config_SecurityConfig_PacketSignaturePolicy>(
+                key: ValueKey('signing-${p.value}'),
+                contentPadding: EdgeInsets.zero,
+                value: p,
+                title: Text(title(p)),
+                subtitle: Text(help(p)),
+              ),
+          ]),
+        ),
+      ],
+    );
+  }
 }

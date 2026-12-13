@@ -5946,5 +5946,20 @@
   "nodesUnheardDone": "Removed {count} nodes from the radio.",
   "@nodesUnheardDone": {"placeholders": {"count": {"type": "int"}}},
   "nodesUnheardStopped": "Removed {count}, then stopped. {reason}",
-  "@nodesUnheardStopped": {"placeholders": {"count": {"type": "int"}, "reason": {"type": "String"}}}
+  "@nodesUnheardStopped": {"placeholders": {"count": {"type": "int"}, "reason": {"type": "String"}}},
+  "trustKeyMismatch": "Key changed",
+  "trustVerified": "Verified contact",
+  "trustSigned": "Signs its packets",
+  "trustEncrypted": "Encrypted direct messages",
+  "sigPolicyTitle": "Packet signing",
+  "sigPolicyCompatible": "Compatible",
+  "sigPolicyCompatibleHelp": "Doesn't sign. Accepts unsigned packets. Works with every radio. Firmware default.",
+  "sigPolicyBalanced": "Balanced",
+  "sigPolicyBalancedHelp": "Signs broadcasts, node info and position. Still accepts unsigned packets, but an unsigned node info can't rename a node that signed before. Best when no relays run firmware older than 2.8.",
+  "sigPolicyStrict": "Strict",
+  "sigPolicyStrictHelp": "Signs like Balanced and drops every unsigned packet.",
+  "sigPolicyStrictConfirmTitle": "Drop all unsigned packets?",
+  "sigPolicyStrictConfirmBody": "Your radio will ignore messages, positions and node info from radios that don't sign, including every radio on firmware older than 2.8 and anything relayed through one. On most meshes that means you stop hearing many people.",
+  "sigPolicyStrictConfirm": "Use Strict",
+  "sigPolicyUnsupported": "Needs firmware 2.8 or later."
 }

@@ -2442,5 +2442,20 @@
   "nodesUnheardConfirmTitle": "Retirer {count} nœuds de la radio ?",
   "nodesUnheardConfirmBody": "La radio les oublie jusqu'à ce qu'elle les entende à nouveau. Les favoris et nœuds ignorés sont conservés, et NodeVault garde son historique sur ce téléphone.",
   "nodesUnheardDone": "{count} nœuds retirés de la radio.",
-  "nodesUnheardStopped": "{count} retirés, puis arrêt. {reason}"
+  "nodesUnheardStopped": "{count} retirés, puis arrêt. {reason}",
+  "trustKeyMismatch": "Clé modifiée",
+  "trustVerified": "Contact vérifié",
+  "trustSigned": "Signe ses paquets",
+  "trustEncrypted": "Messages directs chiffrés",
+  "sigPolicyTitle": "Signature des paquets",
+  "sigPolicyCompatible": "Compatible",
+  "sigPolicyCompatibleHelp": "Ne signe pas. Accepte les paquets non signés. Fonctionne avec toutes les radios. Valeur par défaut.",
+  "sigPolicyBalanced": "Équilibré",
+  "sigPolicyBalancedHelp": "Signe les diffusions, les infos de nœud et la position. Accepte encore les paquets non signés, mais une info de nœud non signée ne peut pas renommer un nœud qui a déjà signé. Idéal si aucun relais n'a un firmware antérieur à 2.8.",
+  "sigPolicyStrict": "Strict",
+  "sigPolicyStrictHelp": "Signe comme Équilibré et rejette tous les paquets non signés.",
+  "sigPolicyStrictConfirmTitle": "Rejeter tous les paquets non signés ?",
+  "sigPolicyStrictConfirmBody": "Votre radio ignorera les messages, positions et infos de nœud des radios qui ne signent pas, y compris toutes celles en firmware antérieur à 2.8 et tout ce qui transite par elles. Sur la plupart des maillages, vous n'entendrez plus beaucoup de monde.",
+  "sigPolicyStrictConfirm": "Utiliser Strict",
+  "sigPolicyUnsupported": "Nécessite le firmware 2.8 ou ultérieur."
 }

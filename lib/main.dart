@@ -19,6 +19,7 @@ import 'services/bastion_units.dart';
 import 'services/bastion_app_search.dart';
 import 'services/bastion_geo.dart';
 import 'services/bastion_node_groups.dart';
+import 'services/bastion_node_trust.dart';
 import 'services/bastion_coverage_upload.dart';
 import 'services/bastion_drive_log.dart';
 import 'services/bastion_field_log.dart';

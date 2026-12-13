@@ -31,6 +31,8 @@ class MeshtasticNode {
     this.radioFavorite = false,
     this.radioIgnored = false,
     this.heardOnCurrentLora = false,
+    this.keyVerified = false,
+    this.signs = false,
   });
 
   final int num;
@@ -86,6 +88,14 @@ class MeshtasticNode {
   /// BastionUnheardNodes.supported.
   final bool heardOnCurrentLora;
 
+  /// This radio's owner checked the node's key in person or by key
+  /// verification (NodeInfo.is_key_manually_verified).
+  final bool keyVerified;
+
+  /// The node signs its packets with XEdDSA (NodeInfo.has_xeddsa_signed,
+  /// firmware 2.8+).
+  final bool signs;
+
   /// Why there is no SNR to show, or null when there is one. Relayed and
   /// MQTT packets carry no signal reading for the node itself, so the app
   /// says so instead of showing 0 dB.
@@ -118,6 +128,8 @@ class MeshtasticNode {
     radioFavorite: radioFavorite,
     radioIgnored: radioIgnored,
     heardOnCurrentLora: heardOnCurrentLora,
+    keyVerified: keyVerified,
+    signs: signs,
   );
 
   /// The name to show: your local name for the node when you gave it one,
@@ -164,6 +176,8 @@ class MeshtasticNode {
     radioFavorite: radioFavorite,
     radioIgnored: radioIgnored,
     heardOnCurrentLora: heardOnCurrentLora ?? this.heardOnCurrentLora,
+    keyVerified: keyVerified,
+    signs: signs,
   );
 
   /// This node with the radio's favourite and ignore flags replaced.
@@ -187,6 +201,8 @@ class MeshtasticNode {
     radioFavorite: favorite ?? radioFavorite,
     radioIgnored: ignored ?? radioIgnored,
     heardOnCurrentLora: heardOnCurrentLora,
+    keyVerified: keyVerified,
+    signs: signs,
   );
 }
 
@@ -394,6 +410,8 @@ abstract final class MeshtasticNodeInfoCodec {
       radioFavorite: info.isFavorite,
       radioIgnored: info.isIgnored,
       heardOnCurrentLora: info.heardOnCurrentLora,
+      keyVerified: info.isKeyManuallyVerified,
+      signs: info.hasXeddsaSigned,
       batteryLevel:
           includeCachedBattery &&
               info.hasDeviceMetrics() &&

@@ -9092,4 +9092,54 @@ class AppLocalizationsDe extends AppLocalizations {
   String nodesUnheardStopped(int count, String reason) {
     return '$count entfernt, dann gestoppt. $reason';
   }
+
+  @override
+  String get trustKeyMismatch => 'Schlüssel geändert';
+
+  @override
+  String get trustVerified => 'Verifizierter Kontakt';
+
+  @override
+  String get trustSigned => 'Signiert seine Pakete';
+
+  @override
+  String get trustEncrypted => 'Verschlüsselte Direktnachrichten';
+
+  @override
+  String get sigPolicyTitle => 'Paketsignatur';
+
+  @override
+  String get sigPolicyCompatible => 'Kompatibel';
+
+  @override
+  String get sigPolicyCompatibleHelp =>
+      'Signiert nicht. Nimmt unsignierte Pakete an. Funktioniert mit jedem Funkgerät. Standard.';
+
+  @override
+  String get sigPolicyBalanced => 'Ausgewogen';
+
+  @override
+  String get sigPolicyBalancedHelp =>
+      'Signiert Rundsendungen, Knoteninfo und Position. Nimmt unsignierte Pakete weiter an, aber eine unsignierte Knoteninfo kann einen Knoten, der schon signiert hat, nicht umbenennen. Am besten, wenn kein Relais Firmware vor 2.8 nutzt.';
+
+  @override
+  String get sigPolicyStrict => 'Streng';
+
+  @override
+  String get sigPolicyStrictHelp =>
+      'Signiert wie Ausgewogen und verwirft jedes unsignierte Paket.';
+
+  @override
+  String get sigPolicyStrictConfirmTitle =>
+      'Alle unsignierten Pakete verwerfen?';
+
+  @override
+  String get sigPolicyStrictConfirmBody =>
+      'Dein Funkgerät ignoriert Nachrichten, Positionen und Knoteninfos von Funkgeräten, die nicht signieren, auch von allen mit Firmware vor 2.8 und allem, was über sie weitergeleitet wird. In den meisten Meshes hörst du dann viele Leute nicht mehr.';
+
+  @override
+  String get sigPolicyStrictConfirm => 'Streng verwenden';
+
+  @override
+  String get sigPolicyUnsupported => 'Erfordert Firmware 2.8 oder neuer.';
 }

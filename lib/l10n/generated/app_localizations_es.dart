@@ -9059,4 +9059,54 @@ class AppLocalizationsEs extends AppLocalizations {
   String nodesUnheardStopped(int count, String reason) {
     return 'Se quitaron $count y luego se detuvo. $reason';
   }
+
+  @override
+  String get trustKeyMismatch => 'Clave cambiada';
+
+  @override
+  String get trustVerified => 'Contacto verificado';
+
+  @override
+  String get trustSigned => 'Firma sus paquetes';
+
+  @override
+  String get trustEncrypted => 'Mensajes directos cifrados';
+
+  @override
+  String get sigPolicyTitle => 'Firma de paquetes';
+
+  @override
+  String get sigPolicyCompatible => 'Compatible';
+
+  @override
+  String get sigPolicyCompatibleHelp =>
+      'No firma. Acepta paquetes sin firmar. Funciona con todas las radios. Valor por defecto.';
+
+  @override
+  String get sigPolicyBalanced => 'Equilibrado';
+
+  @override
+  String get sigPolicyBalancedHelp =>
+      'Firma difusiones, información de nodo y posición. Acepta paquetes sin firmar, pero una información de nodo sin firmar no puede renombrar un nodo que ya firmó. Mejor si ningún repetidor usa firmware anterior a 2.8.';
+
+  @override
+  String get sigPolicyStrict => 'Estricto';
+
+  @override
+  String get sigPolicyStrictHelp =>
+      'Firma como Equilibrado y descarta todos los paquetes sin firmar.';
+
+  @override
+  String get sigPolicyStrictConfirmTitle =>
+      '¿Descartar todos los paquetes sin firmar?';
+
+  @override
+  String get sigPolicyStrictConfirmBody =>
+      'Tu radio ignorará mensajes, posiciones e información de nodo de radios que no firman, incluidas todas las radios con firmware anterior a 2.8 y todo lo que pase por ellas. En la mayoría de mallas dejarás de oír a mucha gente.';
+
+  @override
+  String get sigPolicyStrictConfirm => 'Usar Estricto';
+
+  @override
+  String get sigPolicyUnsupported => 'Requiere firmware 2.8 o posterior.';
 }

@@ -1295,6 +1295,7 @@ class _OneofEditorState extends State<_OneofEditor> {
           message: draft,
           writable: () => draft,
           changed: changed,
+          firmwareVersion: widget.radio.firmwareVersion,
           hiddenFields: hideGpsPins ? BastionHardware.diyGpsFields : const {},
           notice: hideGpsPins
               ? _l(context).rsGpsHidden(BastionHardware.name(model!))

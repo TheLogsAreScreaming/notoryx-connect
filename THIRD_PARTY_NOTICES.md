@@ -31,3 +31,4 @@ GPL-3.0 (same licence text as above).
 | `lib/services/bastion_ble_reconnect.dart`, `BastionBondLost` in `lib/services/bastion_link_errors.dart`: scan before reconnecting, scan-only after repeated failures, lost pairing ends retries | Meshtastic-Android #5912, #6871, #5967; Meshtastic-Apple PR #2442 |
 | `lib/services/bastion_phone_position.dart`: rest the phone GPS after 3 fixes in one precision cell, wake on movement | Meshtastic-Android PR #8144 |
 | `lib/services/bastion_unheard_nodes.dart`: mark and offer to prune nodes not heard on the current LoRa settings | Meshtastic-Android PR #7055; protobufs #1061 |
+| `lib/services/bastion_node_trust.dart`, `SigningPolicyField` in `lib/proto_form.dart`: packet signing policy with confirmation before Strict; node marks (key mismatch > verified > signed > lock) | firmware PR #11422; protobufs #983, #1141; Meshtastic-Android #5976, #6178, #7117; web #1555 |

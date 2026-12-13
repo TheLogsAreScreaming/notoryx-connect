@@ -2442,5 +2442,20 @@
   "nodesUnheardConfirmTitle": "{count} Knoten vom Funkgerät entfernen?",
   "nodesUnheardConfirmBody": "Das Funkgerät vergisst sie, bis es sie wieder hört. Favoriten und ignorierte Knoten bleiben, und NodeVault behält den Verlauf auf diesem Telefon.",
   "nodesUnheardDone": "{count} Knoten vom Funkgerät entfernt.",
-  "nodesUnheardStopped": "{count} entfernt, dann gestoppt. {reason}"
+  "nodesUnheardStopped": "{count} entfernt, dann gestoppt. {reason}",
+  "trustKeyMismatch": "Schlüssel geändert",
+  "trustVerified": "Verifizierter Kontakt",
+  "trustSigned": "Signiert seine Pakete",
+  "trustEncrypted": "Verschlüsselte Direktnachrichten",
+  "sigPolicyTitle": "Paketsignatur",
+  "sigPolicyCompatible": "Kompatibel",
+  "sigPolicyCompatibleHelp": "Signiert nicht. Nimmt unsignierte Pakete an. Funktioniert mit jedem Funkgerät. Standard.",
+  "sigPolicyBalanced": "Ausgewogen",
+  "sigPolicyBalancedHelp": "Signiert Rundsendungen, Knoteninfo und Position. Nimmt unsignierte Pakete weiter an, aber eine unsignierte Knoteninfo kann einen Knoten, der schon signiert hat, nicht umbenennen. Am besten, wenn kein Relais Firmware vor 2.8 nutzt.",
+  "sigPolicyStrict": "Streng",
+  "sigPolicyStrictHelp": "Signiert wie Ausgewogen und verwirft jedes unsignierte Paket.",
+  "sigPolicyStrictConfirmTitle": "Alle unsignierten Pakete verwerfen?",
+  "sigPolicyStrictConfirmBody": "Dein Funkgerät ignoriert Nachrichten, Positionen und Knoteninfos von Funkgeräten, die nicht signieren, auch von allen mit Firmware vor 2.8 und allem, was über sie weitergeleitet wird. In den meisten Meshes hörst du dann viele Leute nicht mehr.",
+  "sigPolicyStrictConfirm": "Streng verwenden",
+  "sigPolicyUnsupported": "Erfordert Firmware 2.8 oder neuer."
 }

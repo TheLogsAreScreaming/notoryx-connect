@@ -8993,4 +8993,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String nodesUnheardStopped(int count, String reason) {
     return 'Removed $count, then stopped. $reason';
   }
+
+  @override
+  String get trustKeyMismatch => 'Key changed';
+
+  @override
+  String get trustVerified => 'Verified contact';
+
+  @override
+  String get trustSigned => 'Signs its packets';
+
+  @override
+  String get trustEncrypted => 'Encrypted direct messages';
+
+  @override
+  String get sigPolicyTitle => 'Packet signing';
+
+  @override
+  String get sigPolicyCompatible => 'Compatible';
+
+  @override
+  String get sigPolicyCompatibleHelp =>
+      'Doesn\'t sign. Accepts unsigned packets. Works with every radio. Firmware default.';
+
+  @override
+  String get sigPolicyBalanced => 'Balanced';
+
+  @override
+  String get sigPolicyBalancedHelp =>
+      'Signs broadcasts, node info and position. Still accepts unsigned packets, but an unsigned node info can\'t rename a node that signed before. Best when no relays run firmware older than 2.8.';
+
+  @override
+  String get sigPolicyStrict => 'Strict';
+
+  @override
+  String get sigPolicyStrictHelp =>
+      'Signs like Balanced and drops every unsigned packet.';
+
+  @override
+  String get sigPolicyStrictConfirmTitle => 'Drop all unsigned packets?';
+
+  @override
+  String get sigPolicyStrictConfirmBody =>
+      'Your radio will ignore messages, positions and node info from radios that don\'t sign, including every radio on firmware older than 2.8 and anything relayed through one. On most meshes that means you stop hearing many people.';
+
+  @override
+  String get sigPolicyStrictConfirm => 'Use Strict';
+
+  @override
+  String get sigPolicyUnsupported => 'Needs firmware 2.8 or later.';
 }

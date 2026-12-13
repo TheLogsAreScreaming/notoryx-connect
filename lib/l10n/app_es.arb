@@ -2442,5 +2442,20 @@
   "nodesUnheardConfirmTitle": "¿Quitar {count} nodos de la radio?",
   "nodesUnheardConfirmBody": "La radio los olvida hasta que vuelva a oírlos. Se conservan los favoritos y los nodos ignorados, y NodeVault guarda su historial en este teléfono.",
   "nodesUnheardDone": "Se quitaron {count} nodos de la radio.",
-  "nodesUnheardStopped": "Se quitaron {count} y luego se detuvo. {reason}"
+  "nodesUnheardStopped": "Se quitaron {count} y luego se detuvo. {reason}",
+  "trustKeyMismatch": "Clave cambiada",
+  "trustVerified": "Contacto verificado",
+  "trustSigned": "Firma sus paquetes",
+  "trustEncrypted": "Mensajes directos cifrados",
+  "sigPolicyTitle": "Firma de paquetes",
+  "sigPolicyCompatible": "Compatible",
+  "sigPolicyCompatibleHelp": "No firma. Acepta paquetes sin firmar. Funciona con todas las radios. Valor por defecto.",
+  "sigPolicyBalanced": "Equilibrado",
+  "sigPolicyBalancedHelp": "Firma difusiones, información de nodo y posición. Acepta paquetes sin firmar, pero una información de nodo sin firmar no puede renombrar un nodo que ya firmó. Mejor si ningún repetidor usa firmware anterior a 2.8.",
+  "sigPolicyStrict": "Estricto",
+  "sigPolicyStrictHelp": "Firma como Equilibrado y descarta todos los paquetes sin firmar.",
+  "sigPolicyStrictConfirmTitle": "¿Descartar todos los paquetes sin firmar?",
+  "sigPolicyStrictConfirmBody": "Tu radio ignorará mensajes, posiciones e información de nodo de radios que no firman, incluidas todas las radios con firmware anterior a 2.8 y todo lo que pase por ellas. En la mayoría de mallas dejarás de oír a mucha gente.",
+  "sigPolicyStrictConfirm": "Usar Estricto",
+  "sigPolicyUnsupported": "Requiere firmware 2.8 o posterior."
 }
