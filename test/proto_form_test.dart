@@ -150,4 +150,20 @@ void main() {
     expect(decodeBase64('AQI'), [1, 2]);
     expect(decodeBase64('not base64!'), isNull);
   });
+
+  testWidgets('a field the radio no longer reads is hidden unless it holds a value', (tester) async {
+    Future<void> show(Config_DeviceConfig draft, String? firmware) => pumpForm(tester, ProtoFieldList(
+          message: draft,
+          writable: () => draft,
+          changed: () {},
+          firmwareVersion: firmware,
+        ));
+    // DeviceConfig.serial_enabled: deprecated_since 2.5.0 in the v2.8.3 registry.
+    await show(Config_DeviceConfig(), '2.8.3');
+    expect(find.widgetWithText(SwitchListTile, 'Serial enabled'), findsNothing);
+    await show(Config_DeviceConfig(serialEnabled: true), '2.8.3');
+    expect(find.widgetWithText(SwitchListTile, 'Serial enabled'), findsOneWidget, reason: 'a stale value stays visible');
+    await show(Config_DeviceConfig(), '2.4.3');
+    expect(find.widgetWithText(SwitchListTile, 'Serial enabled'), findsOneWidget, reason: 'older radios still read it');
+  });
 }
