@@ -194,6 +194,21 @@ class MeshtasticAdminSession {
   Future<void> addContact(SharedContact contact) =>
       _write(AdminMessage(addContact: contact), 'contact');
 
+  /// Marks [nodeNum] a favourite in the radio's NodeDB, so the radio keeps
+  /// it when it prunes old nodes.
+  Future<void> setFavoriteNode(int nodeNum) =>
+      _write(AdminMessage(setFavoriteNode: nodeNum), 'favourite');
+
+  Future<void> removeFavoriteNode(int nodeNum) =>
+      _write(AdminMessage(removeFavoriteNode: nodeNum), 'favourite');
+
+  /// Makes the radio drop packets from [nodeNum].
+  Future<void> setIgnoredNode(int nodeNum) =>
+      _write(AdminMessage(setIgnoredNode: nodeNum), 'ignore');
+
+  Future<void> removeIgnoredNode(int nodeNum) =>
+      _write(AdminMessage(removeIgnoredNode: nodeNum), 'ignore');
+
   Future<void> setChannel(Channel channel) =>
       _write(AdminMessage(setChannel: channel), 'channel ${channel.index}');
 

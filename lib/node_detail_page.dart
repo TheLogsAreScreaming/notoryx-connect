@@ -426,7 +426,7 @@ class _NodeDetailPageState extends State<NodeDetailPage> {
                   subtitle: Text(l.ndIgnoreSub),
                   isThreeLine: true,
                   value: _radio.filters.isIgnored(widget.nodeNum),
-                  onChanged: (v) => _radio.filters.setIgnored(widget.nodeNum, v),
+                  onChanged: (v) => _radio.setNodeIgnored(widget.nodeNum, v),
                 ),
               ]),
             ),

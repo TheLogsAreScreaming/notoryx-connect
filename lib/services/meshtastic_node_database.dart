@@ -28,6 +28,8 @@ class MeshtasticNode {
     this.batteryLevel,
     this.publicKey,
     this.viaMqtt = false,
+    this.radioFavorite = false,
+    this.radioIgnored = false,
   });
 
   final int num;
@@ -71,6 +73,12 @@ class MeshtasticNode {
   /// Whether the node was last heard over MQTT rather than radio.
   final bool viaMqtt;
 
+  /// The radio's own NodeDB marks it a favourite (NodeInfo.is_favorite).
+  final bool radioFavorite;
+
+  /// The radio's own NodeDB ignores it (NodeInfo.is_ignored).
+  final bool radioIgnored;
+
   /// Why there is no SNR to show, or null when there is one. Relayed and
   /// MQTT packets carry no signal reading for the node itself, so the app
   /// says so instead of showing 0 dB.
@@ -100,6 +108,8 @@ class MeshtasticNode {
     hopsAway: hopsAway,
     publicKey: publicKey,
     viaMqtt: viaMqtt,
+    radioFavorite: radioFavorite,
+    radioIgnored: radioIgnored,
   );
 
   /// The name to show: your local name for the node when you gave it one,
@@ -142,6 +152,30 @@ class MeshtasticNode {
     batteryLevel: batteryLevel,
     publicKey: publicKey ?? this.publicKey,
     viaMqtt: viaMqtt ?? this.viaMqtt,
+    radioFavorite: radioFavorite,
+    radioIgnored: radioIgnored,
+  );
+
+  /// This node with the radio's favourite and ignore flags replaced.
+  MeshtasticNode withRadioFlags({bool? favorite, bool? ignored}) => MeshtasticNode(
+    num: num,
+    id: id,
+    longName: longName,
+    shortName: shortName,
+    hardwareModel: hardwareModel,
+    latitude: latitude,
+    longitude: longitude,
+    altitudeMeters: altitudeMeters,
+    positionTime: positionTime,
+    positionPrecisionBits: positionPrecisionBits,
+    lastHeard: lastHeard,
+    snr: snr,
+    hopsAway: hopsAway,
+    batteryLevel: batteryLevel,
+    publicKey: publicKey,
+    viaMqtt: viaMqtt,
+    radioFavorite: favorite ?? radioFavorite,
+    radioIgnored: ignored ?? radioIgnored,
   );
 }
 
@@ -197,6 +231,18 @@ class MeshtasticNodeDatabase {
     await _subscription?.cancel();
     _subscription = session.incomingEnvelopes.listen(handleEnvelope);
   }
+
+  /// Records the radio's favourite and ignore flags for [num] after the app
+  /// changed them; the radio does not send the NodeInfo again.
+  void setRadioFlags(int num, {bool? favorite, bool? ignored}) {
+    final node = _nodes[num];
+    if (node == null) return;
+    _nodes[num] = node.withRadioFlags(favorite: favorite, ignored: ignored);
+    _changes.add(nodes);
+  }
+
+  /// Whether the radio's NodeDB has sent [num].
+  bool knows(int num) => _nodes.containsKey(num);
 
   /// Applies one FromRadio envelope. Public for tests.
   void handleEnvelope(Uint8List bytes) {
@@ -327,6 +373,8 @@ abstract final class MeshtasticNodeInfoCodec {
           : null,
       hopsAway: info.hasHopsAway() ? info.hopsAway : null,
       viaMqtt: info.viaMqtt,
+      radioFavorite: info.isFavorite,
+      radioIgnored: info.isIgnored,
       batteryLevel:
           includeCachedBattery &&
               info.hasDeviceMetrics() &&

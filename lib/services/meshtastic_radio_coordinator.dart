@@ -43,6 +43,7 @@ import 'bastion_chat_store.dart';
 import 'bastion_connection_log.dart';
 import 'bastion_feature_gates.dart';
 import 'bastion_contact_refresh.dart';
+import 'bastion_radio_lists.dart';
 import 'bastion_firmware.dart';
 import 'bastion_link_errors.dart';
 import 'bastion_mqtt_proxy.dart';
@@ -1234,9 +1235,108 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     return latest;
   }
 
+  /// Marks [num] a favourite in the app and, when the radio supports it,
+  /// on the radio too (C9), so the radio keeps it when it prunes its
+  /// NodeDB.
   Future<void> setNodeFavorite(int num, bool value) async {
     await _nodeVault.setFavorite(num, value);
     notifyListeners();
+    unawaited(_syncRadioList(
+        num, value ? RadioListChange.favorite : RadioListChange.unfavorite));
+  }
+
+  /// Ignores [num] in the app and, when the radio supports it, on the
+  /// radio too (C9), so the radio itself drops its packets.
+  Future<void> setNodeIgnored(int num, bool value) async {
+    await filters.setIgnored(num, value);
+    notifyListeners();
+    unawaited(_syncRadioList(
+        num, value ? RadioListChange.ignore : RadioListChange.unignore));
+  }
+
+  /// Why the last favourite or ignore change didn't reach the radio, or
+  /// null. The app's own list changed either way.
+  String? radioListProblem;
+
+  Future<void> _syncRadioList(int num, RadioListChange change) async {
+    final admin = _admin;
+    final nodeDatabase = _nodeDatabase;
+    if (admin == null ||
+        nodeDatabase == null ||
+        !canAdminister ||
+        num == _localNodeNum ||
+        !BastionRadioLists.supports(change, _firmwareVersion)) {
+      return;
+    }
+    final adding =
+        change == RadioListChange.favorite || change == RadioListChange.ignore;
+    try {
+      if (!nodeDatabase.knows(num)) {
+        // Nothing to remove from a radio that doesn't know the node. To
+        // add, hand it the contact first (MeshMonitor found
+        // set_favorite_node does nothing for an unknown node).
+        if (!adding) return;
+        final key = BastionContactRefresh.keyToSend(
+          rememberedKey: _nodeKeys.knownKey(num),
+          keyChanged: _nodeKeys.hasChanged(num),
+        );
+        if (key == null ||
+            !BastionFirmware.atLeast(
+                _firmwareVersion, BastionContactRefresh.minimumFirmware)) {
+          return;
+        }
+        final record = _nodeVault.records.where((r) => r.num == num).firstOrNull;
+        await admin.addContact(SharedContact(
+          nodeNum: num,
+          shouldIgnore: change == RadioListChange.ignore,
+          user: User(
+            id: record?.id ?? '!${num.toRadixString(16).padLeft(8, '0')}',
+            longName: record?.longName,
+            shortName: record?.shortName,
+            publicKey: key,
+          ),
+        ));
+        if (change == RadioListChange.ignore) return;
+      }
+      switch (change) {
+        case RadioListChange.favorite:
+          await admin.setFavoriteNode(num);
+          nodeDatabase.setRadioFlags(num, favorite: true);
+        case RadioListChange.unfavorite:
+          await admin.removeFavoriteNode(num);
+          nodeDatabase.setRadioFlags(num, favorite: false);
+        case RadioListChange.ignore:
+          await admin.setIgnoredNode(num);
+          nodeDatabase.setRadioFlags(num, ignored: true);
+        case RadioListChange.unignore:
+          await admin.removeIgnoredNode(num);
+          nodeDatabase.setRadioFlags(num, ignored: false);
+      }
+      radioListProblem = null;
+    } catch (error) {
+      connectionLog.add('radio list ${change.name} failed: $error');
+      radioListProblem = 'Saved on this phone, but the radio did not take it.';
+    }
+    notifyListeners();
+  }
+
+  /// After connecting, copies favourites and ignored nodes the radio is
+  /// missing onto it. Never removes anything another app set.
+  Future<void> _reconcileRadioLists() async {
+    final admin = _admin;
+    final nodeDatabase = _nodeDatabase;
+    if (admin == null || nodeDatabase == null || !canAdminister) return;
+    final writes = BastionRadioLists.reconcile(
+      radioNodes: nodeDatabase.nodes,
+      favorites: {for (final r in _nodeVault.records) if (r.favorite) r.num},
+      ignored: filters.ignored,
+      localNodeNum: _localNodeNum,
+      firmwareVersion: _firmwareVersion,
+    );
+    for (final (num, change) in writes) {
+      if (!identical(admin, _admin) || !connection.isReady) return;
+      await _syncRadioList(num, change);
+    }
   }
 
   Future<void> setNodeNote(int num, String note) async {
@@ -1744,6 +1844,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         );
       }
       await messaging.flush();
+      unawaited(_reconcileRadioLists());
       unawaited(_startSharing());
       if (nodeNum != null && nodeNum != 0) {
         _startFieldAlerts(nodeNum);
