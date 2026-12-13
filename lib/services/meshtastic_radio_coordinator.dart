@@ -42,6 +42,7 @@ import 'bastion_chat_marks.dart';
 import 'bastion_chat_store.dart';
 import 'bastion_connection_log.dart';
 import 'bastion_feature_gates.dart';
+import 'bastion_contact_refresh.dart';
 import 'bastion_firmware.dart';
 import 'bastion_mqtt_proxy.dart';
 import 'bastion_geofences.dart';
@@ -1469,7 +1470,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
             ..channelMessageMaxAge = _channelMaxAge
             ..historyLimit = BastionPreferences.instance.historyLimit
             ..isIgnoredSender = filters.isIgnored
-            ..requestKey = _sendOwnNodeInfo;
+            ..requestKey = _sendOwnNodeInfo
+            ..beforeDirectSend = _refreshContactBeforeDm;
       _nodeVault.detach();
       final handshake = MeshtasticHandshake(
         session: session,
@@ -2069,6 +2071,53 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     PortNum.TELEMETRY_APP,
     Telemetry(environmentMetrics: EnvironmentMetrics()).writeToBuffer(),
   );
+
+  final BastionContactRefresh _contactRefresh = BastionContactRefresh();
+
+  /// Hands the radio [nodeNum]'s contact and remembered public key before a
+  /// direct message, so a node the radio dropped from its NodeDB can still
+  /// be messaged on the first try (firmware 2.7.12+, at most once every
+  /// 10 minutes per recipient). The key-request-and-retry path stays as the
+  /// fallback.
+  Future<void> _refreshContactBeforeDm(int nodeNum) async {
+    final admin = _admin;
+    if (admin == null || !connection.isReady) return;
+    final key = BastionContactRefresh.keyToSend(
+      rememberedKey: _nodeKeys.knownKey(nodeNum),
+      keyChanged: _nodeKeys.hasChanged(nodeNum),
+    );
+    if (key == null) return;
+    if (!_contactRefresh.claim(
+      nodeNum: nodeNum,
+      localNodeNum: _localNodeNum,
+      firmwareVersion: _firmwareVersion,
+      now: DateTime.now(),
+    )) {
+      return;
+    }
+    final live = _nodes.where((n) => n.num == nodeNum).firstOrNull;
+    final record = _nodeVault.records.where((r) => r.num == nodeNum).firstOrNull;
+    final longName = live?.longName ?? record?.longName;
+    final shortName = live?.shortName ?? record?.shortName;
+    final model = live?.hardwareModel ?? record?.hardwareModel;
+    final hw = model == null ? null : pb.HardwareModel.valueOf(model);
+    try {
+      await admin.addContact(SharedContact(
+        nodeNum: nodeNum,
+        user: User(
+          id: live?.id ?? record?.id ?? '!${nodeNum.toRadixString(16).padLeft(8, '0')}',
+          longName: longName,
+          shortName: shortName,
+          hwModel: hw,
+          publicKey: key,
+        ),
+      ));
+    } catch (_) {
+      // Let the next message try again; the DM goes out regardless.
+      _contactRefresh.forget(nodeNum);
+      rethrow;
+    }
+  }
 
   /// Sends this radio's node info (with its public key) to [nodeNum] and
   /// asks for theirs back, so direct messages to it can be encrypted.
@@ -2779,6 +2828,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _sharer = null;
     await _admin?.dispose();
     _admin = null;
+    _contactRefresh.reset();
     await _traceroute?.dispose();
     _traceroute = null;
     await _handshake?.dispose();

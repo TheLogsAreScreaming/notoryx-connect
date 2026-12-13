@@ -350,7 +350,24 @@ class MeshtasticMessagingService {
     }
   }
 
-  Future<void> _send(PendingTextMessage message) {
+  /// Called before each direct message goes to the radio, e.g. to hand the
+  /// radio the recipient's contact first. Failures and slowness never stop
+  /// the message: it waits at most [beforeDirectSendLimit].
+  Future<void> Function(int destination)? beforeDirectSend;
+
+  /// Longest wait for [beforeDirectSend].
+  Duration beforeDirectSendLimit = const Duration(seconds: 5);
+
+  Future<void> _send(PendingTextMessage message) async {
+    final prepare = beforeDirectSend;
+    if (prepare != null &&
+        message.destination != MeshtasticTextCodec.broadcastNode) {
+      try {
+        await prepare(message.destination).timeout(beforeDirectSendLimit);
+      } catch (_) {
+        // The message still goes; the radio may already have the key.
+      }
+    }
     return session.send(MeshtasticTextCodec.toRadioText(
       text: message.text,
       destination: message.destination,

@@ -35,6 +35,12 @@ abstract final class BastionFirmware {
     return (int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3] ?? '0'));
   }
 
+  /// Whether [version] is [min] or newer. False when it can't be read.
+  static bool atLeast(String? version, (int, int, int) min) {
+    final v = parse(version);
+    return v != null && _atLeast(v, min);
+  }
+
   static bool _atLeast((int, int, int) v, (int, int, int) min) =>
       v.$1 != min.$1 ? v.$1 > min.$1 : v.$2 != min.$2 ? v.$2 > min.$2 : v.$3 >= min.$3;
 

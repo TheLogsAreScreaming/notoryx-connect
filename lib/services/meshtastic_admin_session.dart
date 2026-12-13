@@ -190,6 +190,10 @@ class MeshtasticAdminSession {
         config.whichPayloadVariant().name,
       );
 
+  /// Gives the radio a contact and its public key (firmware 2.7.12+).
+  Future<void> addContact(SharedContact contact) =>
+      _write(AdminMessage(addContact: contact), 'contact');
+
   Future<void> setChannel(Channel channel) =>
       _write(AdminMessage(setChannel: channel), 'channel ${channel.index}');
 
