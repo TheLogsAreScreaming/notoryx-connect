@@ -38,6 +38,7 @@ import 'bastion_settings_evidence.dart';
 import 'bastion_waypoints.dart';
 import 'bastion_beacons.dart';
 import 'bastion_radio_data.dart';
+import 'bastion_unheard_nodes.dart';
 import 'bastion_ble_reconnect.dart';
 import 'bastion_radio_identity.dart';
 import 'bastion_chat_marks.dart';
@@ -1309,6 +1310,50 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     notifyListeners();
     unawaited(_syncRadioList(
         num, value ? RadioListChange.ignore : RadioListChange.unignore));
+  }
+
+  /// Nodes in the radio's list not heard since its LoRa settings changed
+  /// (firmware 2.8+); empty when the radio doesn't report it.
+  List<MeshtasticNode> get unheardOnCurrentLora => BastionUnheardNodes.of(
+    _nodes,
+    firmware: _firmwareVersion,
+    localNum: _localNodeNum,
+  );
+
+  bool isUnheardOnCurrentLora(int num) =>
+      unheardOnCurrentLora.any((n) => n.num == num);
+
+  /// Of [unheardOnCurrentLora], the nodes [pruneUnheardNodes] removes:
+  /// favourites and ignored nodes stay.
+  List<int> get prunableUnheardNodes => BastionUnheardNodes.prunable(
+    unheardOnCurrentLora,
+    favorites: favoriteNums,
+  );
+
+  /// Asks the radio to drop [prunableUnheardNodes] from its NodeDB (one
+  /// admin write each; a node heard again comes back). Returns how many were
+  /// removed and, when the radio refused or stopped answering, why it
+  /// stopped. NodeVault keeps its own history either way.
+  Future<({int removed, String? problem})> pruneUnheardNodes() async {
+    final admin = _admin;
+    final nodeDatabase = _nodeDatabase;
+    if (admin == null || nodeDatabase == null || !canAdminister) {
+      return (removed: 0, problem: BastionText.l.svcNodesPruneUnavailable);
+    }
+    var removed = 0;
+    for (final num in prunableUnheardNodes) {
+      try {
+        await admin.removeNode(num);
+      } on MeshtasticAdminException catch (error) {
+        return (removed: removed, problem: error.plainReason);
+      } catch (error) {
+        return (removed: removed, problem: '$error');
+      }
+      nodeDatabase.remove(num);
+      removed++;
+    }
+    notifyListeners();
+    return (removed: removed, problem: null);
   }
 
   /// Why the last favourite or ignore change didn't reach the radio, or

@@ -30,6 +30,7 @@ class MeshtasticNode {
     this.viaMqtt = false,
     this.radioFavorite = false,
     this.radioIgnored = false,
+    this.heardOnCurrentLora = false,
   });
 
   final int num;
@@ -79,6 +80,12 @@ class MeshtasticNode {
   /// The radio's own NodeDB ignores it (NodeInfo.is_ignored).
   final bool radioIgnored;
 
+  /// The radio has heard this node over RF on the LoRa settings it uses now
+  /// (NodeInfo.heard_on_current_lora, firmware 2.8+), or the app heard it
+  /// directly since connecting. Older firmware never sets it: see
+  /// BastionUnheardNodes.supported.
+  final bool heardOnCurrentLora;
+
   /// Why there is no SNR to show, or null when there is one. Relayed and
   /// MQTT packets carry no signal reading for the node itself, so the app
   /// says so instead of showing 0 dB.
@@ -110,6 +117,7 @@ class MeshtasticNode {
     viaMqtt: viaMqtt,
     radioFavorite: radioFavorite,
     radioIgnored: radioIgnored,
+    heardOnCurrentLora: heardOnCurrentLora,
   );
 
   /// The name to show: your local name for the node when you gave it one,
@@ -135,6 +143,7 @@ class MeshtasticNode {
     double? snr,
     Uint8List? publicKey,
     bool? viaMqtt,
+    bool? heardOnCurrentLora,
   }) => MeshtasticNode(
     num: num,
     id: id ?? this.id,
@@ -154,6 +163,7 @@ class MeshtasticNode {
     viaMqtt: viaMqtt ?? this.viaMqtt,
     radioFavorite: radioFavorite,
     radioIgnored: radioIgnored,
+    heardOnCurrentLora: heardOnCurrentLora ?? this.heardOnCurrentLora,
   );
 
   /// This node with the radio's favourite and ignore flags replaced.
@@ -176,6 +186,7 @@ class MeshtasticNode {
     viaMqtt: viaMqtt,
     radioFavorite: favorite ?? radioFavorite,
     radioIgnored: ignored ?? radioIgnored,
+    heardOnCurrentLora: heardOnCurrentLora,
   );
 }
 
@@ -241,6 +252,11 @@ class MeshtasticNodeDatabase {
     _changes.add(nodes);
   }
 
+  /// Forgets [num] after the radio was told to remove it.
+  void remove(int num) {
+    if (_nodes.remove(num) != null) _changes.add(nodes);
+  }
+
   /// Whether the radio's NodeDB has sent [num].
   bool knows(int num) => _nodes.containsKey(num);
 
@@ -286,6 +302,8 @@ class MeshtasticNodeDatabase {
       // signal; relayed and MQTT copies keep the last direct reading.
       snr: MeshtasticNodeInfoCodec.directSnr(packet),
       viaMqtt: packet.viaMqtt,
+      // Heard over RF just now, so on the current LoRa settings.
+      heardOnCurrentLora: packet.viaMqtt ? null : true,
     );
     var identity = false;
     final data = packet.decoded;
@@ -375,6 +393,7 @@ abstract final class MeshtasticNodeInfoCodec {
       viaMqtt: info.viaMqtt,
       radioFavorite: info.isFavorite,
       radioIgnored: info.isIgnored,
+      heardOnCurrentLora: info.heardOnCurrentLora,
       batteryLevel:
           includeCachedBattery &&
               info.hasDeviceMetrics() &&

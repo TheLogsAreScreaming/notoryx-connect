@@ -860,6 +860,33 @@ class _NodeListState extends State<_NodeList> {
   final _search = TextEditingController();
   bool _showOlder = false;
 
+  Future<void> _prune(BuildContext context, int count) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(l.nodesUnheardConfirmTitle(count)),
+        content: Text(l.nodesUnheardConfirmBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel)),
+          FilledButton(
+            key: const ValueKey('nodes-unheard-confirm'),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(l.nodesUnheardPrune),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final result = await widget.radio.pruneUnheardNodes();
+    messenger.showSnackBar(SnackBar(
+      content: Text(result.problem == null
+          ? l.nodesUnheardDone(result.removed)
+          : l.nodesUnheardStopped(result.removed, result.problem!)),
+    ));
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -885,8 +912,25 @@ class _NodeListState extends State<_NodeList> {
     final all = known.where((n) => n.num != radio.localNode?.num).length;
     // While searching, nothing stays folded away.
     final showOlder = _showOlder || query.isNotEmpty;
+    final unheard = radio.unheardOnCurrentLora;
+    final prunable = radio.canAdminister ? radio.prunableUnheardNodes : const <int>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       NxSectionLabel(l.nodesCount(all)),
+      if (unheard.isNotEmpty)
+        NxBanner(
+          key: const ValueKey('nodes-unheard-lora'),
+          tone: NxTone.info,
+          icon: Icons.settings_input_antenna,
+          title: l.nodesUnheardTitle(unheard.length),
+          message: l.nodesUnheardBody,
+          action: prunable.isEmpty
+              ? null
+              : TextButton(
+                  key: const ValueKey('nodes-unheard-prune'),
+                  onPressed: () => _prune(context, prunable.length),
+                  child: Text(l.nodesUnheardPrune),
+                ),
+        ),
       TextField(
         key: const ValueKey('nodes-search'),
         controller: _search,
@@ -1048,6 +1092,7 @@ class _NodeRow extends StatelessWidget {
       ?_distance(context),
       if (node.viaMqtt) l.chatsViaMqtt else ?_hopsLabel(context, node.hopsAway),
       if (battery != null) battery > 100 ? l.homePluggedIn : l.toolsBatteryPct(battery),
+      if (radio.isUnheardOnCurrentLora(node.num)) l.nodesNotOnCurrentLora,
     ];
     final keyChanged = radio.nodeKeys.hasChanged(node.num);
     final like = radio.lookalikeOf(node.num);

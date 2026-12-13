@@ -222,6 +222,11 @@ class MeshtasticAdminSession {
   Future<void> removeFavoriteNode(int nodeNum) =>
       _write(AdminMessage(removeFavoriteNode: nodeNum), 'favourite');
 
+  /// Removes [nodeNum] from the radio's NodeDB (it comes back if heard
+  /// again).
+  Future<void> removeNode(int nodeNum) =>
+      _write(AdminMessage(removeByNodenum: nodeNum), 'remove node');
+
   /// Makes the radio drop packets from [nodeNum].
   Future<void> setIgnoredNode(int nodeNum) =>
       _write(AdminMessage(setIgnoredNode: nodeNum), 'ignore');

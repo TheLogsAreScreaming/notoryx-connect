@@ -2433,5 +2433,14 @@
   "chatsChannelGone": "Ce canal n'est plus sur votre radio, on ne peut donc plus y envoyer de messages. Son historique reste ici.",
   "homeRadioRenumberedTitle": "Votre radio a un nouvel ID de nœud",
   "homeRadioRenumberedBody": "C'est la même radio que {previous} (même clé de chiffrement). Ses messages, NodeVault, traces et télémétrie ont été conservés sous le nouvel ID. Vos contacts devront peut-être vous redécouvrir sur le maillage.",
-  "svcBondLost": "{radio} ne reconnaît plus ce téléphone : son appairage Bluetooth a été supprimé (radio réinitialisée ou reflashée, ou oubliée par le téléphone). La reconnexion est arrêtée. Pour corriger : ouvrez les réglages Bluetooth du téléphone, oubliez {radio}, puis reconnectez-vous depuis NOTORYX Connect et saisissez le code PIN de la radio."
+  "svcBondLost": "{radio} ne reconnaît plus ce téléphone : son appairage Bluetooth a été supprimé (radio réinitialisée ou reflashée, ou oubliée par le téléphone). La reconnexion est arrêtée. Pour corriger : ouvrez les réglages Bluetooth du téléphone, oubliez {radio}, puis reconnectez-vous depuis NOTORYX Connect et saisissez le code PIN de la radio.",
+  "svcNodesPruneUnavailable": "Connectez-vous à votre propre radio avec l'accès administrateur pour retirer des nœuds.",
+  "nodesNotOnCurrentLora": "pas entendu avec les réglages LoRa actuels",
+  "nodesUnheardTitle": "{count} nœuds pas entendus depuis le changement des réglages LoRa",
+  "nodesUnheardBody": "Ils ont été entendus sur un autre preset, une autre région ou fréquence. Les radios sur les nouveaux réglages réapparaissent quand elles sont entendues.",
+  "nodesUnheardPrune": "Retirer de la radio",
+  "nodesUnheardConfirmTitle": "Retirer {count} nœuds de la radio ?",
+  "nodesUnheardConfirmBody": "La radio les oublie jusqu'à ce qu'elle les entende à nouveau. Les favoris et nœuds ignorés sont conservés, et NodeVault garde son historique sur ce téléphone.",
+  "nodesUnheardDone": "{count} nœuds retirés de la radio.",
+  "nodesUnheardStopped": "{count} retirés, puis arrêt. {reason}"
 }

@@ -2433,5 +2433,14 @@
   "chatsChannelGone": "Dieser Kanal ist nicht mehr auf deinem Funkgerät, daher können keine Nachrichten an ihn gesendet werden. Sein Verlauf bleibt hier.",
   "homeRadioRenumberedTitle": "Dein Funkgerät hat eine neue Knoten-ID",
   "homeRadioRenumberedBody": "Das ist dasselbe Funkgerät wie {previous} (gleicher Schlüssel). Nachrichten, NodeVault, Spuren und Telemetrie wurden unter der neuen ID behalten. Kontakte müssen dich im Mesh eventuell neu entdecken.",
-  "svcBondLost": "{radio} erkennt dieses Telefon nicht mehr: Die Bluetooth-Kopplung wurde entfernt (Funkgerät zurückgesetzt oder neu geflasht, oder das Telefon hat es vergessen). Das Wiederverbinden wurde beendet. So behebst du es: Öffne die Bluetooth-Einstellungen des Telefons, entferne {radio}, verbinde dich dann erneut in NOTORYX Connect und gib die PIN des Funkgeräts ein."
+  "svcBondLost": "{radio} erkennt dieses Telefon nicht mehr: Die Bluetooth-Kopplung wurde entfernt (Funkgerät zurückgesetzt oder neu geflasht, oder das Telefon hat es vergessen). Das Wiederverbinden wurde beendet. So behebst du es: Öffne die Bluetooth-Einstellungen des Telefons, entferne {radio}, verbinde dich dann erneut in NOTORYX Connect und gib die PIN des Funkgeräts ein.",
+  "svcNodesPruneUnavailable": "Verbinde dich mit deinem eigenen Funkgerät mit Admin-Zugriff, um Knoten zu entfernen.",
+  "nodesNotOnCurrentLora": "mit aktuellen LoRa-Einstellungen nicht gehört",
+  "nodesUnheardTitle": "{count} Knoten seit der Änderung der LoRa-Einstellungen nicht gehört",
+  "nodesUnheardBody": "Sie wurden mit einem anderen Preset, einer anderen Region oder Frequenz gehört. Funkgeräte mit den neuen Einstellungen erscheinen wieder, sobald sie gehört werden.",
+  "nodesUnheardPrune": "Vom Funkgerät entfernen",
+  "nodesUnheardConfirmTitle": "{count} Knoten vom Funkgerät entfernen?",
+  "nodesUnheardConfirmBody": "Das Funkgerät vergisst sie, bis es sie wieder hört. Favoriten und ignorierte Knoten bleiben, und NodeVault behält den Verlauf auf diesem Telefon.",
+  "nodesUnheardDone": "{count} Knoten vom Funkgerät entfernt.",
+  "nodesUnheardStopped": "{count} entfernt, dann gestoppt. {reason}"
 }

@@ -14604,6 +14604,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{radio} no longer recognises this phone: its Bluetooth pairing was removed (the radio was reset or re-flashed, or the phone forgot it). Reconnecting stopped. To fix it: open your phone\'s Bluetooth settings, forget {radio}, then connect again from NOTORYX Connect and enter the radio\'s PIN.'**
   String svcBondLost(String radio);
+
+  /// No description provided for @svcNodesPruneUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to your own radio with admin access to remove nodes.'**
+  String get svcNodesPruneUnavailable;
+
+  /// No description provided for @nodesNotOnCurrentLora.
+  ///
+  /// In en, this message translates to:
+  /// **'not heard on current LoRa settings'**
+  String get nodesNotOnCurrentLora;
+
+  /// No description provided for @nodesUnheardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} nodes not heard since the LoRa settings changed'**
+  String nodesUnheardTitle(int count);
+
+  /// No description provided for @nodesUnheardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They were heard on a different preset, region or frequency. Radios on the new settings show up again when heard.'**
+  String get nodesUnheardBody;
+
+  /// No description provided for @nodesUnheardPrune.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from radio'**
+  String get nodesUnheardPrune;
+
+  /// No description provided for @nodesUnheardConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {count} nodes from the radio?'**
+  String nodesUnheardConfirmTitle(int count);
+
+  /// No description provided for @nodesUnheardConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The radio forgets them until it hears them again. Favourites and ignored nodes are kept, and NodeVault keeps its history on this phone.'**
+  String get nodesUnheardConfirmBody;
+
+  /// No description provided for @nodesUnheardDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {count} nodes from the radio.'**
+  String nodesUnheardDone(int count);
+
+  /// No description provided for @nodesUnheardStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {count}, then stopped. {reason}'**
+  String nodesUnheardStopped(int count, String reason);
 }
 
 class _AppLocalizationsDelegate

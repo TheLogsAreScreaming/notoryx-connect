@@ -8955,4 +8955,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String svcBondLost(String radio) {
     return '$radio no longer recognises this phone: its Bluetooth pairing was removed (the radio was reset or re-flashed, or the phone forgot it). Reconnecting stopped. To fix it: open your phone\'s Bluetooth settings, forget $radio, then connect again from NOTORYX Connect and enter the radio\'s PIN.';
   }
+
+  @override
+  String get svcNodesPruneUnavailable =>
+      'Connect to your own radio with admin access to remove nodes.';
+
+  @override
+  String get nodesNotOnCurrentLora => 'not heard on current LoRa settings';
+
+  @override
+  String nodesUnheardTitle(int count) {
+    return '$count nodes not heard since the LoRa settings changed';
+  }
+
+  @override
+  String get nodesUnheardBody =>
+      'They were heard on a different preset, region or frequency. Radios on the new settings show up again when heard.';
+
+  @override
+  String get nodesUnheardPrune => 'Remove from radio';
+
+  @override
+  String nodesUnheardConfirmTitle(int count) {
+    return 'Remove $count nodes from the radio?';
+  }
+
+  @override
+  String get nodesUnheardConfirmBody =>
+      'The radio forgets them until it hears them again. Favourites and ignored nodes are kept, and NodeVault keeps its history on this phone.';
+
+  @override
+  String nodesUnheardDone(int count) {
+    return 'Removed $count nodes from the radio.';
+  }
+
+  @override
+  String nodesUnheardStopped(int count, String reason) {
+    return 'Removed $count, then stopped. $reason';
+  }
 }

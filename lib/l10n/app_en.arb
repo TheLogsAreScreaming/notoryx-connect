@@ -5933,5 +5933,18 @@
   "homeRadioRenumberedBody": "This is the same radio as {previous} (same encryption key). Its messages, NodeVault, trails and telemetry were kept under the new ID. Contacts may need to rediscover you on the mesh.",
   "@homeRadioRenumberedBody": {"placeholders": {"previous": {"type": "String"}}},
   "svcBondLost": "{radio} no longer recognises this phone: its Bluetooth pairing was removed (the radio was reset or re-flashed, or the phone forgot it). Reconnecting stopped. To fix it: open your phone's Bluetooth settings, forget {radio}, then connect again from NOTORYX Connect and enter the radio's PIN.",
-  "@svcBondLost": {"placeholders": {"radio": {"type": "String"}}}
+  "@svcBondLost": {"placeholders": {"radio": {"type": "String"}}},
+  "svcNodesPruneUnavailable": "Connect to your own radio with admin access to remove nodes.",
+  "nodesNotOnCurrentLora": "not heard on current LoRa settings",
+  "nodesUnheardTitle": "{count} nodes not heard since the LoRa settings changed",
+  "@nodesUnheardTitle": {"placeholders": {"count": {"type": "int"}}},
+  "nodesUnheardBody": "They were heard on a different preset, region or frequency. Radios on the new settings show up again when heard.",
+  "nodesUnheardPrune": "Remove from radio",
+  "nodesUnheardConfirmTitle": "Remove {count} nodes from the radio?",
+  "@nodesUnheardConfirmTitle": {"placeholders": {"count": {"type": "int"}}},
+  "nodesUnheardConfirmBody": "The radio forgets them until it hears them again. Favourites and ignored nodes are kept, and NodeVault keeps its history on this phone.",
+  "nodesUnheardDone": "Removed {count} nodes from the radio.",
+  "@nodesUnheardDone": {"placeholders": {"count": {"type": "int"}}},
+  "nodesUnheardStopped": "Removed {count}, then stopped. {reason}",
+  "@nodesUnheardStopped": {"placeholders": {"count": {"type": "int"}, "reason": {"type": "String"}}}
 }

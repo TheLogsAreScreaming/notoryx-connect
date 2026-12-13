@@ -9053,4 +9053,43 @@ class AppLocalizationsDe extends AppLocalizations {
   String svcBondLost(String radio) {
     return '$radio erkennt dieses Telefon nicht mehr: Die Bluetooth-Kopplung wurde entfernt (Funkgerät zurückgesetzt oder neu geflasht, oder das Telefon hat es vergessen). Das Wiederverbinden wurde beendet. So behebst du es: Öffne die Bluetooth-Einstellungen des Telefons, entferne $radio, verbinde dich dann erneut in NOTORYX Connect und gib die PIN des Funkgeräts ein.';
   }
+
+  @override
+  String get svcNodesPruneUnavailable =>
+      'Verbinde dich mit deinem eigenen Funkgerät mit Admin-Zugriff, um Knoten zu entfernen.';
+
+  @override
+  String get nodesNotOnCurrentLora =>
+      'mit aktuellen LoRa-Einstellungen nicht gehört';
+
+  @override
+  String nodesUnheardTitle(int count) {
+    return '$count Knoten seit der Änderung der LoRa-Einstellungen nicht gehört';
+  }
+
+  @override
+  String get nodesUnheardBody =>
+      'Sie wurden mit einem anderen Preset, einer anderen Region oder Frequenz gehört. Funkgeräte mit den neuen Einstellungen erscheinen wieder, sobald sie gehört werden.';
+
+  @override
+  String get nodesUnheardPrune => 'Vom Funkgerät entfernen';
+
+  @override
+  String nodesUnheardConfirmTitle(int count) {
+    return '$count Knoten vom Funkgerät entfernen?';
+  }
+
+  @override
+  String get nodesUnheardConfirmBody =>
+      'Das Funkgerät vergisst sie, bis es sie wieder hört. Favoriten und ignorierte Knoten bleiben, und NodeVault behält den Verlauf auf diesem Telefon.';
+
+  @override
+  String nodesUnheardDone(int count) {
+    return '$count Knoten vom Funkgerät entfernt.';
+  }
+
+  @override
+  String nodesUnheardStopped(int count, String reason) {
+    return '$count entfernt, dann gestoppt. $reason';
+  }
 }
