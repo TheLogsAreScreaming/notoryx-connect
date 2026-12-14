@@ -793,6 +793,26 @@
   "setAlertsSub": "Phone notifications only; nothing is sent over the mesh",
   "setLowBattery": "Low battery",
   "setThreshold": "Battery threshold",
+  "sensorAlertTitle": "{name}: sensor",
+  "@sensorAlertTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sensorTitle": "Sensor reports",
+  "sensorCount": "{count, plural, =1{1 report} other{{count} reports}}",
+  "@sensorCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sensorClear": "Clear",
+  "setSensor": "Sensor reports",
+  "setSensorSub": "A node's door, gate or motion sensor sends a report.",
   "setNewNode": "New node",
   "setNewNodeSub": "Your radio hears a node for the first time",
   "setFavQuiet": "Favorite goes quiet",
@@ -1615,6 +1635,47 @@
   "ndRequestTelemetry": "Request telemetry",
   "ndTelemetryRequested": "Telemetry requested. It updates when the node replies.",
   "ndRemoteAdmin": "Remote admin",
+  "paxTitle": "Devices nearby",
+  "paxCount": "{count, plural, =1{1 device} other{{count} devices}}",
+  "@paxCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paxSplit": "Wi-Fi {wifi}, Bluetooth {ble}",
+  "@paxSplit": {
+    "placeholders": {
+      "wifi": {
+        "type": "int"
+      },
+      "ble": {
+        "type": "int"
+      }
+    }
+  },
+  "paxPeak": "Busiest in the last day: {count} at {time}",
+  "@paxPeak": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "paxUpdated": "Updated {time}",
+  "@paxUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "paxNote": "Counted by this node's Paxcounter. A phone can show up on both Wi-Fi and Bluetooth, so treat it as a rough count.",
+  "paxClear": "Clear",
   "ndRequestSensors": "Request sensors",
   "ndSensorsRequested": "Sensor readings requested. Nodes without sensors don't answer.",
   "ndMute": "Mute notifications",
@@ -2481,6 +2542,8 @@
   "pbVerifyFailed": "The new backup did not open with this password, so it was not saved. Try again.",
   "pbVerified": "Checked: this file opens with your password.",
   "pbWrongPassword": "That password doesn't open this backup. Check capitals, spaces and look-alike characters (0 and O, 1 and l), then try again. The backup file is unchanged.",
+  "pbDamaged": "This backup file is damaged or cut short, so it can't be restored. Try another copy of the backup.",
+  "pbWrongOrDamaged": "That password doesn't open this backup, or the file is damaged. Backups made before this version can't tell which. Check capitals, spaces and look-alike characters (0 and O, 1 and l), then try again.",
   "pbRestore": "Restore from file",
   "rbFailed": "Operation failed. If a restore had started, settings may be partially changed. Reconnect and check the radio before retrying.",
   "rbReady": "Encrypted backup ready. Copy it and save it in a text file. Keep the password separately; it cannot be recovered.",

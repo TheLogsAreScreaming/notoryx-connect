@@ -32,37 +32,13 @@ class _ChatsPageState extends State<BastionChatsPage> {
   AppLocalizations get l => AppLocalizations.of(context);
   MeshtasticRadioCoordinator get radio => widget.radio;
 
-  final BastionScheduledMessages _scheduled = BastionScheduledMessages.instance;
+  // Scheduled messages are sent by BastionScheduledSender in the app shell,
+  // on the real radio, not from this page (which shows the demo radio in
+  // demo mode).
   final BastionPinnedConversations _pins = BastionPinnedConversations.instance;
-  Timer? _scheduleTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    // Lives as long as the app shell, so scheduled messages go out from any tab.
-    _scheduleTimer = Timer.periodic(const Duration(seconds: 20), (_) => unawaited(_sendDue()));
-  }
-
-  Future<void> _sendDue() async {
-    if (!radio.isReady) return;
-    await _scheduled.flushDue(DateTime.now(), (m) async {
-      // The channel's slot now, which may have moved since it was scheduled.
-      final slot = radio.sendSlotFor(BastionConversation.channel(m.channel, channelKey: m.channelKey));
-      if (m.channelKey != null && slot == null) {
-        throw StateError('The channel is no longer on the radio.');
-      }
-      await radio.sendText(
-        text: m.text,
-        destination: m.destination,
-        channel: m.channelKey == null ? m.channel : slot!,
-        channelKey: m.channelKey,
-      );
-    });
-  }
 
   @override
   void dispose() {
-    _scheduleTimer?.cancel();
     reply.dispose();
     search.dispose();
     super.dispose();

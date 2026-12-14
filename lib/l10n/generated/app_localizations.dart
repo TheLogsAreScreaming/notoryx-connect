@@ -2100,6 +2100,42 @@ abstract class AppLocalizations {
   /// **'Battery threshold'**
   String get setThreshold;
 
+  /// No description provided for @sensorAlertTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: sensor'**
+  String sensorAlertTitle(String name);
+
+  /// No description provided for @sensorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor reports'**
+  String get sensorTitle;
+
+  /// No description provided for @sensorCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 report} other{{count} reports}}'**
+  String sensorCount(int count);
+
+  /// No description provided for @sensorClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get sensorClear;
+
+  /// No description provided for @setSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor reports'**
+  String get setSensor;
+
+  /// No description provided for @setSensorSub.
+  ///
+  /// In en, this message translates to:
+  /// **'A node\'s door, gate or motion sensor sends a report.'**
+  String get setSensorSub;
+
   /// No description provided for @setNewNode.
   ///
   /// In en, this message translates to:
@@ -3779,6 +3815,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remote admin'**
   String get ndRemoteAdmin;
+
+  /// No description provided for @paxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices nearby'**
+  String get paxTitle;
+
+  /// No description provided for @paxCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 device} other{{count} devices}}'**
+  String paxCount(int count);
+
+  /// No description provided for @paxSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi {wifi}, Bluetooth {ble}'**
+  String paxSplit(int wifi, int ble);
+
+  /// No description provided for @paxPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest in the last day: {count} at {time}'**
+  String paxPeak(int count, String time);
+
+  /// No description provided for @paxUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String paxUpdated(String time);
+
+  /// No description provided for @paxNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted by this node\'s Paxcounter. A phone can show up on both Wi-Fi and Bluetooth, so treat it as a rough count.'**
+  String get paxNote;
+
+  /// No description provided for @paxClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get paxClear;
 
   /// No description provided for @ndRequestSensors.
   ///
@@ -6059,6 +6137,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That password doesn\'t open this backup. Check capitals, spaces and look-alike characters (0 and O, 1 and l), then try again. The backup file is unchanged.'**
   String get pbWrongPassword;
+
+  /// No description provided for @pbDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup file is damaged or cut short, so it can\'t be restored. Try another copy of the backup.'**
+  String get pbDamaged;
+
+  /// No description provided for @pbWrongOrDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'That password doesn\'t open this backup, or the file is damaged. Backups made before this version can\'t tell which. Check capitals, spaces and look-alike characters (0 and O, 1 and l), then try again.'**
+  String get pbWrongOrDamaged;
 
   /// No description provided for @pbRestore.
   ///

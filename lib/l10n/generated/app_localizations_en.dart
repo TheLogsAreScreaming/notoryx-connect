@@ -1228,6 +1228,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setThreshold => 'Battery threshold';
 
   @override
+  String sensorAlertTitle(String name) {
+    return '$name: sensor';
+  }
+
+  @override
+  String get sensorTitle => 'Sensor reports';
+
+  @override
+  String sensorCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reports',
+      one: '1 report',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sensorClear => 'Clear';
+
+  @override
+  String get setSensor => 'Sensor reports';
+
+  @override
+  String get setSensorSub =>
+      'A node\'s door, gate or motion sensor sends a report.';
+
+  @override
   String get setNewNode => 'New node';
 
   @override
@@ -2252,6 +2281,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ndRemoteAdmin => 'Remote admin';
+
+  @override
+  String get paxTitle => 'Devices nearby';
+
+  @override
+  String paxCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count devices',
+      one: '1 device',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paxSplit(int wifi, int ble) {
+    return 'Wi-Fi $wifi, Bluetooth $ble';
+  }
+
+  @override
+  String paxPeak(int count, String time) {
+    return 'Busiest in the last day: $count at $time';
+  }
+
+  @override
+  String paxUpdated(String time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String get paxNote =>
+      'Counted by this node\'s Paxcounter. A phone can show up on both Wi-Fi and Bluetooth, so treat it as a rough count.';
+
+  @override
+  String get paxClear => 'Clear';
 
   @override
   String get ndRequestSensors => 'Request sensors';
@@ -3640,6 +3705,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pbWrongPassword =>
       'That password doesn\'t open this backup. Check capitals, spaces and look-alike characters (0 and O, 1 and l), then try again. The backup file is unchanged.';
+
+  @override
+  String get pbDamaged =>
+      'This backup file is damaged or cut short, so it can\'t be restored. Try another copy of the backup.';
+
+  @override
+  String get pbWrongOrDamaged =>
+      'That password doesn\'t open this backup, or the file is damaged. Backups made before this version can\'t tell which. Check capitals, spaces and look-alike characters (0 and O, 1 and l), then try again.';
 
   @override
   String get pbRestore => 'Restore from file';

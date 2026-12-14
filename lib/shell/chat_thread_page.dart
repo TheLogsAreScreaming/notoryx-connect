@@ -794,12 +794,15 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                   onChanged: (_) => _saveDraft(),
                 ),
               ),
-              IconButton(
-                key: const ValueKey('chat-schedule'),
-                tooltip: l.chatsSchedule,
-                icon: const Icon(Icons.schedule_send),
-                onPressed: _schedule,
-              ),
+              // Demo chats are pretend; a message scheduled here would go
+              // out later on the real radio, so scheduling is real-only.
+              if (widget.radio is! BastionDemoRadio)
+                IconButton(
+                  key: const ValueKey('chat-schedule'),
+                  tooltip: l.chatsSchedule,
+                  icon: const Icon(Icons.schedule_send),
+                  onPressed: _schedule,
+                ),
               IconButton.filled(
                 key: const ValueKey('chat-send'),
                 tooltip: l.chatsSend,

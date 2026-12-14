@@ -1236,6 +1236,35 @@ class AppLocalizationsEs extends AppLocalizations {
   String get setThreshold => 'Umbral de batería';
 
   @override
+  String sensorAlertTitle(String name) {
+    return '$name: sensor';
+  }
+
+  @override
+  String get sensorTitle => 'Avisos del sensor';
+
+  @override
+  String sensorCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count avisos',
+      one: '1 aviso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sensorClear => 'Borrar';
+
+  @override
+  String get setSensor => 'Avisos de sensores';
+
+  @override
+  String get setSensorSub =>
+      'El sensor de puerta, portón o movimiento de un nodo envía un aviso.';
+
+  @override
   String get setNewNode => 'Nodo nuevo';
 
   @override
@@ -2270,6 +2299,42 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get ndRemoteAdmin => 'Administración remota';
+
+  @override
+  String get paxTitle => 'Dispositivos cerca';
+
+  @override
+  String paxCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dispositivos',
+      one: '1 dispositivo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paxSplit(int wifi, int ble) {
+    return 'Wi-Fi $wifi, Bluetooth $ble';
+  }
+
+  @override
+  String paxPeak(int count, String time) {
+    return 'Máximo del último día: $count a las $time';
+  }
+
+  @override
+  String paxUpdated(String time) {
+    return 'Actualizado $time';
+  }
+
+  @override
+  String get paxNote =>
+      'Contado por el Paxcounter de este nodo. Un teléfono puede aparecer en Wi-Fi y en Bluetooth, así que es un recuento aproximado.';
+
+  @override
+  String get paxClear => 'Borrar';
 
   @override
   String get ndRequestSensors => 'Pedir sensores';
@@ -3669,6 +3734,14 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get pbWrongPassword =>
       'Esa contraseña no abre esta copia. Revisa mayúsculas, espacios y caracteres parecidos (0 y O, 1 y l) e inténtalo de nuevo. El archivo de copia no ha cambiado.';
+
+  @override
+  String get pbDamaged =>
+      'Este archivo de copia está dañado o incompleto, así que no se puede restaurar. Prueba con otra copia.';
+
+  @override
+  String get pbWrongOrDamaged =>
+      'Esa contraseña no abre esta copia, o el archivo está dañado. Las copias anteriores a esta versión no pueden distinguirlo. Revisa mayúsculas, espacios y caracteres parecidos (0 y O, 1 y l) e inténtalo de nuevo.';
 
   @override
   String get pbRestore => 'Restaurar desde archivo';

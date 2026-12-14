@@ -37,11 +37,13 @@ import 'bastion_filters.dart';
 import 'bastion_settings_evidence.dart';
 import 'bastion_waypoints.dart';
 import 'bastion_beacons.dart';
+import 'bastion_sensor_log.dart';
 import 'bastion_radio_data.dart';
 import 'bastion_key_verification.dart';
 import 'bastion_unheard_nodes.dart';
 import 'bastion_ble_reconnect.dart';
 import 'bastion_radio_identity.dart';
+import 'bastion_pax_log.dart';
 import 'bastion_chat_marks.dart';
 import 'bastion_chat_store.dart';
 import 'bastion_connection_log.dart';
@@ -107,7 +109,11 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     BastionSpeaker? speaker,
     BastionLastLink? lastLink,
     BastionBleSighting? bleSighting,
-  }) : _speaker = speaker ?? TtsSpeaker(),
+    @visibleForTesting
+    MeshtasticLinkTransport Function(MeshtasticBleDevice device)?
+    transportFactory,
+  }) : _transportFactory = transportFactory,
+       _speaker = speaker ?? TtsSpeaker(),
        _bleReconnect = BastionBleReconnect(sighting: bleSighting),
        _lastLink = lastLink ?? BastionLastLink(),
        _background = background ?? BastionForegroundService(),
@@ -118,9 +124,11 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _bluetoothSubscription = _bluetooth.changes.listen(_handleBluetoothChange);
     unawaited(_waypoints.load().then((_) => notifyListeners()));
     unawaited(_beacons.load().then((_) => notifyListeners()));
+    unawaited(sensors.load());
     trip.addListener(notifyListeners);
     BastionPreferences.instance.addListener(_applyRetention);
     unawaited(trip.load());
+    unawaited(pax.load());
     filters.addListener(notifyListeners);
     unawaited(filters.load());
     _lifecycle = AppLifecycleListener(
@@ -149,6 +157,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     unawaited(_nodeKeys.load().then((_) => notifyListeners()));
   }
 
+  final MeshtasticLinkTransport Function(MeshtasticBleDevice device)?
+  _transportFactory;
   final BastionFieldAlertEngine _fieldAlerts = BastionFieldAlertEngine();
   Timer? _silenceTimer;
   BastionAlertSettings _alertSettings = const BastionAlertSettings();
@@ -195,6 +205,17 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   void _raise(BastionFieldAlert? alert) {
     if (alert != null && !filters.isSilenced(alert.nodeNum))
       unawaited(_alerts.showFieldAlert(alert));
+  }
+
+  /// A phone notification for a sensor report, unless switched off.
+  void _sensorAlert(SensorEvent event) {
+    if (!_alertSettings.sensor) return;
+    _raise(BastionFieldAlert(
+      BastionAlertKind.sensor,
+      event.nodeNum,
+      BastionText.l.sensorAlertTitle(_nodeName(event.nodeNum)),
+      event.text,
+    ));
   }
 
   /// Shows [alert] as a local notification, e.g. for an automation. Nothing
@@ -527,6 +548,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
 
   /// A link was lost while Bluetooth was off; reconnect when it returns.
   bool _waitingForBluetooth = false;
+  /// Reports from nodes' detection sensors (doors, gates, motion).
+  final BastionSensorLog sensors = BastionSensorLog();
   final BastionWaypointStore _waypoints = BastionWaypointStore();
   final BastionBeaconLog _beacons = BastionBeaconLog();
 
@@ -541,6 +564,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
 
   /// Packets heard on this radio, for the live Traffic map.
   final BastionTrafficLog traffic = BastionTrafficLog();
+
+  /// Paxcounter reports: how many devices nodes see nearby.
+  final BastionPaxLog pax = BastionPaxLog();
   static const _sharePreferenceKey = 'bastion.share_phone_location';
   static const _precisionPreferenceKey = 'bastion.share_location_precision';
   int _locationPrecision = BastionPhonePositionSharer.precise;
@@ -1812,7 +1838,15 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       await _background.release();
       rethrow;
     }
-    if (!_userDisconnected) unawaited(_lastLink.save(device));
+    // disconnect() returns early while a connection is being opened, so
+    // honour a press that arrived during the attempt instead of leaving the
+    // link up.
+    if (_userDisconnected) {
+      await _shutdownSession(resetConnection: true);
+      notifyListeners();
+      return;
+    }
+    unawaited(_lastLink.save(device));
   }
 
   Future<void> _open(MeshtasticBleDevice device) async {
@@ -1834,10 +1868,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       _channelSnapshots.clear();
       _moduleConfigSnapshots.clear();
 
-      final MeshtasticLinkTransport transport = switch ((
-        device.networkAddress,
-        device.usbDeviceId,
-      )) {
+      final MeshtasticLinkTransport transport =
+          _transportFactory?.call(device) ??
+          switch ((device.networkAddress, device.usbDeviceId)) {
         (final address?, _) when device.isWebSocket => MeshtasticWebSocketTransport(
           host: address.host,
           port: address.port,
@@ -1917,6 +1950,13 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
             notifyListeners();
             return;
           }
+          if (envelope.hasPacket()) {
+            if (await sensors.handlePacket(envelope.packet) case final event?) {
+              _sensorAlert(event);
+              notifyListeners();
+              return;
+            }
+          }
           if (envelope.hasPacket() &&
               (await _waypoints.handlePacket(envelope.packet) ||
                   await _beacons.handlePacket(envelope.packet))) {
@@ -1933,6 +1973,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         try {
           final envelope = pb.FromRadio.fromBuffer(bytes);
           if (!envelope.hasPacket()) return;
+          unawaited(pax.handlePacket(envelope.packet));
           final packet = TrafficPacket.fromMeshPacket(envelope.packet, local: local, heard: DateTime.now());
           if (packet != null) traffic.add(packet);
         } on InvalidProtocolBufferException {

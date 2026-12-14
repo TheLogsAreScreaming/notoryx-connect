@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'backup_open_error.dart';
 import 'l10n/generated/app_localizations.dart';
 
 import 'services/app_exit.dart';
@@ -188,8 +189,8 @@ class _PhoneBackupPageState extends State<PhoneBackupPage> {
     try {
       plain = await widget.decrypt(encrypted, password);
     } on FormatException catch (error) {
-      // The file opened as a backup but the password didn't fit it.
-      if (error.message == 'Wrong password or damaged backup.') throw FormatException(l.pbWrongPassword);
+      // Wrong password, a damaged file, or (older backups) can't tell which.
+      if (backupOpenProblem(l, error) case final problem?) throw FormatException(problem);
       rethrow;
     }
     final (summary, values) = BastionPhoneBackup.parse(plain);

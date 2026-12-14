@@ -1243,6 +1243,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String get setThreshold => 'Seuil de batterie';
 
   @override
+  String sensorAlertTitle(String name) {
+    return '$name : capteur';
+  }
+
+  @override
+  String get sensorTitle => 'Signalements du capteur';
+
+  @override
+  String sensorCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count signalements',
+      one: '1 signalement',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sensorClear => 'Effacer';
+
+  @override
+  String get setSensor => 'Signalements de capteurs';
+
+  @override
+  String get setSensorSub =>
+      'Le capteur de porte, de portail ou de mouvement d\'un nœud envoie un signalement.';
+
+  @override
   String get setNewNode => 'Nouveau nœud';
 
   @override
@@ -2283,6 +2312,42 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ndRemoteAdmin => 'Administration à distance';
+
+  @override
+  String get paxTitle => 'Appareils à proximité';
+
+  @override
+  String paxCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count appareils',
+      one: '1 appareil',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paxSplit(int wifi, int ble) {
+    return 'Wi-Fi $wifi, Bluetooth $ble';
+  }
+
+  @override
+  String paxPeak(int count, String time) {
+    return 'Pic du dernier jour : $count à $time';
+  }
+
+  @override
+  String paxUpdated(String time) {
+    return 'Mis à jour $time';
+  }
+
+  @override
+  String get paxNote =>
+      'Compté par le Paxcounter de ce nœud. Un téléphone peut apparaître en Wi-Fi et en Bluetooth, le nombre est donc approximatif.';
+
+  @override
+  String get paxClear => 'Effacer';
 
   @override
   String get ndRequestSensors => 'Demander les capteurs';
@@ -3687,6 +3752,14 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get pbWrongPassword =>
       'Ce mot de passe n\'ouvre pas cette sauvegarde. Vérifiez les majuscules, les espaces et les caractères semblables (0 et O, 1 et l), puis réessayez. Le fichier de sauvegarde n\'a pas changé.';
+
+  @override
+  String get pbDamaged =>
+      'Ce fichier de sauvegarde est endommagé ou incomplet, il ne peut donc pas être restauré. Essayez une autre copie de la sauvegarde.';
+
+  @override
+  String get pbWrongOrDamaged =>
+      'Ce mot de passe n\'ouvre pas cette sauvegarde, ou le fichier est endommagé. Les sauvegardes antérieures à cette version ne permettent pas de savoir lequel. Vérifiez les majuscules, les espaces et les caractères semblables (0 et O, 1 et l), puis réessayez.';
 
   @override
   String get pbRestore => 'Restaurer depuis un fichier';

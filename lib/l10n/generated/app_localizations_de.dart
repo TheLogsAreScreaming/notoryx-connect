@@ -1241,6 +1241,35 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setThreshold => 'Akkuschwelle';
 
   @override
+  String sensorAlertTitle(String name) {
+    return '$name: Sensor';
+  }
+
+  @override
+  String get sensorTitle => 'Sensormeldungen';
+
+  @override
+  String sensorCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Meldungen',
+      one: '1 Meldung',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sensorClear => 'Leeren';
+
+  @override
+  String get setSensor => 'Sensormeldungen';
+
+  @override
+  String get setSensorSub =>
+      'Der Tür-, Tor- oder Bewegungssensor eines Knotens meldet etwas.';
+
+  @override
   String get setNewNode => 'Neuer Knoten';
 
   @override
@@ -2279,6 +2308,42 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get ndRemoteAdmin => 'Fernverwaltung';
+
+  @override
+  String get paxTitle => 'Geräte in der Nähe';
+
+  @override
+  String paxCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Geräte',
+      one: '1 Gerät',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paxSplit(int wifi, int ble) {
+    return 'WLAN $wifi, Bluetooth $ble';
+  }
+
+  @override
+  String paxPeak(int count, String time) {
+    return 'Am meisten am letzten Tag: $count um $time';
+  }
+
+  @override
+  String paxUpdated(String time) {
+    return 'Aktualisiert $time';
+  }
+
+  @override
+  String get paxNote =>
+      'Gezählt vom Paxcounter dieses Knotens. Ein Telefon kann bei WLAN und Bluetooth auftauchen, die Zahl ist also nur ungefähr.';
+
+  @override
+  String get paxClear => 'Löschen';
 
   @override
   String get ndRequestSensors => 'Sensoren anfordern';
@@ -3678,6 +3743,14 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get pbWrongPassword =>
       'Dieses Passwort öffnet die Sicherung nicht. Prüfen Sie Groß- und Kleinschreibung, Leerzeichen und ähnliche Zeichen (0 und O, 1 und l) und versuchen Sie es erneut. Die Sicherungsdatei bleibt unverändert.';
+
+  @override
+  String get pbDamaged =>
+      'Diese Sicherungsdatei ist beschädigt oder unvollständig und kann nicht wiederhergestellt werden. Versuchen Sie eine andere Kopie der Sicherung.';
+
+  @override
+  String get pbWrongOrDamaged =>
+      'Dieses Passwort öffnet die Sicherung nicht, oder die Datei ist beschädigt. Ältere Sicherungen können das nicht unterscheiden. Prüfen Sie Groß- und Kleinschreibung, Leerzeichen und ähnliche Zeichen (0 und O, 1 und l) und versuchen Sie es erneut.';
 
   @override
   String get pbRestore => 'Aus Datei wiederherstellen';
