@@ -1011,6 +1011,8 @@
   "pbVerifyFailed": "Die neue Sicherung ließ sich mit diesem Passwort nicht öffnen und wurde nicht gespeichert. Versuchen Sie es erneut.",
   "pbVerified": "Geprüft: Diese Datei öffnet sich mit Ihrem Passwort.",
   "pbWrongPassword": "Dieses Passwort öffnet die Sicherung nicht. Prüfen Sie Groß- und Kleinschreibung, Leerzeichen und ähnliche Zeichen (0 und O, 1 und l) und versuchen Sie es erneut. Die Sicherungsdatei bleibt unverändert.",
+  "pbDamaged": "Diese Sicherungsdatei ist beschädigt oder unvollständig und kann nicht wiederhergestellt werden. Versuchen Sie eine andere Kopie der Sicherung.",
+  "pbWrongOrDamaged": "Dieses Passwort öffnet die Sicherung nicht, oder die Datei ist beschädigt. Ältere Sicherungen können das nicht unterscheiden. Prüfen Sie Groß- und Kleinschreibung, Leerzeichen und ähnliche Zeichen (0 und O, 1 und l) und versuchen Sie es erneut.",
   "pbRestore": "Aus Datei wiederherstellen",
   "rbFailed": "Vorgang fehlgeschlagen. Falls eine Wiederherstellung begonnen hatte, können Einstellungen teilweise geändert sein. Verbinden Sie sich neu und prüfen Sie das Funkgerät, bevor Sie es erneut versuchen.",
   "rbReady": "Verschlüsselte Sicherung bereit. Kopieren Sie sie und speichern Sie sie in einer Textdatei. Bewahren Sie das Passwort getrennt auf; es kann nicht wiederhergestellt werden.",
