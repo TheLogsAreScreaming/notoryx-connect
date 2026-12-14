@@ -8,7 +8,15 @@ import 'package:geolocator/geolocator.dart' hide Position;
 class _RestingSource implements RestingLocationSource {
   StreamController<PhoneFix> gps = StreamController<PhoneFix>();
   StreamController<PhoneFix> movement = StreamController<PhoneFix>();
+  StreamController<void> motion = StreamController<void>();
   final log = <String>[];
+
+  @override
+  Stream<void> significantMotion() {
+    log.add('motion');
+    motion = StreamController<void>();
+    return motion.stream;
+  }
 
   @override
   Future<String?> ensureAccess() async => null;
@@ -59,7 +67,7 @@ void main() {
     source.gps.add(_at(45.0, -110.00005, 2));
     await _settle();
     expect(s.isResting, isTrue);
-    expect(source.log, ['gps', 'rest 50']);
+    expect(source.log, ['gps', 'rest 50', 'motion']);
     expect(sent, hasLength(1));
 
     // Small drift while resting doesn't wake the GPS; the resting fix goes
@@ -73,7 +81,7 @@ void main() {
     source.movement.add(_at(45.002, -110.0, 12)); // ~220 m
     await _settle();
     expect(s.isResting, isFalse);
-    expect(source.log, ['gps', 'rest 50', 'gps']);
+    expect(source.log, ['gps', 'rest 50', 'motion', 'gps']);
     expect(sent, hasLength(3), reason: 'moved: position goes out at once');
     await s.stop();
   });
@@ -103,6 +111,22 @@ void main() {
     expect(sent, hasLength(after), reason: 'stopping ends the refresh');
   });
 
+  test('the motion sensor wakes the GPS before the phone has gone far', () async {
+    final s = sharer();
+    await s.start();
+    for (var i = 0; i < 3; i++) {
+      source.gps.add(_at(45.0, -110.0, i));
+    }
+    await _settle();
+    expect(s.isResting, isTrue);
+    source.motion.add(null);
+    await _settle();
+    expect(s.isResting, isFalse);
+    expect(source.log.last, 'gps');
+    expect(source.motion.hasListener, isFalse, reason: 'the trigger is let go once awake');
+    await s.stop();
+  });
+
   test('moving fixes keep the GPS on', () async {
     final s = sharer();
     await s.start();
@@ -126,7 +150,7 @@ void main() {
     source.gps.add(_at(45.0005, -110.0005, 2));
     await _settle();
     expect(s.isResting, isTrue);
-    expect(source.log.last, 'rest 360');
+    expect(source.log, containsAllInOrder(['rest 360', 'motion']));
     await s.stop();
     expect(s.isResting, isFalse);
   });

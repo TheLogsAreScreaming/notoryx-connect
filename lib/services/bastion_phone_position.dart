@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' hide Position;
 import 'package:geolocator/geolocator.dart' as geo show Position;
 
@@ -43,6 +44,11 @@ abstract interface class RestingLocationSource implements PhoneLocationSource {
   /// Low-power fixes that come only after the phone moves about [meters]
   /// (network and Wi-Fi location with a distance filter, no GPS).
   Stream<PhoneFix> watchForMovement(double meters);
+
+  /// One event each time the phone starts moving, from a low-power motion
+  /// sensor (Android's significant-motion trigger); empty where there is
+  /// none, and then [watchForMovement] alone wakes the GPS.
+  Stream<void> significantMotion();
 }
 
 class GeolocatorLocationSource implements RestingLocationSource {
@@ -128,6 +134,19 @@ class GeolocatorLocationSource implements RestingLocationSource {
   Stream<PhoneFix> watchForMovement(double meters) =>
       Geolocator.getPositionStream(locationSettings: restingSettings(meters)).map(_fix);
 
+  static const _motion = EventChannel('notoryx/significant_motion');
+
+  @override
+  Stream<void> significantMotion() {
+    if (defaultTargetPlatform != TargetPlatform.android) return const Stream.empty();
+    // No sensor, or a build without the channel: nothing, and the network
+    // location feed still wakes the GPS.
+    return _motion
+        .receiveBroadcastStream()
+        .map<void>((_) {})
+        .handleError((Object _) {}, test: (e) => e is PlatformException || e is MissingPluginException);
+  }
+
   static PhoneFix _fix(geo.Position p) => PhoneFix(
         latitude: p.latitude,
         longitude: p.longitude,
@@ -157,7 +176,9 @@ class GeolocatorLocationSource implements RestingLocationSource {
 /// The GPS rests while the phone is still (after Meshtastic-Android #8144):
 /// after [stillFixes] fixes in a row inside the same precision cell, the GPS
 /// feed stops and only low-power location runs, waiting for the phone to
-/// move [wakeMeters]; then the GPS starts again. While it rests, the last
+/// move [wakeMeters], or for the motion sensor to say it started moving
+/// ([RestingLocationSource.significantMotion]); then the GPS starts again.
+/// While it rests, the last
 /// GPS fix is re-sent every [minInterval], so the radio keeps announcing
 /// the phone's position. Needs a [RestingLocationSource]; other sources
 /// keep the GPS on.
@@ -214,6 +235,7 @@ class BastionPhonePositionSharer {
   final List<PhoneFix> _recent = [];
   PhoneFix? _restingAt;
   Timer? _restRefresh;
+  StreamSubscription<void>? _motion;
 
   /// Whether the GPS is resting because the phone is still.
   bool get isResting => _restingAt != null;
@@ -253,9 +275,7 @@ class BastionPhonePositionSharer {
         return;
       }
       // Moving again: back to the GPS.
-      _stopResting();
-      _recent.clear();
-      if (_subscription != null) _listen(source.watch(lowPower: lowPower));
+      _wake();
       await handleFix(fix);
       return;
     }
@@ -277,6 +297,12 @@ class BastionPhonePositionSharer {
     _listen(resting.watchForMovement(wakeMeters));
     // The movement feed is quiet while the phone is still, so the regular
     // refresh needs its own timer.
+    // The motion sensor notices a walk or drive starting well before the
+    // network location has moved far enough.
+    unawaited(_motion?.cancel());
+    _motion = resting.significantMotion().listen((_) {
+      if (_restingAt != null) _wake();
+    }, onError: (Object _) {});
     _restRefresh?.cancel();
     _restRefresh = Timer.periodic(minInterval, (_) {
       final at = _restingAt;
@@ -292,10 +318,19 @@ class BastionPhonePositionSharer {
         time: time,
       );
 
+  /// Leaves rest and goes back to the GPS feed.
+  void _wake() {
+    _stopResting();
+    _recent.clear();
+    if (_subscription != null) _listen(source.watch(lowPower: lowPower));
+  }
+
   void _stopResting() {
     _restingAt = null;
     _restRefresh?.cancel();
     _restRefresh = null;
+    unawaited(_motion?.cancel());
+    _motion = null;
   }
 
   /// Whether [a] and [b] are in the same precision cell: the same rounded
