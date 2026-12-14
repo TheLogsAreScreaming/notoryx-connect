@@ -2481,6 +2481,8 @@
   "pbVerifyFailed": "The new backup did not open with this password, so it was not saved. Try again.",
   "pbVerified": "Checked: this file opens with your password.",
   "pbWrongPassword": "That password doesn't open this backup. Check capitals, spaces and look-alike characters (0 and O, 1 and l), then try again. The backup file is unchanged.",
+  "pbDamaged": "This backup file is damaged or cut short, so it can't be restored. Try another copy of the backup.",
+  "pbWrongOrDamaged": "That password doesn't open this backup, or the file is damaged. Backups made before this version can't tell which. Check capitals, spaces and look-alike characters (0 and O, 1 and l), then try again.",
   "pbRestore": "Restore from file",
   "rbFailed": "Operation failed. If a restore had started, settings may be partially changed. Reconnect and check the radio before retrying.",
   "rbReady": "Encrypted backup ready. Copy it and save it in a text file. Keep the password separately; it cannot be recovered.",

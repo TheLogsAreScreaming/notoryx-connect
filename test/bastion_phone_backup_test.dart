@@ -45,7 +45,7 @@ class _Files implements PhoneBackupFiles {
 Future<String> _fakeEncrypt(String plain, String password) async => jsonEncode(['sealed', password, plain]);
 Future<String> _fakeDecrypt(String encrypted, String password) async {
   final parts = jsonDecode(encrypted) as List;
-  if (parts[1] != password) throw const FormatException('Wrong password or damaged backup.');
+  if (parts[1] != password) throw const FormatException(BastionEncryptedBackup.wrongPassword);
   return parts[2] as String;
 }
 
