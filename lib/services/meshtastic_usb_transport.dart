@@ -118,8 +118,15 @@ class _PluginPort implements UsbSerialPortHandle {
 /// Meshtastic PhoneAPI over a USB serial cable, using the same framing as
 /// TCP. Radios print debug text on the same line; the framer skips it.
 class MeshtasticUsbTransport implements MeshtasticLinkTransport {
-  MeshtasticUsbTransport({required this.deviceId, UsbSerialGateway? gateway, this.wakeDelay = const Duration(milliseconds: 100)})
-      : _gateway = gateway ?? BastionUsb.gateway;
+  MeshtasticUsbTransport({
+    required this.deviceId,
+    UsbSerialGateway? gateway,
+    this.wakeDelay = const Duration(milliseconds: 100),
+    this.heartbeatEvery = defaultHeartbeatEvery,
+  }) : _gateway = gateway ?? BastionUsb.gateway;
+
+  /// How often a heartbeat goes to the radio while the link is open.
+  final Duration heartbeatEvery;
 
   final int deviceId;
   final UsbSerialGateway _gateway;
@@ -136,6 +143,7 @@ class MeshtasticUsbTransport implements MeshtasticLinkTransport {
   UsbSerialPortHandle? _port;
   StreamSubscription<Uint8List>? _input;
   StreamSubscription<int>? _detach;
+  Timer? _heartbeat;
   bool _closing = false;
 
   @override
@@ -163,12 +171,27 @@ class MeshtasticUsbTransport implements MeshtasticLinkTransport {
     _detach = _gateway.detached.where((id) => id == deviceId).listen((_) => _dropped());
     await port.write(wakeBytes);
     if (wakeDelay > Duration.zero) await Future<void>.delayed(wakeDelay);
+    if (identical(port, _port)) {
+      _heartbeat = Timer.periodic(heartbeatEvery, (_) => unawaited(_beat()));
+    }
+  }
+
+  Future<void> _beat() async {
+    final port = _port;
+    if (port == null) return;
+    try {
+      await port.write(MeshtasticStreamFramer.frame(meshtasticHeartbeat));
+    } catch (_) {
+      if (identical(port, _port)) _dropped();
+    }
   }
 
   void _dropped() {
     final port = _port;
     if (port == null) return;
     _port = null;
+    _heartbeat?.cancel();
+    _heartbeat = null;
     unawaited(_input?.cancel());
     unawaited(_detach?.cancel());
     unawaited(port.close().catchError((Object _) {}));
@@ -187,6 +210,8 @@ class MeshtasticUsbTransport implements MeshtasticLinkTransport {
     _closing = true;
     final port = _port;
     _port = null;
+    _heartbeat?.cancel();
+    _heartbeat = null;
     await _input?.cancel();
     await _detach?.cancel();
     if (port != null) {
