@@ -404,6 +404,7 @@ class _NodeDetailPageState extends State<NodeDetailPage> {
                 ],
               ),
             ],
+            _PaxCard(radio: _radio, nodeNum: widget.nodeNum),
             const SizedBox(height: 8),
             TelemetryHistoryCard(
               metrics: _radio.telemetryMetricsOf(widget.nodeNum),
@@ -754,4 +755,72 @@ ButtonStyle _dimWhenOff(BuildContext context) {
         ? BorderSide(color: c.onSurface.withValues(alpha: .12))
         : null),
   );
+}
+
+/// How many Wi-Fi and Bluetooth devices this node's Paxcounter sees
+/// nearby, with the busiest report of the last day. Hidden for nodes that
+/// never sent a report.
+class _PaxCard extends StatelessWidget {
+  const _PaxCard({required this.radio, required this.nodeNum});
+  final MeshtasticRadioCoordinator radio;
+  final int nodeNum;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: radio.pax,
+        builder: (context, _) {
+          final latest = radio.pax.latest(nodeNum);
+          if (latest == null) return const SizedBox.shrink();
+          final peak = radio.pax.peakToday(nodeNum);
+          final l = AppLocalizations.of(context);
+          final theme = Theme.of(context);
+          final locale = Localizations.localeOf(context).toLanguageTag();
+          final time = DateFormat.Hm(locale);
+          final when = DateFormat.MMMd(locale).add_Hm();
+          final figures = const [FontFeature.tabularFigures()];
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Card(
+              key: const Key('pax-card'),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const ExcludeSemantics(child: Icon(Icons.groups_outlined)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(l.paxTitle, style: theme.textTheme.titleMedium)),
+                    TextButton(
+                      key: const Key('pax-clear'),
+                      style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                      onPressed: () => radio.pax.clear(nodeNum),
+                      child: Text(l.paxClear),
+                    ),
+                  ]),
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(
+                        l.paxCount(latest.total),
+                        key: const Key('pax-total'),
+                        style: theme.textTheme.headlineSmall?.copyWith(fontFeatures: figures),
+                      ),
+                      Text(
+                        l.paxSplit(latest.wifi, latest.ble),
+                        style: theme.textTheme.bodyMedium?.copyWith(fontFeatures: figures),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 4),
+                  if (peak != null && peak.total > latest.total)
+                    Text(l.paxPeak(peak.total, time.format(peak.at)), style: theme.textTheme.bodySmall),
+                  Text(l.paxUpdated(when.format(latest.at)), style: theme.textTheme.bodySmall),
+                  const SizedBox(height: 4),
+                  Text(l.paxNote, style: theme.textTheme.bodySmall),
+                ]),
+              ),
+            ),
+          );
+        },
+      );
 }

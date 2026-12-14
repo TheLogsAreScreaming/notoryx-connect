@@ -1635,6 +1635,47 @@
   "ndRequestTelemetry": "Request telemetry",
   "ndTelemetryRequested": "Telemetry requested. It updates when the node replies.",
   "ndRemoteAdmin": "Remote admin",
+  "paxTitle": "Devices nearby",
+  "paxCount": "{count, plural, =1{1 device} other{{count} devices}}",
+  "@paxCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paxSplit": "Wi-Fi {wifi}, Bluetooth {ble}",
+  "@paxSplit": {
+    "placeholders": {
+      "wifi": {
+        "type": "int"
+      },
+      "ble": {
+        "type": "int"
+      }
+    }
+  },
+  "paxPeak": "Busiest in the last day: {count} at {time}",
+  "@paxPeak": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "paxUpdated": "Updated {time}",
+  "@paxUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "paxNote": "Counted by this node's Paxcounter. A phone can show up on both Wi-Fi and Bluetooth, so treat it as a rough count.",
+  "paxClear": "Clear",
   "ndRequestSensors": "Request sensors",
   "ndSensorsRequested": "Sensor readings requested. Nodes without sensors don't answer.",
   "ndMute": "Mute notifications",
