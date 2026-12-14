@@ -35,7 +35,7 @@ NOTORYX Connect pairs your phone with a radio over Bluetooth, Wi-Fi or USB so yo
 
 > **New signing key from beta.57:** Android builds are now signed with a new key. If you have beta.56 or older, back up first (Settings > Your data), uninstall Connect, then install beta.57. Updates work normally after that.
 
-> **Status (4 December 2026):** the latest release is **v1.0.0-beta.60** (version 1.0.0, build 76). It is a test beta. Recent betas were checked on one phone (a Samsung Galaxy A15) with one radio (a Seeed T1000-E running Meshtastic firmware). Many features (USB, Wi-Fi, MQTT proxy, remote admin, offline map files, trail routing, SOS relay, Windows and macOS builds) have automated tests but have not yet been checked on a range of phones, radios and firmware versions. Don't rely on it as your only way to call for help. Please [report issues](../../issues).
+> **Status (14 December 2026):** the latest release is **v1.0.0-beta.61** (version 1.0.0, build 77). It is a test beta. Recent betas were checked on one phone (a Samsung Galaxy A15) with one radio (a Seeed T1000-E running Meshtastic firmware). Many features (USB, Wi-Fi, MQTT proxy, remote admin, offline map files, trail routing, SOS relay, Windows and macOS builds) have automated tests but have not yet been checked on a range of phones, radios and firmware versions. Don't rely on it as your only way to call for help. Please [report issues](../../issues).
 
 ## Download
 
@@ -99,6 +99,7 @@ The app has five tabs: **Home**, **Chats**, **Nodes**, **Map** and **More**. **M
 - **App-wide search** from every tab: nodes (by name or node ID), channels, messages, saved places and settings.
 - Nodes grouped by when they were heard, with distance, hops, battery and signal on each row, a **stale** badge for quiet nodes, and **import nodes** from a Meshtastic app node database export (imported nodes show in the list and the Home count).
 - Sensor readings from nodes that report them, with **Request sensors** on a node; **Battery watch** lists every node that reports its battery, the most worrying first.
+- **Sensor reports:** a node's door, gate or motion sensor shows as a phone notification (can be turned off) and in a list on that node's details. **Devices nearby:** a node with Paxcounter on shows how many Wi-Fi and Bluetooth devices it sees, with the busiest count of the last day.
 - **Live Traffic map** that animates heard packets hop by hop, **range rings** around your radio, and one shared pin for nodes at the same spot.
 - **NodeVault:** every node your radios have heard, with favorites, a favorites-only filter, a **node journal** (notes and tags), telemetry charts, signal history, neighbors and node-key change alerts.
 - **Traceroute** with SNR for each hop, shown on the map, plus a **network diagram** and **mesh health** (channel use and airtime).
