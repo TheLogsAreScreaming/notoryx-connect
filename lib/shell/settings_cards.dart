@@ -288,6 +288,13 @@ class _FieldAlertsCard extends StatelessWidget {
             onChanged: s.favoriteBack ? (v) => _update(context, s.copyWith(backAfter: v)) : null,
           ),
         ),
+        SwitchListTile(
+          key: const ValueKey('sensor-alert-switch'),
+          title: Text(l.setSensor),
+          subtitle: Text(l.setSensorSub),
+          value: s.sensor,
+          onChanged: (v) => _update(context, s.copyWith(sensor: v)),
+        ),
         if (BastionSosRelay.instance case final relay?)
           ListenableBuilder(
             listenable: relay,

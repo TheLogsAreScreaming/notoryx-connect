@@ -37,6 +37,7 @@ import 'bastion_filters.dart';
 import 'bastion_settings_evidence.dart';
 import 'bastion_waypoints.dart';
 import 'bastion_beacons.dart';
+import 'bastion_sensor_log.dart';
 import 'bastion_radio_data.dart';
 import 'bastion_chat_marks.dart';
 import 'bastion_chat_store.dart';
@@ -105,6 +106,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _bluetoothSubscription = _bluetooth.changes.listen(_handleBluetoothChange);
     unawaited(_waypoints.load().then((_) => notifyListeners()));
     unawaited(_beacons.load().then((_) => notifyListeners()));
+    unawaited(sensors.load());
     trip.addListener(notifyListeners);
     BastionPreferences.instance.addListener(_applyRetention);
     unawaited(trip.load());
@@ -182,6 +184,17 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   void _raise(BastionFieldAlert? alert) {
     if (alert != null && !filters.isSilenced(alert.nodeNum))
       unawaited(_alerts.showFieldAlert(alert));
+  }
+
+  /// A phone notification for a sensor report, unless switched off.
+  void _sensorAlert(SensorEvent event) {
+    if (!_alertSettings.sensor) return;
+    _raise(BastionFieldAlert(
+      BastionAlertKind.sensor,
+      event.nodeNum,
+      BastionText.l.sensorAlertTitle(_nodeName(event.nodeNum)),
+      event.text,
+    ));
   }
 
   /// Shows [alert] as a local notification, e.g. for an automation. Nothing
@@ -514,6 +527,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
 
   /// A link was lost while Bluetooth was off; reconnect when it returns.
   bool _waitingForBluetooth = false;
+  /// Reports from nodes' detection sensors (doors, gates, motion).
+  final BastionSensorLog sensors = BastionSensorLog();
   final BastionWaypointStore _waypoints = BastionWaypointStore();
   final BastionBeaconLog _beacons = BastionBeaconLog();
 
@@ -1510,6 +1525,13 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       _waypointSubscription = session.incomingEnvelopes.listen((bytes) async {
         try {
           final envelope = pb.FromRadio.fromBuffer(bytes);
+          if (envelope.hasPacket()) {
+            if (await sensors.handlePacket(envelope.packet) case final event?) {
+              _sensorAlert(event);
+              notifyListeners();
+              return;
+            }
+          }
           if (envelope.hasPacket() &&
               (await _waypoints.handlePacket(envelope.packet) ||
                   await _beacons.handlePacket(envelope.packet))) {

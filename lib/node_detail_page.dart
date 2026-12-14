@@ -1,6 +1,7 @@
 import 'local_name_dialog.dart';
 import 'services/bastion_local_names.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import 'l10n/generated/app_localizations.dart';
 
@@ -411,6 +412,7 @@ class _NodeDetailPageState extends State<NodeDetailPage> {
             if (!isSelf) _KeyCard(radio: _radio, nodeNum: widget.nodeNum),
             _NeighborCard(radio: _radio, nodeNum: widget.nodeNum),
             const SizedBox(height: 8),
+            _SensorCard(radio: _radio, nodeNum: widget.nodeNum),
             Card(
               child: Column(children: [
                 SwitchListTile(
@@ -585,6 +587,49 @@ class _Row extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// What this node's detection sensor reported, newest first. Hidden for
+/// nodes that never sent a report.
+class _SensorCard extends StatelessWidget {
+  const _SensorCard({required this.radio, required this.nodeNum});
+  final MeshtasticRadioCoordinator radio;
+  final int nodeNum;
+
+  /// Reports shown; the rest are kept but not listed.
+  static const shown = 10;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: radio.sensors,
+        builder: (context, _) {
+          final events = radio.sensors.of(nodeNum);
+          if (events.isEmpty) return const SizedBox.shrink();
+          final l = AppLocalizations.of(context);
+          final when = DateFormat.MMMd(Localizations.localeOf(context).toLanguageTag()).add_Hm();
+          return Card(
+            key: const Key('sensor-card'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ListTile(
+                leading: const Icon(Icons.sensors_outlined),
+                title: Text(l.sensorTitle),
+                subtitle: Text(l.sensorCount(events.length)),
+                trailing: TextButton(
+                  key: const Key('sensor-clear'),
+                  onPressed: () => radio.sensors.clear(nodeNum),
+                  child: Text(l.sensorClear),
+                ),
+              ),
+              for (final e in events.take(shown))
+                ListTile(
+                  dense: true,
+                  title: Text(e.text),
+                  subtitle: Text(when.format(e.at)),
+                ),
+            ]),
+          );
+        },
+      );
 }
 
 /// Direct radio links for one node, from Neighbor Info reports in both
