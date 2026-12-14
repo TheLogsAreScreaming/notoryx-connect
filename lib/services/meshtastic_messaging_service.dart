@@ -11,6 +11,7 @@ import '../generated/meshtastic/portnums.pbenum.dart';
 import '../generated/meshtastic/storeforward.pb.dart';
 import 'bastion_channel_identity.dart';
 import 'bastion_chat_message.dart';
+import 'bastion_conversations.dart';
 import 'bastion_bot_guard.dart';
 import 'bastion_history_limit.dart';
 import 'bastion_message_archive.dart';
@@ -337,6 +338,19 @@ class MeshtasticMessagingService {
     );
     _setDelivery(packetId, BastionDeliveryState.queued);
     await flush();
+  }
+
+  /// Deletes every message of the direct chat with [node] from this phone,
+  /// and its queued and held messages so they are never sent. Messages
+  /// already on the mesh are not affected. Returns how many were removed.
+  int deleteDirectChat(int node) {
+    final chat = BastionConversation.direct(node);
+    final before = _messages.length + _pending.length;
+    _messages.removeWhere(chat.includes);
+    _pending.removeWhere((m) => m.destination == node);
+    final removed = before - _messages.length - _pending.length;
+    if (removed > 0) _notify();
+    return removed;
   }
 
   /// Deletes a queued or held message without sending it.

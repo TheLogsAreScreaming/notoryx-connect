@@ -181,6 +181,20 @@ void main() {
     expect(service.messages, isEmpty);
   });
 
+  test('deleting a direct chat removes its history and unsent messages only', () async {
+    final service = await make();
+    await service.sendText(text: 'to seven', destination: 7);
+    await service.sendText(text: 'to eight', destination: 8);
+    await service.sendText(text: 'to everyone', destination: 0xffffffff);
+    expect(service.deleteDirectChat(7), 2); // the chat line and the queued copy
+    connection.markReady();
+    await settle();
+    expect(service.messages.map((m) => m.text), unorderedEquals(['to eight', 'to everyone']));
+    expect(service.pending, isEmpty);
+    expect(transport.sent, hasLength(2));
+    expect(service.deleteDirectChat(7), 0);
+  });
+
   test('queued messages from older builds (no time) are held', () async {
     final archive = BastionMessageArchive(radio: 0x1234);
     await archive.load();

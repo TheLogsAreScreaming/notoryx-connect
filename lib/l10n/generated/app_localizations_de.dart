@@ -6246,6 +6246,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chatsSendHeld => 'Jetzt senden';
 
   @override
+  String get chatsDeleteChat => 'Chat löschen';
+
+  @override
+  String chatsDeleteChatQ(String name) {
+    return 'Chat mit $name löschen?';
+  }
+
+  @override
+  String get chatsDeleteChatBody =>
+      'Löscht die Nachrichten dieses Chats von diesem Telefon und alle Nachrichten, die noch auf das Senden warten. Bereits über das Mesh gesendete Nachrichten und Kopien auf anderen Funkgeräten und Telefonen bleiben erhalten. Das lässt sich nicht rückgängig machen.';
+
+  @override
   String get chatsDeleteQueued => 'Löschen, ohne zu senden';
 
   @override
@@ -9169,14 +9181,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String kvEnterNumber(String name) {
-    return 'Frag $name nach der 4-stelligen Zahl, die das Funkgerät jetzt zeigt, und gib sie ein.';
+    return 'Frag $name nach der 6-stelligen Zahl, die das Funkgerät jetzt zeigt, und gib sie ein.';
   }
 
   @override
   String get kvNumberLabel => 'Sicherheitsnummer';
 
   @override
-  String get kvNumberInvalid => 'Gib genau 4 Ziffern ein.';
+  String get kvTimedOut =>
+      'Keine Antwort rechtzeitig. Startet die Prüfung neu, wenn ihr beide bereit seid.';
+
+  @override
+  String get kvNumberInvalid => 'Gib die 6-stellige Zahl ein.';
 
   @override
   String get kvSend => 'Senden';

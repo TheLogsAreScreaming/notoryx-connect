@@ -6223,6 +6223,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chatsSendHeld => 'Enviar ahora';
 
   @override
+  String get chatsDeleteChat => 'Eliminar chat';
+
+  @override
+  String chatsDeleteChatQ(String name) {
+    return '¿Eliminar el chat con $name?';
+  }
+
+  @override
+  String get chatsDeleteChatBody =>
+      'Elimina los mensajes de este chat de este teléfono y los mensajes que aún esperan para enviarse. Los mensajes ya enviados por la malla y las copias en otras radios y teléfonos no se ven afectados. No se puede deshacer.';
+
+  @override
   String get chatsDeleteQueued => 'Eliminar sin enviar';
 
   @override
@@ -9136,14 +9148,18 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String kvEnterNumber(String name) {
-    return 'Pide a $name el número de 4 cifras que muestra ahora su radio e introdúcelo.';
+    return 'Pide a $name el número de 6 cifras que muestra ahora su radio e introdúcelo.';
   }
 
   @override
   String get kvNumberLabel => 'Número de seguridad';
 
   @override
-  String get kvNumberInvalid => 'Introduce exactamente 4 cifras.';
+  String get kvTimedOut =>
+      'No hubo respuesta a tiempo. Vuelve a empezar la comprobación cuando estéis listos.';
+
+  @override
+  String get kvNumberInvalid => 'Introduce el número de 6 cifras.';
 
   @override
   String get kvSend => 'Enviar';

@@ -132,19 +132,30 @@ class _ChatsPageState extends State<BastionChatsPage> {
         key: ValueKey('conversation-${c.key}'),
         onTap: () => _open(c),
         onLongPress: () async {
-          final result = await showModalBottomSheet<bool>(
+          final result = await showModalBottomSheet<String>(
             context: context,
             builder: (ctx) => SafeArea(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ListTile(
                   leading: Icon(pinned ? Icons.push_pin_outlined : Icons.push_pin),
                   title: Text(pinned ? l.chatsUnpin : l.chatsPin),
-                  onTap: () => Navigator.of(ctx).pop(true),
+                  onTap: () => Navigator.of(ctx).pop('pin'),
                 ),
+                if (c.node != null)
+                  ListTile(
+                    key: const ValueKey('conversation-delete'),
+                    leading: const Icon(Icons.delete_outline),
+                    title: Text(l.chatsDeleteChat),
+                    onTap: () => Navigator.of(ctx).pop('delete'),
+                  ),
               ]),
             ),
           );
-          if (result == true) unawaited(_togglePin(c));
+          if (!mounted) return;
+          if (result == 'pin') unawaited(_togglePin(c));
+          if (result == 'delete' && c.node != null) {
+            await confirmDeleteDirectChat(this.context, radio, c.node!, title);
+          }
         },
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 76),

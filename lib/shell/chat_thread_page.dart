@@ -912,13 +912,23 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                     icon: const Icon(Icons.tune),
                     onPressed: () => openChannelEditor(context, radio, radio.sendSlotFor(conversation) ?? conversation.channel),
                   ),
-                ] else if (node != null)
+                ] else if (node != null) ...[
                   IconButton(
                     tooltip: l.chatsNodeInfo,
                     icon: const Icon(Icons.info_outline),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) => NodeDetailPage(radio: radio, nodeNum: node))),
                   ),
+                  IconButton(
+                    key: const ValueKey('chat-delete'),
+                    tooltip: l.chatsDeleteChat,
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () async {
+                      final navigator = Navigator.of(context);
+                      if (await confirmDeleteDirectChat(context, radio, node, name)) navigator.maybePop();
+                    },
+                  ),
+                ],
               ],
             ),
             body: Column(children: [
@@ -1043,6 +1053,38 @@ String conversationSubtitle(AppLocalizations l, MeshtasticRadioCoordinator radio
   return active || radio.channelMetadata.isEmpty
       ? l.chatsChannelN(slot ?? c.channel)
       : l.chatsChannelOffline(c.channel);
+}
+
+/// Asks, then deletes the direct chat with [node] from this phone. Returns
+/// whether it was deleted.
+Future<bool> confirmDeleteDirectChat(
+    BuildContext context, MeshtasticRadioCoordinator radio, int node, String name) async {
+  final l = AppLocalizations.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l.chatsDeleteChatQ(name)),
+      content: Text(l.chatsDeleteChatBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+        ),
+        FilledButton(
+          key: const ValueKey('chat-delete-confirm'),
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(ctx).colorScheme.error,
+            foregroundColor: Theme.of(ctx).colorScheme.onError,
+          ),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(l.chatsDeleteChat),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  await radio.deleteDirectChat(node);
+  return true;
 }
 
 /// Opens the editor for one channel slot, or says a radio is needed.

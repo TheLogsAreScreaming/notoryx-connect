@@ -82,7 +82,7 @@ void main() {
         keyVerificationNumberInform: KeyVerificationNumberInform(nonce: Int64(5), remoteLongname: 'Ridge', securityNumber: 42),
       )));
       expect(show, isA<KeyVerificationShowNumber>());
-      expect((show! as KeyVerificationShowNumber).digits, '0042');
+      expect((show! as KeyVerificationShowNumber).digits, '000 042');
       expect(show.nonce, Int64(5));
 
       final enter = KeyVerificationStep.fromPayload(_notice(ClientNotification(
@@ -121,9 +121,31 @@ void main() {
     expect(BastionKeyVerification.finish(Int64(9), matches: true).messageType, KeyVerificationAdmin_MessageType.DO_VERIFY);
     expect(BastionKeyVerification.finish(Int64(9), matches: false).messageType,
         KeyVerificationAdmin_MessageType.DO_NOT_VERIFY);
-    expect(BastionKeyVerification.parseNumber(' 0420 '), 420);
-    expect(BastionKeyVerification.parseNumber('123'), isNull);
+    // The firmware's number runs 1 to 999999 and is shown as "012 345".
+    expect(BastionKeyVerification.parseNumber(' 012 345 '), 12345);
+    expect(BastionKeyVerification.parseNumber('987654'), 987654);
+    expect(BastionKeyVerification.parseNumber('420'), 420);
+    expect(BastionKeyVerification.parseNumber('1234567'), isNull);
+    expect(BastionKeyVerification.parseNumber('000 000'), isNull);
     expect(BastionKeyVerification.parseNumber('12a4'), isNull);
+    expect(BastionKeyVerification.parseNumber(''), isNull);
+  });
+
+  testWidgets('a check with no answer ends with a reason instead of waiting for ever', (tester) async {
+    final saved = MeshtasticRadioCoordinator.keyVerificationTimeout;
+    MeshtasticRadioCoordinator.keyVerificationTimeout = const Duration(seconds: 90);
+    addTearDown(() => MeshtasticRadioCoordinator.keyVerificationTimeout = saved);
+    final radio = MeshtasticRadioCoordinator(background: _NoKeeper(), bluetooth: _Bluetooth());
+    addTearDown(radio.dispose);
+
+    await radio.startKeyVerification(7);
+    expect(radio.keyVerificationTarget, 7);
+    await tester.pump(const Duration(seconds: 89));
+    expect(radio.keyVerificationTarget, 7);
+    await tester.pump(const Duration(seconds: 2));
+    expect(radio.keyVerificationTarget, isNull);
+    expect(radio.keyVerification, isNull);
+    expect(radio.keyVerificationProblem, contains("didn't answer in time"));
   });
 
   test('the admin session sends key verification to the radio', () async {
@@ -167,15 +189,15 @@ void main() {
 
       radio.show(KeyVerificationEnterNumber(nonce: Int64(3), remoteName: 'Ridge'));
       await tester.pump();
-      await tester.enterText(find.byKey(const ValueKey('kv-number-field')), '12');
+      await tester.enterText(find.byKey(const ValueKey('kv-number-field')), '12a');
       await tester.tap(find.byKey(const ValueKey('kv-send')));
       await tester.pump();
-      expect(find.text('Enter exactly 4 digits.'), findsOneWidget);
+      expect(find.text('Enter the 6-digit number.'), findsOneWidget);
       expect(radio.answers, isEmpty);
-      await tester.enterText(find.byKey(const ValueKey('kv-number-field')), '0420');
+      await tester.enterText(find.byKey(const ValueKey('kv-number-field')), '123 456');
       await tester.tap(find.byKey(const ValueKey('kv-send')));
       await tester.pump();
-      expect(radio.answers, ['number 420']);
+      expect(radio.answers, ['number 123456']);
 
       radio.show(KeyVerificationCompare(nonce: Int64(3), remoteName: 'Ridge', characters: 'Q7X2', outgoing: true));
       await tester.pump();
@@ -187,9 +209,9 @@ void main() {
     });
 
     testWidgets('incoming: shows the number to read out; cancel says no', (tester) async {
-      radio.show(KeyVerificationShowNumber(nonce: Int64(8), remoteName: 'Ridge', securityNumber: 7));
+      radio.show(KeyVerificationShowNumber(nonce: Int64(8), remoteName: 'Ridge', securityNumber: 12345));
       await open(tester);
-      expect(find.text('0007'), findsOneWidget);
+      expect(find.text('012 345'), findsOneWidget);
       expect(find.textContaining('Ridge wants to verify'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('kv-cancel')));
       await tester.pumpAndSettle();

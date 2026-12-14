@@ -10,7 +10,7 @@ import '../generated/meshtastic/mesh.pb.dart';
 /// KeyVerificationModule, fw #6892 and later).
 ///
 /// Verifying someone (outgoing): the app asks the radio to start; the radio
-/// asks for the 4-digit security number shown on the other radio
+/// asks for the 6-digit security number shown on the other radio
 /// ([KeyVerificationEnterNumber]); then both sides show the same
 /// verification characters to compare in person or by voice
 /// ([KeyVerificationCompare]), and the person confirms or rejects.
@@ -62,8 +62,12 @@ class KeyVerificationShowNumber extends KeyVerificationStep {
   const KeyVerificationShowNumber({required super.nonce, required super.remoteName, required this.securityNumber});
   final int securityNumber;
 
-  /// Always four digits, as the other radio shows it.
-  String get digits => securityNumber.toString().padLeft(4, '0');
+  /// Six digits in two groups ("012 345"), as the radios show it: the
+  /// firmware picks a number from 1 to 999999.
+  String get digits {
+    final d = securityNumber.toString().padLeft(6, '0');
+    return '${d.substring(0, d.length - 3)} ${d.substring(d.length - 3)}';
+  }
 }
 
 /// Type the number the other radio shows.
@@ -105,10 +109,12 @@ abstract final class BastionKeyVerification {
         nonce: nonce,
       );
 
-  /// A typed security number: exactly four digits.
+  /// A typed security number: up to six digits, spaces ignored ("012 345"
+  /// and "12345" are the same number). Zero is never a valid number.
   static int? parseNumber(String text) {
-    final t = text.trim();
-    if (!RegExp(r'^\d{4}$').hasMatch(t)) return null;
-    return int.parse(t);
+    final t = text.replaceAll(RegExp(r'\s'), '');
+    if (!RegExp(r'^\d{1,6}$').hasMatch(t)) return null;
+    final n = int.parse(t);
+    return n == 0 ? null : n;
   }
 }

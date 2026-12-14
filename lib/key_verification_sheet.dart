@@ -79,6 +79,18 @@ class _KeyVerificationSheetState extends State<KeyVerificationSheet> {
             const SizedBox(height: 12),
           ],
           ...switch (step) {
+            // Ended without an answer (timed out or the radio refused):
+            // nothing to wait for, only the reason and a way out.
+            null when target == null && problem != null => [
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    key: const ValueKey('kv-close'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+                  ),
+                ),
+              ],
             null => [
                 Row(children: [
                   const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -93,7 +105,7 @@ class _KeyVerificationSheetState extends State<KeyVerificationSheet> {
                 const SizedBox(height: 12),
                 Center(
                   child: Semantics(
-                    label: digits.split('').join(' '),
+                    label: digits.replaceAll(' ', '').split('').join(' '),
                     excludeSemantics: true,
                     child: Text(digits,
                         key: const ValueKey('kv-number'),
@@ -113,7 +125,7 @@ class _KeyVerificationSheetState extends State<KeyVerificationSheet> {
                   controller: _number,
                   autofocus: true,
                   keyboardType: TextInputType.number,
-                  maxLength: 4,
+                  maxLength: 7,
                   decoration: InputDecoration(labelText: l.kvNumberLabel, errorText: _numberError),
                 ),
                 const SizedBox(height: 8),

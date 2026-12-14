@@ -6180,6 +6180,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatsSendHeld => 'Send now';
 
   @override
+  String get chatsDeleteChat => 'Delete chat';
+
+  @override
+  String chatsDeleteChatQ(String name) {
+    return 'Delete the chat with $name?';
+  }
+
+  @override
+  String get chatsDeleteChatBody =>
+      'Deletes this chat\'s messages from this phone, and any messages still waiting to be sent to them. Messages already sent on the mesh, and copies on other radios and phones, are not affected. This cannot be undone.';
+
+  @override
   String get chatsDeleteQueued => 'Delete without sending';
 
   @override
@@ -9069,14 +9081,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String kvEnterNumber(String name) {
-    return 'Ask $name for the 4-digit number their radio shows now, and enter it.';
+    return 'Ask $name for the 6-digit number their radio shows now, and enter it.';
   }
 
   @override
   String get kvNumberLabel => 'Security number';
 
   @override
-  String get kvNumberInvalid => 'Enter exactly 4 digits.';
+  String get kvTimedOut =>
+      'The other radio didn\'t answer in time. Start the check again when you\'re both ready.';
+
+  @override
+  String get kvNumberInvalid => 'Enter the 6-digit number.';
 
   @override
   String get kvSend => 'Send';

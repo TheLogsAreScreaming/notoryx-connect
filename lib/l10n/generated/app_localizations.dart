@@ -10207,6 +10207,24 @@ abstract class AppLocalizations {
   /// **'Send now'**
   String get chatsSendHeld;
 
+  /// No description provided for @chatsDeleteChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete chat'**
+  String get chatsDeleteChat;
+
+  /// No description provided for @chatsDeleteChatQ.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the chat with {name}?'**
+  String chatsDeleteChatQ(String name);
+
+  /// No description provided for @chatsDeleteChatBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletes this chat\'s messages from this phone, and any messages still waiting to be sent to them. Messages already sent on the mesh, and copies on other radios and phones, are not affected. This cannot be undone.'**
+  String get chatsDeleteChatBody;
+
   /// No description provided for @chatsDeleteQueued.
   ///
   /// In en, this message translates to:
@@ -14788,7 +14806,7 @@ abstract class AppLocalizations {
   /// No description provided for @kvEnterNumber.
   ///
   /// In en, this message translates to:
-  /// **'Ask {name} for the 4-digit number their radio shows now, and enter it.'**
+  /// **'Ask {name} for the 6-digit number their radio shows now, and enter it.'**
   String kvEnterNumber(String name);
 
   /// No description provided for @kvNumberLabel.
@@ -14797,10 +14815,16 @@ abstract class AppLocalizations {
   /// **'Security number'**
   String get kvNumberLabel;
 
+  /// No description provided for @kvTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The other radio didn\'t answer in time. Start the check again when you\'re both ready.'**
+  String get kvTimedOut;
+
   /// No description provided for @kvNumberInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Enter exactly 4 digits.'**
+  /// **'Enter the 6-digit number.'**
   String get kvNumberInvalid;
 
   /// No description provided for @kvSend.

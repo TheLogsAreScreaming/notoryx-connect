@@ -667,6 +667,32 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   KeyVerificationStep? _keyVerification;
   int? _keyVerificationTarget;
   String? _keyVerificationProblem;
+  Timer? _keyVerificationTimer;
+
+  /// How long a verification may wait for the other side before it is
+  /// dropped. The firmware gives up after 60 s without an answer; this is a
+  /// little longer so the app never ends one the radio still holds.
+  @visibleForTesting
+  static Duration keyVerificationTimeout = const Duration(seconds: 90);
+
+  /// (Re)starts the wait for the next step; when it runs out the check ends
+  /// with a plain "no answer" so a dead prompt doesn't stay up for ever.
+  void _armKeyVerificationTimeout() {
+    _keyVerificationTimer?.cancel();
+    _keyVerificationTimer = Timer(keyVerificationTimeout, () {
+      _keyVerificationTimer = null;
+      if (_keyVerification == null && _keyVerificationTarget == null) return;
+      _keyVerification = null;
+      _keyVerificationTarget = null;
+      _keyVerificationProblem = BastionText.l.kvTimedOut;
+      notifyListeners();
+    });
+  }
+
+  void _endKeyVerificationWait() {
+    _keyVerificationTimer?.cancel();
+    _keyVerificationTimer = null;
+  }
 
   /// The key verification step waiting for the person, if any.
   KeyVerificationStep? get keyVerification => _keyVerification;
@@ -691,6 +717,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   Future<bool> startKeyVerification(int num) async {
     _keyVerification = null;
     _keyVerificationTarget = num;
+    _keyVerificationProblem = null;
+    _armKeyVerificationTimeout();
     return _sendKeyVerification(BastionKeyVerification.start(num));
   }
 
@@ -700,6 +728,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     final step = _keyVerification;
     if (step is! KeyVerificationEnterNumber) return false;
     _keyVerification = null;
+    _armKeyVerificationTimeout();
     return _sendKeyVerification(BastionKeyVerification.provideNumber(step.nonce, number));
   }
 
@@ -709,6 +738,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     final step = _keyVerification;
     if (step is! KeyVerificationCompare) return false;
     _keyVerification = null;
+    _endKeyVerificationWait();
     final ok = await _sendKeyVerification(BastionKeyVerification.finish(step.nonce, matches: matches));
     final target = _keyVerificationTarget;
     if (ok && matches && step.outgoing && target != null) {
@@ -725,6 +755,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     final step = _keyVerification;
     _keyVerification = null;
     _keyVerificationTarget = null;
+    _endKeyVerificationWait();
     notifyListeners();
     if (step != null) {
       await _sendKeyVerification(BastionKeyVerification.finish(step.nonce, matches: false));
@@ -1925,6 +1956,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
           if (step != null) {
             _keyVerification = step;
             _keyVerificationProblem = null;
+            _armKeyVerificationTimeout();
             notifyListeners();
           }
         }
@@ -2930,6 +2962,31 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Deletes the direct chat with [node] from this phone: its history and
+  /// any message still waiting to be sent to it. Works with or without a
+  /// radio connected.
+  Future<void> deleteDirectChat(int node) async {
+    final chat = BastionConversation.direct(node);
+    final messaging = _messaging;
+    if (messaging != null && messaging.archive != null) {
+      messaging.deleteDirectChat(node);
+      _syncMessageSnapshot(messaging);
+      notifyListeners();
+      return;
+    }
+    await _archiveLoaded;
+    _archivedMessages = [
+      for (final m in _archivedMessages)
+        if (!chat.includes(m)) m,
+    ];
+    _archivedPending = [
+      for (final m in _archivedPending)
+        if (m.destination != node) m,
+    ];
+    await _archive.save(messages: _archivedMessages, pending: _archivedPending);
+    notifyListeners();
+  }
+
   /// Deletes a queued or held message without sending it.
   Future<void> deleteQueued(int packetId) async {
     final messaging = _messaging;
@@ -3291,6 +3348,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _renumberedOnLink = null;
     _keyVerification = null;
     _keyVerificationTarget = null;
+    _endKeyVerificationWait();
     _regionPresets = null;
     _firmwareVersion = null;
     _deviceMetadata = null;
