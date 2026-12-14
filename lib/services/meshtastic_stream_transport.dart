@@ -8,6 +8,9 @@ import 'meshtastic_radio_transport.dart';
 /// ToRadio heartbeat. Meshtastic firmware drops a TCP or serial client it has
 /// not heard from for a while, and a write is also how a silently dead link
 /// gets noticed, so the stream transports send one every few minutes.
+///
+/// Its nonce stays 0: nonce 1 makes firmware 2.7.23+ broadcast its NodeInfo
+/// (Meshtastic-Android #7078).
 final Uint8List meshtasticHeartbeat = ToRadio(
   heartbeat: Heartbeat(),
 ).writeToBuffer();

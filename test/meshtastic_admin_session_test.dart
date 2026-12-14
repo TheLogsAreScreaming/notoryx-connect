@@ -92,7 +92,95 @@ MeshtasticAdminSession sessionFor(FakeAdminRadio radio, {Duration? timeout}) =>
       timeout: timeout ?? const Duration(seconds: 2),
     );
 
+/// Rejects the first write with ADMIN_BAD_SESSION_KEY, then accepts.
+class ExpiringKeyRadio extends FakeAdminRadio {
+  int writes = 0;
+  @override
+  Future<void> send(Uint8List bytes) async {
+    final packet = ToRadio.fromBuffer(bytes).packet;
+    final admin = AdminMessage.fromBuffer(packet.decoded.payload);
+    if (admin.whichPayloadVariant() == AdminMessage_PayloadVariant.setConfig) {
+      received.add(admin);
+      writes++;
+      final error = writes == 1 ? Routing_Error.ADMIN_BAD_SESSION_KEY : Routing_Error.NONE;
+      scheduleMicrotask(() => incoming.add(FromRadio(
+            packet: MeshPacket(
+              from: localNode,
+              to: localNode,
+              decoded: Data(
+                portnum: PortNum.ROUTING_APP,
+                payload: Routing(errorReason: error).writeToBuffer(),
+                requestId: packet.id,
+              ),
+            ),
+          ).writeToBuffer()));
+      return;
+    }
+    return super.send(bytes);
+  }
+}
+
+/// Refuses every write with [error], as firmware 2.8.3+ does (fw #12225).
+class NakRadio extends FakeAdminRadio {
+  NakRadio(this.error);
+  final Routing_Error error;
+  @override
+  Future<void> send(Uint8List bytes) async {
+    final packet = ToRadio.fromBuffer(bytes).packet;
+    final admin = AdminMessage.fromBuffer(packet.decoded.payload);
+    if (admin.whichPayloadVariant() == AdminMessage_PayloadVariant.getOwnerRequest) {
+      return super.send(bytes);
+    }
+    received.add(admin);
+    scheduleMicrotask(() => incoming.add(FromRadio(
+          packet: MeshPacket(
+            from: localNode,
+            to: localNode,
+            decoded: Data(
+              portnum: PortNum.ROUTING_APP,
+              payload: Routing(errorReason: error).writeToBuffer(),
+              requestId: packet.id,
+            ),
+          ),
+        ).writeToBuffer()));
+  }
+}
+
 void main() {
+  for (final error in [
+    Routing_Error.ADMIN_PUBLIC_KEY_UNAUTHORIZED,
+    Routing_Error.NOT_AUTHORIZED,
+    Routing_Error.ADMIN_BAD_SESSION_KEY,
+    Routing_Error.RATE_LIMIT_EXCEEDED,
+  ]) {
+    test('a 2.8.3 NAK (${error.name}) fails the write with plain words', () async {
+      final radio = NakRadio(error);
+      final admin = sessionFor(radio);
+      final failure = await admin
+          .setConfig(Config(lora: Config_LoRaConfig(hopLimit: 4)))
+          .then<Object?>((_) => null, onError: (Object e) => e);
+      expect(failure, isA<MeshtasticAdminException>());
+      final e = failure! as MeshtasticAdminException;
+      expect(e.refused, isTrue);
+      expect(e.routingError, error);
+      expect(e.plainReason, startsWith('Refused:'));
+      expect(e.plainReason, isNot(contains('_')));
+      await admin.dispose();
+    });
+  }
+
+  test('an expired session key is refreshed and the write sent once more', () async {
+    final radio = ExpiringKeyRadio();
+    final admin = sessionFor(radio);
+    await admin.setConfig(Config(lora: Config_LoRaConfig(hopLimit: 4)));
+    expect(radio.writes, 2);
+    final owners = radio.received
+        .where((m) => m.whichPayloadVariant() == AdminMessage_PayloadVariant.getOwnerRequest)
+        .length;
+    expect(owners, 2, reason: 'a fresh key is fetched before the retry');
+    await admin.dispose();
+  });
+
   test('reads config and captures the session passkey', () async {
     final radio = FakeAdminRadio();
     final admin = sessionFor(radio);

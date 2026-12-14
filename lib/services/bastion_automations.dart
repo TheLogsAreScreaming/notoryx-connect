@@ -839,7 +839,8 @@ class CoordinatorAutomationSource implements AutomationSource {
 AutomationHooks coordinatorAutomationHooks(MeshtasticRadioCoordinator radio) => AutomationHooks(
       send: (destination, channel, text) async {
         if (!radio.isReady) return false;
-        await radio.sendText(text: text, destination: destination, channel: channel);
+        await radio.sendText(
+            text: text, destination: destination, channel: channel, automation: true);
         return true;
       },
       alert: (ruleId, title, body) =>

@@ -489,7 +489,12 @@ class _FiltersCardState extends State<_FiltersCard> {
             leading: const Icon(Icons.block),
             title: Text(_name(n)),
             subtitle: Text(l.setIgnored),
-            trailing: TextButton(onPressed: () => f.setIgnored(n, false), child: Text(l.setUnignore)),
+            trailing: TextButton(
+              key: ValueKey('unignore-$n'),
+              // Through the coordinator, so the radio stops ignoring it too.
+              onPressed: () => widget.radio.setNodeIgnored(n, false),
+              child: Text(l.setUnignore),
+            ),
           ),
         for (final n in f.muted)
           ListTile(

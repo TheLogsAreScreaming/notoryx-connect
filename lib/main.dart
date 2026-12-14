@@ -19,6 +19,7 @@ import 'services/bastion_units.dart';
 import 'services/bastion_app_search.dart';
 import 'services/bastion_geo.dart';
 import 'services/bastion_node_groups.dart';
+import 'services/bastion_node_trust.dart';
 import 'services/bastion_coverage_upload.dart';
 import 'services/bastion_drive_log.dart';
 import 'services/bastion_field_log.dart';
@@ -41,6 +42,7 @@ import 'services/bastion_chat_marks.dart';
 import 'services/bastion_conversations.dart';
 import 'services/meshtastic_node_database.dart' show MeshtasticNode;
 import 'services/bastion_message_search.dart';
+import 'services/bastion_chat_drafts.dart';
 import 'services/bastion_pinned_conversations.dart';
 import 'services/bastion_scheduled_messages.dart';
 import 'services/bastion_scheduled_sender.dart';
@@ -412,11 +414,21 @@ class _BastionShellState extends State<BastionShell> {
     _scheduledSender = BastionScheduledSender(
       store: BastionScheduledMessages.instance,
       ready: () => _realRadio.isReady,
-      send: (m) => _realRadio.sendText(
-        text: m.text,
-        destination: m.destination,
-        channel: m.channel,
-      ),
+      send: (m) async {
+        // The channel's slot now: it may have moved since it was scheduled.
+        final slot = _realRadio.sendSlotFor(
+          BastionConversation.channel(m.channel, channelKey: m.channelKey),
+        );
+        if (m.channelKey != null && slot == null) {
+          throw StateError('The channel is no longer on the radio.');
+        }
+        await _realRadio.sendText(
+          text: m.text,
+          destination: m.destination,
+          channel: m.channelKey == null ? m.channel : slot!,
+          channelKey: m.channelKey,
+        );
+      },
     )..start();
     _setUpShortcuts();
     // The widget follows the real radio, never the demo.

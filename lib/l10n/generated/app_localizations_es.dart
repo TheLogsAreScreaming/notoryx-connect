@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -426,6 +425,86 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get deliverySent => 'Enviado';
+
+  @override
+  String get deliveryHeardByMesh => 'Escuchado por la malla';
+
+  @override
+  String get deliveryWhyNoRelay =>
+      'Ninguna otra radio lo repitió. Quizá no haya nadie al alcance: sube más alto o acércate a un repetidor y envía de nuevo.';
+
+  @override
+  String get deliveryAskingForKey =>
+      'Se pidió su clave. Se enviará de nuevo en un momento.';
+
+  @override
+  String get deliveryWhyDisconnected =>
+      'Sin confirmar: la radio se desconectó antes de recibir el acuse. Puede que haya llegado igualmente.';
+
+  @override
+  String get whyTitle => '¿Por qué no llegó?';
+
+  @override
+  String get whyTryThis => 'Prueba esto';
+
+  @override
+  String get whyNeverHeard => 'Tu radio nunca los ha oído.';
+
+  @override
+  String get whyDirect => 'Oído directamente, sin repetidores.';
+
+  @override
+  String get whyKeyKnown => 'Tu radio tiene su clave.';
+
+  @override
+  String get whyKeyUnknown => 'Tu radio aún no tiene su clave.';
+
+  @override
+  String get whyTipKey =>
+      'Espera a que su radio vuelva a aparecer en Nodos para que tu radio aprenda su clave y envía de nuevo.';
+
+  @override
+  String get whyTipTheirKey =>
+      'Su radio aún no conoce la tuya. Envía un mensaje al canal para que tu radio se oiga e inténtalo de nuevo.';
+
+  @override
+  String get whyTipAway =>
+      'No se les ha oído hace rato. Su radio puede estar apagada o fuera de alcance; inténtalo más tarde.';
+
+  @override
+  String get whyTipFar =>
+      'Están a varios saltos. Sube más alto o acércate a un repetidor.';
+
+  @override
+  String get whyTipWeak =>
+      'Su señal es débil. Sube más alto, sal al exterior o pon la antena vertical.';
+
+  @override
+  String get whyTipWait =>
+      'Tu radio alcanzó su límite de envío. Espera unos minutos y envía de nuevo.';
+
+  @override
+  String get whyTipDisconnected =>
+      'Vuelve a conectar la radio. Si llega un acuse, el mensaje pasa a Entregado por sí solo.';
+
+  @override
+  String get whyTipRetry =>
+      'Envíalo de nuevo. A veces los mensajes chocan con otro tráfico.';
+
+  @override
+  String whyLastHeard(String ago) {
+    return 'Oído por última vez $ago.';
+  }
+
+  @override
+  String whyHops(int hops) {
+    return 'A $hops saltos.';
+  }
+
+  @override
+  String whySnr(String snr) {
+    return 'Relación señal/ruido $snr dB.';
+  }
 
   @override
   String get deliveryDelivered => 'Entregado';
@@ -978,6 +1057,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nodesPort => 'Puerto';
 
   @override
+  String get nodesLinkTcp => 'TCP';
+
+  @override
+  String get nodesLinkWebSocket => 'WebSocket';
+
+  @override
+  String get nodesWebSocketHelp =>
+      'Firmware 2.8.3 o posterior en radios ESP32 y nodos Linux. Normalmente el puerto 80.';
+
+  @override
   String get nodesPortHelp => 'Meshtastic usa el 4403';
 
   @override
@@ -1147,6 +1236,35 @@ class AppLocalizationsEs extends AppLocalizations {
   String get setThreshold => 'Umbral de batería';
 
   @override
+  String sensorAlertTitle(String name) {
+    return '$name: sensor';
+  }
+
+  @override
+  String get sensorTitle => 'Avisos del sensor';
+
+  @override
+  String sensorCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count avisos',
+      one: '1 aviso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sensorClear => 'Borrar';
+
+  @override
+  String get setSensor => 'Avisos de sensores';
+
+  @override
+  String get setSensorSub =>
+      'El sensor de puerta, portón o movimiento de un nodo envía un aviso.';
+
+  @override
   String get setNewNode => 'Nodo nuevo';
 
   @override
@@ -1281,6 +1399,22 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get setWidgetSub =>
       'Desactivado: el widget solo muestra cuántos mensajes hay sin leer. Activado: también muestra el remitente y el texto, visibles para quien tenga el teléfono.';
+
+  @override
+  String get setWidgetTrack => 'Rastrear un nodo';
+
+  @override
+  String get setWidgetTrackSub =>
+      'Ver el estado de un nodo de un vistazo en el widget.';
+
+  @override
+  String get setWidgetTrackNone => 'Ningún nodo seleccionado';
+
+  @override
+  String get setWidgetTrackTitle => 'Rastrear un nodo en el widget';
+
+  @override
+  String get setWidgetTrackClear => 'Sin rastreo';
 
   @override
   String get setDemoSub =>
@@ -2165,6 +2299,42 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get ndRemoteAdmin => 'Administración remota';
+
+  @override
+  String get paxTitle => 'Dispositivos cerca';
+
+  @override
+  String paxCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dispositivos',
+      one: '1 dispositivo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paxSplit(int wifi, int ble) {
+    return 'Wi-Fi $wifi, Bluetooth $ble';
+  }
+
+  @override
+  String paxPeak(int count, String time) {
+    return 'Máximo del último día: $count a las $time';
+  }
+
+  @override
+  String paxUpdated(String time) {
+    return 'Actualizado $time';
+  }
+
+  @override
+  String get paxNote =>
+      'Contado por el Paxcounter de este nodo. Un teléfono puede aparecer en Wi-Fi y en Bluetooth, así que es un recuento aproximado.';
+
+  @override
+  String get paxClear => 'Borrar';
 
   @override
   String get ndRequestSensors => 'Pedir sensores';
@@ -3524,6 +3694,54 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get pbCreate => 'Crear archivo de copia';
+
+  @override
+  String get pbSaveToPhone => 'Guardar copia en el teléfono';
+
+  @override
+  String get pbShareBackup => 'Compartir archivo de copia';
+
+  @override
+  String get pbSaved =>
+      'Copia guardada. Para pasar a un teléfono nuevo, copia también el archivo fuera de este. Guarda la contraseña aparte; no se puede recuperar.';
+
+  @override
+  String get rbPasteFirst =>
+      'Primero pega la copia cifrada guardada en el cuadro.';
+
+  @override
+  String get pbShowPassword => 'Mostrar contraseña';
+
+  @override
+  String get pbHidePassword => 'Ocultar contraseña';
+
+  @override
+  String get pbConfirmPassword =>
+      'Escribe la contraseña otra vez (solo copias nuevas)';
+
+  @override
+  String get pbMismatch =>
+      'Las dos contraseñas no coinciden. Escríbelas de nuevo; la copia solo se abre con la contraseña exacta.';
+
+  @override
+  String get pbVerifyFailed =>
+      'La copia nueva no se abrió con esta contraseña, así que no se guardó. Inténtalo de nuevo.';
+
+  @override
+  String get pbVerified =>
+      'Comprobado: este archivo se abre con tu contraseña.';
+
+  @override
+  String get pbWrongPassword =>
+      'Esa contraseña no abre esta copia. Revisa mayúsculas, espacios y caracteres parecidos (0 y O, 1 y l) e inténtalo de nuevo. El archivo de copia no ha cambiado.';
+
+  @override
+  String get pbDamaged =>
+      'Este archivo de copia está dañado o incompleto, así que no se puede restaurar. Prueba con otra copia.';
+
+  @override
+  String get pbWrongOrDamaged =>
+      'Esa contraseña no abre esta copia, o el archivo está dañado. Las copias anteriores a esta versión no pueden distinguirlo. Revisa mayúsculas, espacios y caracteres parecidos (0 y O, 1 y l) e inténtalo de nuevo.';
 
   @override
   String get pbRestore => 'Restaurar desde archivo';
@@ -5745,6 +5963,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mhMsgsHour => 'Mensajes, última hora';
 
   @override
+  String get mhSentReached => 'Tus mensajes que llegaron a la malla (24 h)';
+
+  @override
+  String get mhMessageHops => 'Qué tan lejos viajan los mensajes (24 h)';
+
+  @override
+  String get mhMessageHopsHelp =>
+      'Mensajes recibidos, según cuántos repetidores pasaron.';
+
+  @override
+  String get mhViaInternet => 'Internet';
+
+  @override
+  String mhOfTotal(int count, int total) {
+    return '$count de $total';
+  }
+
+  @override
+  String mhBarNodes(String label, int count, int total) {
+    return '$label: $count de $total nodos';
+  }
+
+  @override
+  String mhBarMessages(String label, int count, int total) {
+    return '$label: $count de $total mensajes';
+  }
+
+  @override
   String get mhMsgsDay => 'Mensajes, último día';
 
   @override
@@ -5919,7 +6165,43 @@ class AppLocalizationsEs extends AppLocalizations {
   String get trcRunning => 'Trazando… hasta 60 s';
 
   @override
+  String get trcHistTitle => 'Trazas anteriores';
+
+  @override
+  String get trcHistClear => 'Borrar';
+
+  @override
+  String get trcHistNoAnswer => 'Sin respuesta';
+
+  @override
+  String get trcHistChanged => 'ruta cambiada';
+
+  @override
+  String trcHistAnswered(int answered, int total) {
+    return 'Respondió $answered de $total veces.';
+  }
+
+  @override
+  String trcHistSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
   String get trcRun => 'Trazar ruta';
+
+  @override
+  String get trcFindingBreak => 'Buscando dónde se corta la ruta…';
+
+  @override
+  String trcPathStops(int hops, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hops,
+      locale: localeName,
+      other: 'Los últimos $hops de $total saltos no respondieron.',
+      one: 'El último salto de $total no respondió.',
+    );
+    return 'El nodo no respondió, así que se trazó su última ruta repetidor por repetidor. $_temp0 Arriba está la parte que aún funciona.';
+  }
 
   @override
   String get trcHelp =>
@@ -6012,6 +6294,18 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chatsSendHeld => 'Enviar ahora';
+
+  @override
+  String get chatsDeleteChat => 'Eliminar chat';
+
+  @override
+  String chatsDeleteChatQ(String name) {
+    return '¿Eliminar el chat con $name?';
+  }
+
+  @override
+  String get chatsDeleteChatBody =>
+      'Elimina los mensajes de este chat de este teléfono y los mensajes que aún esperan para enviarse. Los mensajes ya enviados por la malla y las copias en otras radios y teléfonos no se ven afectados. No se puede deshacer.';
 
   @override
   String get chatsDeleteQueued => 'Eliminar sin enviar';
@@ -6337,7 +6631,8 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           '$count dispositivos cercanos no son radios Meshtastic, así que están ocultos.',
-      one: '1 dispositivo cercano no es una radio Meshtastic, así que está oculto.',
+      one:
+          '1 dispositivo cercano no es una radio Meshtastic, así que está oculto.',
     );
     return '$_temp0';
   }
@@ -8012,6 +8307,32 @@ class AppLocalizationsEs extends AppLocalizations {
   String get drvStop => 'Detener recorrido';
 
   @override
+  String get drvPausedTitle => 'Recorrido en pausa';
+
+  @override
+  String get drvPausedRadio =>
+      'La radio se desconectó. El recorrido sigue solo cuando vuelva a conectarse.';
+
+  @override
+  String get drvPausedLocation =>
+      'La ubicación se detuvo. Abre la pantalla del recorrido para seguir.';
+
+  @override
+  String drvPausedName(String name) {
+    return 'En pausa: $name';
+  }
+
+  @override
+  String get drvPausedBanner =>
+      'No se guarda nada hasta que vuelva la radio. El recorrido sigue solo cuando esta radio se vuelva a conectar, o termínalo ahora.';
+
+  @override
+  String get drvResume => 'Seguir recorrido';
+
+  @override
+  String get drvFinish => 'Terminar recorrido';
+
+  @override
   String get drvRecording => 'Grabando';
 
   @override
@@ -8084,6 +8405,90 @@ class AppLocalizationsEs extends AppLocalizations {
   String drvNewNodeEver(String node) {
     return 'Nunca oído antes en un recorrido: $node';
   }
+
+  @override
+  String get drvSettingsUnknown => 'Ajustes de radio no guardados';
+
+  @override
+  String drvSlot(int slot) {
+    return 'ranura $slot';
+  }
+
+  @override
+  String get drvSettingsAll => 'Todos los ajustes';
+
+  @override
+  String get drvSettingsFilter => 'Mostrar recorridos grabados con';
+
+  @override
+  String get drvDrivingView => 'Vista de conducción';
+
+  @override
+  String get drvDrivingNone => 'No hay ningún recorrido en curso.';
+
+  @override
+  String get drvDrivingAwake =>
+      'La pantalla se mantiene encendida mientras esta vista está abierta.';
+
+  @override
+  String get drvStatTime => 'Tiempo';
+
+  @override
+  String get drvStatDistance => 'Distancia';
+
+  @override
+  String get drvStatReadings => 'Lecturas';
+
+  @override
+  String get drvStatNodes => 'Nodos oídos';
+
+  @override
+  String get drvStatNew => 'Nodos nuevos';
+
+  @override
+  String get drvStatBestSnr => 'Mejor SNR';
+
+  @override
+  String get drvOpacity => 'Opacidad de los cuadrados';
+
+  @override
+  String get drvRecenter => 'Centrar';
+
+  @override
+  String get drvSpotTitle => 'Probar la señal aquí';
+
+  @override
+  String get drvSpotSub =>
+      'Envía un paquete pequeño que no se puede retransmitir a un nodo que elijas y espera hasta 30 s su respuesta. Una respuesta directa demuestra que ambas radios se alcanzan desde donde estás. Con o sin recorrido.';
+
+  @override
+  String get drvSpotNotConnected => 'Conecta una radio para probar la señal.';
+
+  @override
+  String get drvSpotNone =>
+      'Ningún nodo oído directamente en las últimas 2 horas.';
+
+  @override
+  String drvSpotTwoWay(String node) {
+    return '$node respondió directamente: en ambos sentidos aquí.';
+  }
+
+  @override
+  String drvSpotRelayed(String node) {
+    return '$node respondió a través de otro nodo.';
+  }
+
+  @override
+  String drvSpotNoAnswer(String node) {
+    return 'Sin respuesta de $node.';
+  }
+
+  @override
+  String get drvAutoStart => 'Iniciar un recorrido al conectar la radio';
+
+  @override
+  String get drvAutoStartSub =>
+      'Desactivado por defecto. Necesita acceso a la ubicación. Si ya hay un recorrido abierto, continúa ese.';
 
   @override
   String get drvSaved => 'Recorridos guardados';
@@ -8494,4 +8899,399 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get cpExactNeedsKey => 'solo canales privados';
+
+  @override
+  String get drvCovTitle => 'Compartir con el mapa de cobertura';
+
+  @override
+  String get drvCovSwitch => 'Compartir cobertura';
+
+  @override
+  String get drvCovSwitchOff =>
+      'Desactivado. No se envía nada de tus recorridos.';
+
+  @override
+  String get drvCovSwitchOn =>
+      'Activado. Un recorrido solo se envía cuando pulsas Subir.';
+
+  @override
+  String get drvCovConsentTitle => '¿Activar compartir cobertura?';
+
+  @override
+  String get drvCovConsentSends =>
+      'Se envía al subir un recorrido: zonas de aproximadamente 1 km donde tu radio escuchó un nodo directamente, el cuarto de hora en que ocurrió, la intensidad de la señal y el número de ese nodo.';
+
+  @override
+  String get drvCovConsentNever =>
+      'Nunca se envía: tu ruta, posiciones exactas, mensajes ni la identidad de tu radio.';
+
+  @override
+  String drvCovConsentEnds(int count) {
+    return 'Las primeras y las últimas $count zonas de cada recorrido se omiten, para que el lugar donde empiezas y terminas no aparezca en el mapa.';
+  }
+
+  @override
+  String get drvCovConsentPublic =>
+      'El mapa es público. Puedes borrar todo lo que subiste en cualquier momento.';
+
+  @override
+  String get drvCovTurnOn => 'Activar';
+
+  @override
+  String get drvCovNotNow => 'Ahora no';
+
+  @override
+  String drvCovReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zonas listas para enviar.',
+      one: '1 zona lista para enviar.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get drvCovNothing =>
+      'No hay nada que enviar de este recorrido. Puede ser demasiado corto, demasiado antiguo, o no se escuchó nada directamente.';
+
+  @override
+  String drvCovLeftOut(int ends, int relayed) {
+    return 'Omitido: $ends lecturas al inicio y al final, $relayed retransmitidas por otros nodos.';
+  }
+
+  @override
+  String get drvCovUnavailable =>
+      'No se pueden calcular las zonas de cobertura en este dispositivo.';
+
+  @override
+  String get drvCovName => 'Nombre de cartógrafo (opcional)';
+
+  @override
+  String get drvCovNameHelp =>
+      'Se muestra a los miembros del mapa junto a lo que subes. Déjalo vacío para no tener nombre.';
+
+  @override
+  String get drvCovUpload => 'Subir este recorrido';
+
+  @override
+  String drvCovUploaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Subido. El mapa guardó $count lecturas.',
+      one: 'Subido. El mapa guardó 1 lectura.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drvCovSent(String date) {
+    return 'Última subida: $date';
+  }
+
+  @override
+  String get drvCovOffline =>
+      'No se pudo conectar con el mapa. Revisa tu conexión a internet e inténtalo de nuevo.';
+
+  @override
+  String get drvCovRefused =>
+      'El mapa no aceptó la subida. Inténtalo más tarde.';
+
+  @override
+  String get drvCovCopyLink => 'Copiar dirección del mapa';
+
+  @override
+  String get drvCovLinkCopied => 'Dirección del mapa copiada';
+
+  @override
+  String get drvCovErase => 'Borrar lo que subí';
+
+  @override
+  String get drvCovEraseQ => '¿Borrar todo lo que subiste?';
+
+  @override
+  String get drvCovEraseBody =>
+      'Esto elimina todas las lecturas que este teléfono envió al mapa de cobertura. No se puede deshacer.';
+
+  @override
+  String drvCovErased(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se borraron $count lecturas del mapa.',
+      one: 'Se borró 1 lectura del mapa.',
+      zero: 'No había nada tuyo en el mapa.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get drvCovEraseFailed =>
+      'No se pudo borrar. Revisa tu conexión a internet e inténtalo de nuevo.';
+
+  @override
+  String get drvCovSwitchOnAuto =>
+      'Activado. Cada recorrido se envía al terminar.';
+
+  @override
+  String get drvCovAuto => 'Subir siempre al terminar un recorrido';
+
+  @override
+  String get drvCovAutoSub =>
+      'Sin pregunta después de cada recorrido. El inicio y el final se siguen omitiendo.';
+
+  @override
+  String drvCovUploadAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Subir $count recorridos sin enviar',
+      one: 'Subir 1 recorrido sin enviar',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drvCovAllUploaded(int drives, int count) {
+    return 'Listo. Recorridos subidos: $drives. Lecturas guardadas: $count.';
+  }
+
+  @override
+  String get drvCovAskTitle => '¿Subir este recorrido al mapa de cobertura?';
+
+  @override
+  String get drvCovAskBody => 'El inicio y el final del recorrido se omiten.';
+
+  @override
+  String get drvCovAskUpload => 'Subir';
+
+  @override
+  String get pdCoverage => 'Compartir cobertura';
+
+  @override
+  String get pdCoverageSub =>
+      'Cuando subes un recorrido, las zonas de aproximadamente 1 km donde se escuchó la malla van al mapa de cobertura de NOTORYX. Tu ruta y tus posiciones exactas nunca se envían. Se activa en la pantalla Recorrido.';
+
+  @override
+  String get chatsAutomated => 'Enviado por un bot o un script';
+
+  @override
+  String get chatsAutomatedExplain =>
+      'El remitente lo marcó como mensaje automático. El modo bot nunca responde a estos, así que dos bots no pueden responderse sin fin.';
+
+  @override
+  String svcFirmwareRefused(String version, String minimum, String url) {
+    return 'Tu radio usa el firmware $version, demasiado antiguo para NOTORYX Connect. Actualízalo a $minimum o posterior en $url y vuelve a conectar.';
+  }
+
+  @override
+  String rsRefused(String reason) {
+    return 'No se guardó. $reason No cambió nada en la radio.';
+  }
+
+  @override
+  String get chatsChannelGone =>
+      'Este canal ya no está en tu radio, así que no se le pueden enviar mensajes. Su historial se queda aquí.';
+
+  @override
+  String get homeRadioRenumberedTitle => 'Tu radio tiene un nuevo ID de nodo';
+
+  @override
+  String homeRadioRenumberedBody(String previous) {
+    return 'Es la misma radio que $previous (misma clave de cifrado). Sus mensajes, NodeVault, rutas y telemetría se conservaron con el nuevo ID. Puede que tus contactos tengan que volver a descubrirte en la malla.';
+  }
+
+  @override
+  String svcBondLost(String radio) {
+    return '$radio ya no reconoce este teléfono: se eliminó su emparejamiento Bluetooth (la radio se restableció o se reprogramó, o el teléfono la olvidó). Se dejó de reconectar. Para arreglarlo: abre los ajustes de Bluetooth del teléfono, olvida $radio y vuelve a conectar desde NOTORYX Connect introduciendo el PIN de la radio.';
+  }
+
+  @override
+  String get svcNodesPruneUnavailable =>
+      'Conéctate a tu propia radio con acceso de administración para quitar nodos.';
+
+  @override
+  String get nodesNotOnCurrentLora => 'no oído con los ajustes LoRa actuales';
+
+  @override
+  String nodesUnheardTitle(int count) {
+    return '$count nodos no oídos desde que cambiaron los ajustes LoRa';
+  }
+
+  @override
+  String get nodesUnheardBody =>
+      'Se oyeron con otro preset, región o frecuencia. Las radios con los nuevos ajustes vuelven a aparecer cuando se oyen.';
+
+  @override
+  String get nodesUnheardPrune => 'Quitar de la radio';
+
+  @override
+  String nodesUnheardConfirmTitle(int count) {
+    return '¿Quitar $count nodos de la radio?';
+  }
+
+  @override
+  String get nodesUnheardConfirmBody =>
+      'La radio los olvida hasta que vuelva a oírlos. Se conservan los favoritos y los nodos ignorados, y NodeVault guarda su historial en este teléfono.';
+
+  @override
+  String nodesUnheardDone(int count) {
+    return 'Se quitaron $count nodos de la radio.';
+  }
+
+  @override
+  String nodesUnheardStopped(int count, String reason) {
+    return 'Se quitaron $count y luego se detuvo. $reason';
+  }
+
+  @override
+  String get trustKeyMismatch => 'Clave cambiada';
+
+  @override
+  String get trustVerified => 'Contacto verificado';
+
+  @override
+  String get trustSigned => 'Firma sus paquetes';
+
+  @override
+  String get trustEncrypted => 'Mensajes directos cifrados';
+
+  @override
+  String get sigPolicyTitle => 'Firma de paquetes';
+
+  @override
+  String get sigPolicyCompatible => 'Compatible';
+
+  @override
+  String get sigPolicyCompatibleHelp =>
+      'No firma. Acepta paquetes sin firmar. Funciona con todas las radios. Valor por defecto.';
+
+  @override
+  String get sigPolicyBalanced => 'Equilibrado';
+
+  @override
+  String get sigPolicyBalancedHelp =>
+      'Firma difusiones, información de nodo y posición. Acepta paquetes sin firmar, pero una información de nodo sin firmar no puede renombrar un nodo que ya firmó. Mejor si ningún repetidor usa firmware anterior a 2.8.';
+
+  @override
+  String get sigPolicyStrict => 'Estricto';
+
+  @override
+  String get sigPolicyStrictHelp =>
+      'Firma como Equilibrado y descarta todos los paquetes sin firmar.';
+
+  @override
+  String get sigPolicyStrictConfirmTitle =>
+      '¿Descartar todos los paquetes sin firmar?';
+
+  @override
+  String get sigPolicyStrictConfirmBody =>
+      'Tu radio ignorará mensajes, posiciones e información de nodo de radios que no firman, incluidas todas las radios con firmware anterior a 2.8 y todo lo que pase por ellas. En la mayoría de mallas dejarás de oír a mucha gente.';
+
+  @override
+  String get sigPolicyStrictConfirm => 'Usar Estricto';
+
+  @override
+  String get sigPolicyUnsupported => 'Requiere firmware 2.8 o posterior.';
+
+  @override
+  String get svcKeyVerifyUnavailable =>
+      'Conéctate a tu propia radio con acceso de administración para verificar claves.';
+
+  @override
+  String get kvVerifyKey => 'Verificar clave';
+
+  @override
+  String get kvTitle => 'Verificación de clave';
+
+  @override
+  String kvWaiting(String name) {
+    return 'Se preguntó a $name por la malla. Esperando la respuesta de su radio; puede tardar un minuto.';
+  }
+
+  @override
+  String kvShowNumber(String name) {
+    return '$name quiere verificar tu clave. Léele este número:';
+  }
+
+  @override
+  String get kvShowNumberHelp =>
+      'Díselo en persona o por llamada, nunca por la malla.';
+
+  @override
+  String kvEnterNumber(String name) {
+    return 'Pide a $name el número de 6 cifras que muestra ahora su radio e introdúcelo.';
+  }
+
+  @override
+  String get kvNumberLabel => 'Número de seguridad';
+
+  @override
+  String get kvTimedOut =>
+      'No hubo respuesta a tiempo. Vuelve a empezar la comprobación cuando estéis listos.';
+
+  @override
+  String get kvNumberInvalid => 'Introduce el número de 6 cifras.';
+
+  @override
+  String get kvSend => 'Enviar';
+
+  @override
+  String kvCompare(String name) {
+    return '¿Tú y $name veis los mismos caracteres?';
+  }
+
+  @override
+  String get kvCompareHelp =>
+      'Compáralos en persona o por llamada. Si no coinciden, alguien podría estar haciéndose pasar por esa persona.';
+
+  @override
+  String get kvMatch => 'Coinciden';
+
+  @override
+  String get kvNoMatch => 'No coinciden';
+
+  @override
+  String get kvBannerTitle => 'Una verificación de clave te espera';
+
+  @override
+  String kvBannerBody(String name) {
+    return 'Con $name.';
+  }
+
+  @override
+  String get kvOpen => 'Abrir';
+
+  @override
+  String formNeedsFirmware(String version) {
+    return 'Requiere firmware $version o posterior.';
+  }
+
+  @override
+  String get formBase64Help =>
+      'Base64, como lo muestran otras apps de Meshtastic.';
+
+  @override
+  String get formBase64Invalid => 'No es base64 válido.';
+
+  @override
+  String get formReveal => 'Mostrar';
+
+  @override
+  String get formHide => 'Ocultar';
+
+  @override
+  String get formAdd => 'Añadir';
+
+  @override
+  String get formRemove => 'Quitar';
+
+  @override
+  String get formKeyLength =>
+      'Una clave tiene 32 bytes (44 caracteres base64).';
+
+  @override
+  String get rsLicensedOnly =>
+      'Esta banda es solo para operadores con licencia (radioaficionados). Úsala solo si tienes licencia.';
 }

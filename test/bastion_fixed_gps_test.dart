@@ -48,10 +48,10 @@ void main() {
       ),
     ))));
     expect(find.text('GPS pins are hidden'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Rx gpio'), findsNothing);
-    expect(find.widgetWithText(TextField, 'Tx gpio'), findsNothing);
-    expect(find.widgetWithText(TextField, 'Gps en gpio'), findsNothing);
-    expect(find.widgetWithText(TextField, 'Position broadcast secs'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'GPS Receive GPIO'), findsNothing);
+    expect(find.widgetWithText(TextField, 'GPS Transmit GPIO'), findsNothing);
+    expect(find.widgetWithText(TextField, 'GPS Enable GPIO'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Broadcast Interval'), findsOneWidget);
     expect([draft.rxGpio, draft.txGpio, draft.gpsEnGpio], [34, 12, 4]);
   });
 
@@ -60,6 +60,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: ProtoFieldList(message: draft, writable: () => draft, changed: () {}),
     ))));
-    expect(find.widgetWithText(TextField, 'Rx gpio'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'GPS Receive GPIO'), findsOneWidget);
   });
 }

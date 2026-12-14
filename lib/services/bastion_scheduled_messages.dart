@@ -11,6 +11,7 @@ class BastionScheduledMessage {
     required this.destination,
     required this.channel,
     required this.dueAt,
+    this.channelKey,
   });
 
   factory BastionScheduledMessage.fromJson(Map<String, dynamic> json) => BastionScheduledMessage(
@@ -19,6 +20,7 @@ class BastionScheduledMessage {
         destination: json['destination'] as int,
         channel: json['channel'] as int,
         dueAt: DateTime.fromMillisecondsSinceEpoch(json['dueAt'] as int),
+        channelKey: json['chKey'] is String ? json['chKey'] as String : null,
       );
 
   final int id;
@@ -27,12 +29,18 @@ class BastionScheduledMessage {
   final int channel;
   final DateTime dueAt;
 
+  /// For a channel message, the identity of its channel, so it goes out in
+  /// whichever slot that channel is in when it is due. Null for DMs and
+  /// messages saved by older builds.
+  final String? channelKey;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'text': text,
         'destination': destination,
         'channel': channel,
         'dueAt': dueAt.millisecondsSinceEpoch,
+        if (channelKey != null) 'chKey': channelKey,
       };
 }
 
@@ -71,13 +79,20 @@ class BastionScheduledMessages extends ChangeNotifier {
   }
 
   /// Saves a message for later. Returns false when the list is full.
-  Future<bool> add({required String text, required int destination, required int channel, required DateTime dueAt}) async {
+  Future<bool> add({
+    required String text,
+    required int destination,
+    required int channel,
+    required DateTime dueAt,
+    String? channelKey,
+  }) async {
     if (_items.length >= maxItems) return false;
     var id = dueAt.microsecondsSinceEpoch;
     while (_items.any((i) => i.id == id)) {
       id++;
     }
-    _items.add(BastionScheduledMessage(id: id, text: text, destination: destination, channel: channel, dueAt: dueAt));
+    _items.add(BastionScheduledMessage(
+        id: id, text: text, destination: destination, channel: channel, dueAt: dueAt, channelKey: channelKey));
     await _changed();
     return true;
   }

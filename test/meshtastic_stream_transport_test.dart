@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:bastion/generated/meshtastic/mesh.pb.dart' show ToRadio;
 import 'package:bastion/services/meshtastic_ble_discovery.dart';
 import 'package:bastion/services/meshtastic_stream_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +83,34 @@ void main() {
     await peer.close();
     await lost.future.timeout(const Duration(seconds: 2));
     expect(transport.isConnected, isFalse);
+  });
+
+  test('an idle TCP link sends a heartbeat that is never nonce 1', () async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    final accepted = Completer<Socket>();
+    server.listen(accepted.complete);
+    final transport = MeshtasticTcpTransport(
+      host: '127.0.0.1',
+      port: server.port,
+      heartbeatEvery: const Duration(milliseconds: 50),
+    );
+    await transport.connect();
+    final peer = await accepted.future;
+    final framer = MeshtasticStreamFramer();
+    final frames = <Uint8List>[];
+    peer.listen((bytes) => frames.addAll(framer.add(bytes)));
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    expect(frames.length, greaterThanOrEqualTo(2));
+    for (final f in frames) {
+      final toRadio = ToRadio.fromBuffer(f);
+      expect(toRadio.hasHeartbeat(), isTrue);
+      expect(toRadio.heartbeat.nonce, isNot(1));
+    }
+    await transport.disconnect();
+    final after = frames.length;
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(frames.length, after, reason: 'no heartbeat after disconnect');
   });
 
   test('a local disconnect does not count as a lost link', () async {

@@ -28,6 +28,11 @@ class MeshtasticNode {
     this.batteryLevel,
     this.publicKey,
     this.viaMqtt = false,
+    this.radioFavorite = false,
+    this.radioIgnored = false,
+    this.heardOnCurrentLora = false,
+    this.keyVerified = false,
+    this.signs = false,
   });
 
   final int num;
@@ -71,6 +76,26 @@ class MeshtasticNode {
   /// Whether the node was last heard over MQTT rather than radio.
   final bool viaMqtt;
 
+  /// The radio's own NodeDB marks it a favourite (NodeInfo.is_favorite).
+  final bool radioFavorite;
+
+  /// The radio's own NodeDB ignores it (NodeInfo.is_ignored).
+  final bool radioIgnored;
+
+  /// The radio has heard this node over RF on the LoRa settings it uses now
+  /// (NodeInfo.heard_on_current_lora, firmware 2.8+), or the app heard it
+  /// directly since connecting. Older firmware never sets it: see
+  /// BastionUnheardNodes.supported.
+  final bool heardOnCurrentLora;
+
+  /// This radio's owner checked the node's key in person or by key
+  /// verification (NodeInfo.is_key_manually_verified).
+  final bool keyVerified;
+
+  /// The node signs its packets with XEdDSA (NodeInfo.has_xeddsa_signed,
+  /// firmware 2.8+).
+  final bool signs;
+
   /// Why there is no SNR to show, or null when there is one. Relayed and
   /// MQTT packets carry no signal reading for the node itself, so the app
   /// says so instead of showing 0 dB.
@@ -100,6 +125,11 @@ class MeshtasticNode {
     hopsAway: hopsAway,
     publicKey: publicKey,
     viaMqtt: viaMqtt,
+    radioFavorite: radioFavorite,
+    radioIgnored: radioIgnored,
+    heardOnCurrentLora: heardOnCurrentLora,
+    keyVerified: keyVerified,
+    signs: signs,
   );
 
   /// The name to show: your local name for the node when you gave it one,
@@ -125,6 +155,7 @@ class MeshtasticNode {
     double? snr,
     Uint8List? publicKey,
     bool? viaMqtt,
+    bool? heardOnCurrentLora,
   }) => MeshtasticNode(
     num: num,
     id: id ?? this.id,
@@ -142,6 +173,36 @@ class MeshtasticNode {
     batteryLevel: batteryLevel,
     publicKey: publicKey ?? this.publicKey,
     viaMqtt: viaMqtt ?? this.viaMqtt,
+    radioFavorite: radioFavorite,
+    radioIgnored: radioIgnored,
+    heardOnCurrentLora: heardOnCurrentLora ?? this.heardOnCurrentLora,
+    keyVerified: keyVerified,
+    signs: signs,
+  );
+
+  /// This node with the radio's favourite and ignore flags replaced.
+  MeshtasticNode withRadioFlags({bool? favorite, bool? ignored}) => MeshtasticNode(
+    num: num,
+    id: id,
+    longName: longName,
+    shortName: shortName,
+    hardwareModel: hardwareModel,
+    latitude: latitude,
+    longitude: longitude,
+    altitudeMeters: altitudeMeters,
+    positionTime: positionTime,
+    positionPrecisionBits: positionPrecisionBits,
+    lastHeard: lastHeard,
+    snr: snr,
+    hopsAway: hopsAway,
+    batteryLevel: batteryLevel,
+    publicKey: publicKey,
+    viaMqtt: viaMqtt,
+    radioFavorite: favorite ?? radioFavorite,
+    radioIgnored: ignored ?? radioIgnored,
+    heardOnCurrentLora: heardOnCurrentLora,
+    keyVerified: keyVerified,
+    signs: signs,
   );
 }
 
@@ -198,6 +259,53 @@ class MeshtasticNodeDatabase {
     _subscription = session.incomingEnvelopes.listen(handleEnvelope);
   }
 
+  /// Records the radio's favourite and ignore flags for [num] after the app
+  /// changed them; the radio does not send the NodeInfo again.
+  void setRadioFlags(int num, {bool? favorite, bool? ignored}) {
+    final node = _nodes[num];
+    if (node == null) return;
+    _nodes[num] = node.withRadioFlags(favorite: favorite, ignored: ignored);
+    _changes.add(nodes);
+  }
+
+  /// Records that [num]'s key was just verified on the radio.
+  void setKeyVerified(int num) {
+    final node = _nodes[num];
+    if (node == null) return;
+    _nodes[num] = MeshtasticNode(
+      num: node.num,
+      id: node.id,
+      longName: node.longName,
+      shortName: node.shortName,
+      hardwareModel: node.hardwareModel,
+      latitude: node.latitude,
+      longitude: node.longitude,
+      altitudeMeters: node.altitudeMeters,
+      positionTime: node.positionTime,
+      positionPrecisionBits: node.positionPrecisionBits,
+      lastHeard: node.lastHeard,
+      snr: node.snr,
+      hopsAway: node.hopsAway,
+      batteryLevel: node.batteryLevel,
+      publicKey: node.publicKey,
+      viaMqtt: node.viaMqtt,
+      radioFavorite: node.radioFavorite,
+      radioIgnored: node.radioIgnored,
+      heardOnCurrentLora: node.heardOnCurrentLora,
+      keyVerified: true,
+      signs: node.signs,
+    );
+    _changes.add(nodes);
+  }
+
+  /// Forgets [num] after the radio was told to remove it.
+  void remove(int num) {
+    if (_nodes.remove(num) != null) _changes.add(nodes);
+  }
+
+  /// Whether the radio's NodeDB has sent [num].
+  bool knows(int num) => _nodes.containsKey(num);
+
   /// Applies one FromRadio envelope. Public for tests.
   void handleEnvelope(Uint8List bytes) {
     final pb.FromRadio envelope;
@@ -240,6 +348,8 @@ class MeshtasticNodeDatabase {
       // signal; relayed and MQTT copies keep the last direct reading.
       snr: MeshtasticNodeInfoCodec.directSnr(packet),
       viaMqtt: packet.viaMqtt,
+      // Heard over RF just now, so on the current LoRa settings.
+      heardOnCurrentLora: packet.viaMqtt ? null : true,
     );
     var identity = false;
     final data = packet.decoded;
@@ -327,6 +437,11 @@ abstract final class MeshtasticNodeInfoCodec {
           : null,
       hopsAway: info.hasHopsAway() ? info.hopsAway : null,
       viaMqtt: info.viaMqtt,
+      radioFavorite: info.isFavorite,
+      radioIgnored: info.isIgnored,
+      heardOnCurrentLora: info.heardOnCurrentLora,
+      keyVerified: info.isKeyManuallyVerified,
+      signs: info.hasXeddsaSigned,
       batteryLevel:
           includeCachedBattery &&
               info.hasDeviceMetrics() &&

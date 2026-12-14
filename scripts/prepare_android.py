@@ -224,6 +224,8 @@ class MainActivity : FlutterFragmentActivity() {
         }
         // The compass for "Point me to it" (HeadingStream.kt, from android_overlay).
         HeadingStream.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        // Wakes the resting phone GPS when the phone starts moving (MotionStream.kt).
+        MotionStream.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         // SARNEG clipboard: sensitive copy and a real clear (SecretClipboardChannel.kt).
         SecretClipboardChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
         // Connect links from QR codes, the web or NFC tags (LinkChannel.kt).
