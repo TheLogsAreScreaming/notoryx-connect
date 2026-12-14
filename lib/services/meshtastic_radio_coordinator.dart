@@ -38,6 +38,7 @@ import 'bastion_settings_evidence.dart';
 import 'bastion_waypoints.dart';
 import 'bastion_beacons.dart';
 import 'bastion_radio_data.dart';
+import 'bastion_pax_log.dart';
 import 'bastion_chat_marks.dart';
 import 'bastion_chat_store.dart';
 import 'bastion_connection_log.dart';
@@ -108,6 +109,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     trip.addListener(notifyListeners);
     BastionPreferences.instance.addListener(_applyRetention);
     unawaited(trip.load());
+    unawaited(pax.load());
     filters.addListener(notifyListeners);
     unawaited(filters.load());
     _lifecycle = AppLifecycleListener(
@@ -528,6 +530,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
 
   /// Packets heard on this radio, for the live Traffic map.
   final BastionTrafficLog traffic = BastionTrafficLog();
+
+  /// Paxcounter reports: how many devices nodes see nearby.
+  final BastionPaxLog pax = BastionPaxLog();
   static const _sharePreferenceKey = 'bastion.share_phone_location';
   static const _precisionPreferenceKey = 'bastion.share_location_precision';
   int _locationPrecision = BastionPhonePositionSharer.precise;
@@ -1526,6 +1531,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         try {
           final envelope = pb.FromRadio.fromBuffer(bytes);
           if (!envelope.hasPacket()) return;
+          unawaited(pax.handlePacket(envelope.packet));
           final packet = TrafficPacket.fromMeshPacket(envelope.packet, local: local, heard: DateTime.now());
           if (packet != null) traffic.add(packet);
         } on InvalidProtocolBufferException {
