@@ -793,6 +793,26 @@
   "setAlertsSub": "Phone notifications only; nothing is sent over the mesh",
   "setLowBattery": "Low battery",
   "setThreshold": "Battery threshold",
+  "sensorAlertTitle": "{name}: sensor",
+  "@sensorAlertTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sensorTitle": "Sensor reports",
+  "sensorCount": "{count, plural, =1{1 report} other{{count} reports}}",
+  "@sensorCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sensorClear": "Clear",
+  "setSensor": "Sensor reports",
+  "setSensorSub": "A node's door, gate or motion sensor sends a report.",
   "setNewNode": "New node",
   "setNewNodeSub": "Your radio hears a node for the first time",
   "setFavQuiet": "Favorite goes quiet",

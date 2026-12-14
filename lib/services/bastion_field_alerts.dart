@@ -16,6 +16,7 @@ class BastionAlertSettings {
     this.meshDrop = false,
     this.favoriteBack = false,
     this.backAfter = const Duration(hours: 6),
+    this.sensor = true,
   });
 
   static const key = 'bastion.alerts.v1';
@@ -41,10 +42,13 @@ class BastionAlertSettings {
   /// A favorite node is heard again after at least [backAfter] of silence.
   final bool favoriteBack;
   final Duration backAfter;
+  /// A node's detection sensor (door, gate, motion) reports something.
+  final bool sensor;
+
   static const backChoices = [Duration(hours: 1), Duration(hours: 6), Duration(hours: 24), Duration(days: 3)];
 
   BastionAlertSettings copyWith({bool? lowBattery, int? batteryThreshold, bool? newNode,
-      bool? favoriteSilent, Duration? silence, bool? meshDrop, bool? favoriteBack, Duration? backAfter}) =>
+      bool? favoriteSilent, Duration? silence, bool? meshDrop, bool? favoriteBack, Duration? backAfter, bool? sensor}) =>
       BastionAlertSettings(
     lowBattery: lowBattery ?? this.lowBattery,
     batteryThreshold: batteryThreshold ?? this.batteryThreshold,
@@ -54,6 +58,7 @@ class BastionAlertSettings {
     meshDrop: meshDrop ?? this.meshDrop,
     favoriteBack: favoriteBack ?? this.favoriteBack,
     backAfter: backAfter ?? this.backAfter,
+    sensor: sensor ?? this.sensor,
   );
 
   Map<String, Object> toJson() => {
@@ -61,6 +66,7 @@ class BastionAlertSettings {
     'newNode': newNode, 'favoriteSilent': favoriteSilent, 'silenceMinutes': silence.inMinutes,
     'meshDrop': meshDrop,
     'favoriteBack': favoriteBack, 'backAfterMinutes': backAfter.inMinutes,
+    'sensor': sensor,
   };
 
   /// Unknown or out-of-range values fall back to the defaults.
@@ -78,6 +84,7 @@ class BastionAlertSettings {
       meshDrop: json['meshDrop'] is bool ? json['meshDrop'] as bool : d.meshDrop,
       favoriteBack: json['favoriteBack'] is bool ? json['favoriteBack'] as bool : d.favoriteBack,
       backAfter: backChoices.firstWhere((c) => c.inMinutes == json['backAfterMinutes'], orElse: () => d.backAfter),
+      sensor: json['sensor'] is bool ? json['sensor'] as bool : d.sensor,
     );
   }
 
@@ -108,7 +115,7 @@ class BastionAlertSettings {
   int get hashCode => jsonEncode(toJson()).hashCode;
 }
 
-enum BastionAlertKind { lowBattery, newNode, favoriteSilent, sosAcknowledged, checkInDue, contactOverdue, geofenceArrive, geofenceLeave, keyChanged, meshDrop, offRoute, automation, favoriteBack, sosRelayed, drivePaused }
+enum BastionAlertKind { lowBattery, newNode, favoriteSilent, sosAcknowledged, checkInDue, contactOverdue, geofenceArrive, geofenceLeave, keyChanged, meshDrop, offRoute, automation, favoriteBack, sosRelayed, drivePaused, sensor }
 
 @immutable
 class BastionFieldAlert {
