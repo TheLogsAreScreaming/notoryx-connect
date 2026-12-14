@@ -287,7 +287,9 @@ class _NodesPage extends StatelessWidget {
                 ),
                 trailing: OutlinedButton(
                   key: const ValueKey('disconnect-radio'),
-                  onPressed: radio.busy ? null : radio.disconnect,
+                  // Stays enabled while connecting: the radio stops the
+                  // attempt as soon as it can rather than ignoring the press.
+                  onPressed: radio.disconnect,
                   child: Text(l.commonDisconnect, maxLines: 1, softWrap: false),
                 ),
               ),
@@ -359,7 +361,7 @@ class _NodesPage extends StatelessWidget {
                         (radio.isReady || radio.isReconnecting) &&
                             radio.connection.deviceName == item.name
                         ? OutlinedButton(
-                            onPressed: radio.busy ? null : radio.disconnect,
+                            onPressed: radio.disconnect,
                             child: Text(
                               l.commonDisconnect,
                               maxLines: 1,
