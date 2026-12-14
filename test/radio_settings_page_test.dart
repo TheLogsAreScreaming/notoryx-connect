@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:bastion/radio_settings_page.dart';
 import 'package:bastion/generated/meshtastic/admin.pb.dart';
+import 'package:bastion/generated/meshtastic/config.pb.dart';
 import 'package:bastion/generated/meshtastic/mesh.pb.dart' show Routing_Error, User;
 import 'package:bastion/generated/meshtastic/module_config.pb.dart';
 import 'package:bastion/services/meshtastic_admin_session.dart';
@@ -37,7 +38,36 @@ class RefusingRadio extends SaveVerificationRadio {
   }
 }
 
+class LoraRadio extends MeshtasticRadioCoordinator {
+  LoraRadio(this.firmware);
+  final String firmware;
+  @override bool get canAdminister => true;
+  @override int? get localNodeNum => 42;
+  @override String? get firmwareVersion => firmware;
+  @override Future<Config> readConfig(AdminMessage_ConfigType type) async => Config(
+      lora: Config_LoRaConfig(
+          region: Config_LoRaConfig_RegionCode.US, usePreset: false, bandwidth: 250, spreadFactor: 11, codingRate: 5, hopLimit: 3));
+}
+
 void main() {
+  for (final (firmware, lna) in [('2.8.3', true), ('2.6.11', false)]) {
+    testWidgets('the LoRa form takes units, help, bounds and gates from the registry on $firmware', (tester) async {
+      final radio = LoraRadio(firmware); addTearDown(radio.dispose);
+      await tester.pumpWidget(MaterialApp(localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: RadioSettingsPage(radio: radio)));
+      await tester.tap(find.text('LoRa')); await tester.pumpAndSettle();
+      final bandwidth = tester.widget<TextField>(find.widgetWithText(TextField, '250'));
+      expect(bandwidth.decoration!.suffixText, 'kHz');
+      final spread = find.widgetWithText(TextField, '11');
+      expect(tester.widget<TextField>(spread).decoration!.helperText, contains('chirps'));
+      await tester.enterText(spread, '13'); await tester.pump();
+      expect(find.text('≤ 12'), findsOneWidget);
+      // fem_lna_mode is new in firmware 2.7.20.
+      expect(find.byKey(const ValueKey('lora-lna'), skipOffstage: false), lna ? findsOneWidget : findsNothing);
+      expect(tester.widget<Slider>(find.byKey(const ValueKey('lora-hop-limit'), skipOffstage: false)).max, 7);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('a write the radio refused says "not saved" and allows another try', (tester) async {
     final radio = RefusingRadio(); addTearDown(radio.dispose);
     await tester.pumpWidget(MaterialApp(localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: RadioSettingsPage(radio: radio)));

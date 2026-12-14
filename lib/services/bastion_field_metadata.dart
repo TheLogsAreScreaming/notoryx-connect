@@ -1,5 +1,6 @@
 import 'package:protobuf/protobuf.dart';
 
+import '../generated/meshtastic/field_metadata_l10n.dart';
 import '../generated/meshtastic/field_metadata_registry.dart';
 import 'bastion_firmware.dart';
 
@@ -54,6 +55,23 @@ abstract final class BastionFieldMetadata {
     final meta = fieldMetadataRegistry[message.info_.qualifiedMessageName]?[field.tagNumber];
     if (meta == null || meta.protoName != field.protoName) return null;
     return meta;
+  }
+
+  /// Metadata for the field of [message] named [protoName] in the .proto,
+  /// for forms built by hand around one message.
+  static FieldMeta? named(GeneratedMessage message, String protoName) {
+    for (final field in message.info_.fieldInfo.values) {
+      if (field.protoName == protoName) return of(message, field);
+    }
+    return null;
+  }
+
+  /// [english] (a registry label or description) in [languageCode], from
+  /// tool/field_metadata_l10n; English when there is no translation, as
+  /// for text a newer protobufs release added.
+  static String? translate(String? english, String languageCode) {
+    if (english == null) return null;
+    return fieldMetadataTranslations[languageCode]?[english] ?? english;
   }
 
   /// Whether [meta]'s field is offered on [firmware]; unknown firmware fits.

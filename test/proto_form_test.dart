@@ -4,6 +4,9 @@ import 'package:bastion/generated/meshtastic/config.pb.dart';
 import 'package:bastion/generated/meshtastic/module_config.pb.dart';
 import 'package:bastion/l10n/generated/app_localizations.dart';
 import 'package:bastion/proto_form.dart';
+import 'package:bastion/generated/meshtastic/field_metadata_l10n.dart';
+import 'package:bastion/generated/meshtastic/field_metadata_registry.dart';
+import 'package:bastion/services/bastion_field_metadata.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/protobuf.dart';
@@ -20,6 +23,31 @@ void main() {
   test('labels split camelCase field names', () {
     expect(ProtoFieldList.label('positionBroadcastSecs'), 'Position broadcast secs');
     expect(ProtoFieldList.label('txEnabled'), 'Tx enabled');
+  });
+
+  test('every registry label and description is translated', () {
+    final texts = {
+      for (final fields in fieldMetadataRegistry.values)
+        for (final meta in fields.values) ...[?meta.label, ?meta.description],
+    };
+    for (final language in ['de', 'es', 'fr']) {
+      final missing = texts.where((t) => fieldMetadataTranslations[language]?[t] == null).toList();
+      expect(missing, isEmpty, reason: '$language: run python3 tool/gen_field_metadata.py --l10n');
+    }
+    // Text a newer protobufs release adds stays in English until translated.
+    expect(BastionFieldMetadata.translate('Brand New Field', 'de'), 'Brand New Field');
+  });
+
+  testWidgets('registry labels and help follow the app language', (tester) async {
+    final draft = Config_LoRaConfig(hopLimit: 3);
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('de'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: SingleChildScrollView(child: ProtoFieldList(message: draft, writable: () => draft, changed: () {}))),
+    ));
+    expect(find.text('Sprunglimit'), findsOneWidget);
+    expect(find.text('Hop Limit'), findsNothing);
   });
 
   testWidgets('edits bools, numbers and enums in place', (tester) async {

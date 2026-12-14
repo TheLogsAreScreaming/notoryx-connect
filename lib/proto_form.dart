@@ -123,8 +123,9 @@ class ProtoFieldList extends StatelessWidget {
   Widget _field(BuildContext context, FieldInfo<dynamic> field) {
     final tag = field.tagNumber;
     final meta = BastionFieldMetadata.of(message, field);
-    final name = meta?.label ?? label(field.name);
-    final help = meta?.description;
+    final language = Localizations.localeOf(context).languageCode;
+    final name = BastionFieldMetadata.translate(meta?.label, language) ?? label(field.name);
+    final help = BastionFieldMetadata.translate(meta?.description, language);
     final unit = meta?.unit;
     final base = _base(field.type);
     final value = message.getField(tag);
