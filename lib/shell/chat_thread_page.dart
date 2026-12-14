@@ -147,6 +147,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
         destination: conversation.destination,
         channel: slot,
         replyId: replyId,
+        channelKey: conversation.channelKey,
       );
       if (quickText == null) {
         composer.clear();
@@ -196,7 +197,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     );
     if (choice == null || !mounted) return;
     final saved = await _scheduled.add(
-        text: text, destination: conversation.destination, channel: radio.sendSlotFor(conversation) ?? conversation.channel, dueAt: choice);
+        text: text, destination: conversation.destination, channel: radio.sendSlotFor(conversation) ?? conversation.channel,
+        channelKey: conversation.isChannel ? conversation.channelKey : null, dueAt: choice);
     if (!mounted) return;
     if (!saved) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatsScheduleFull(BastionScheduledMessages.maxItems))));
@@ -811,12 +813,20 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     );
   }
 
+  /// Whether scheduled [m] belongs to this channel chat: by channel identity
+  /// when both have one, else by slot.
+  bool _isThisChannel(BastionScheduledMessage m) {
+    final key = conversation.channelKey;
+    if (key != null && m.channelKey != null) return m.channelKey == key;
+    return m.channel == (radio.sendSlotFor(conversation) ?? conversation.channel);
+  }
+
   Widget _scheduledFor(BuildContext context) => ListenableBuilder(
         listenable: _scheduled,
         builder: (context, _) {
           final items = [
             for (final m in _scheduled.items)
-              if (m.destination == conversation.destination && (conversation.isChannel ? m.channel == (radio.sendSlotFor(conversation) ?? conversation.channel) : true)) m
+              if (m.destination == conversation.destination && (!conversation.isChannel || _isThisChannel(m))) m
           ];
           if (items.isEmpty) return const SizedBox.shrink();
           final now = DateTime.now();

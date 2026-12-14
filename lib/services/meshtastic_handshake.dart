@@ -15,7 +15,9 @@ import 'meshtastic_radio_transport.dart';
 ///
 /// While the radio has not yet answered with `my_info`, the stage-1
 /// `want_config` is re-sent every [resendInterval]: a radio that is still
-/// rebooting misses the first request. The progress watchdog follows
+/// rebooting misses the first request. Re-sends stop once any part of the
+/// config dump arrives, and a tick is skipped when anything arrived during
+/// it, so a slow link that is already answering isn't asked to start over. The progress watchdog follows
 /// Meshtastic-Android #6848 and the resend follows meshtastic/python #1018
 /// (both GPL-3.0; see THIRD_PARTY_NOTICES.md).
 class MeshtasticHandshake {
@@ -55,7 +57,8 @@ class MeshtasticHandshake {
   Timer? _capTimer;
   Timer? _resendTimer;
   int _heartbeatNonce = 2;
-  bool _sawMyInfo = false;
+  bool _dumpStarted = false;
+  bool _arrivedSinceTick = false;
   int _resends = 0;
   String stage = 'idle';
 
@@ -74,7 +77,8 @@ class MeshtasticHandshake {
     // as handled so the failure surfaces only through `synchronize`.
     _stage1!.future.ignore();
     _stage2!.future.ignore();
-    _sawMyInfo = false;
+    _dumpStarted = false;
+    _arrivedSinceTick = false;
     _resends = 0;
     receivedItems = 0;
 
@@ -144,10 +148,15 @@ class MeshtasticHandshake {
   void _armResend() {
     _resendTimer?.cancel();
     _resendTimer = Timer.periodic(resendInterval, (timer) {
-      if (_sawMyInfo ||
+      if (_dumpStarted ||
           (_stage1?.isCompleted ?? true) ||
           _resends >= maxResends) {
         timer.cancel();
+        return;
+      }
+      if (_arrivedSinceTick) {
+        // The radio is talking; give it another interval before asking again.
+        _arrivedSinceTick = false;
         return;
       }
       _resends++;
@@ -171,7 +180,7 @@ class MeshtasticHandshake {
     if (envelope.rebooted) {
       // A radio that is still starting up can announce its reboot before it
       // has answered anything. Ask again instead of failing the handshake.
-      if (!_sawMyInfo && !(_stage1?.isCompleted ?? true)) {
+      if (!_dumpStarted && !(_stage1?.isCompleted ?? true)) {
         _armStall(configNonce);
         unawaited(
           session
@@ -186,8 +195,11 @@ class MeshtasticHandshake {
       return;
     }
 
-    if (envelope.kind == FromRadioPayloadKind.myInfo) {
-      _sawMyInfo = true;
+    _arrivedSinceTick = true;
+    if (_isConfigDump(envelope.kind)) {
+      // my_info comes first in the dump; if it was lost, anything else from
+      // the dump still shows the request was heard.
+      _dumpStarted = true;
       _resendTimer?.cancel();
     }
 
@@ -210,6 +222,22 @@ class MeshtasticHandshake {
       _stage2!.complete();
     }
   }
+
+  /// Whether [kind] is part of the answer to want_config, rather than
+  /// traffic the radio sends anyway (mesh packets, logs, queue status).
+  static bool _isConfigDump(FromRadioPayloadKind kind) => switch (kind) {
+        FromRadioPayloadKind.myInfo ||
+        FromRadioPayloadKind.nodeInfo ||
+        FromRadioPayloadKind.config ||
+        FromRadioPayloadKind.moduleConfig ||
+        FromRadioPayloadKind.channel ||
+        FromRadioPayloadKind.metadata ||
+        FromRadioPayloadKind.fileInfo ||
+        FromRadioPayloadKind.deviceUi ||
+        FromRadioPayloadKind.configCompleteId =>
+          true,
+        _ => false,
+      };
 
   void _completeError(Object error) {
     _cancelTimers();

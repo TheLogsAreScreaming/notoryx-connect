@@ -1422,6 +1422,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   List<int> get prunableUnheardNodes => BastionUnheardNodes.prunable(
     unheardOnCurrentLora,
     favorites: favoriteNums,
+    ignored: filters.ignored,
   );
 
   /// Asks the radio to drop [prunableUnheardNodes] from its NodeDB (one
@@ -1435,19 +1436,23 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       return (removed: 0, problem: BastionText.l.svcNodesPruneUnavailable);
     }
     var removed = 0;
+    String? problem;
     for (final num in prunableUnheardNodes) {
       try {
         await admin.removeNode(num);
       } on MeshtasticAdminException catch (error) {
-        return (removed: removed, problem: error.plainReason);
+        problem = error.plainReason;
+        break;
       } catch (error) {
-        return (removed: removed, problem: '$error');
+        problem = '$error';
+        break;
       }
       nodeDatabase.remove(num);
       removed++;
     }
-    notifyListeners();
-    return (removed: removed, problem: null);
+    // Nodes removed before a refusal are gone too, so the list must redraw.
+    if (removed > 0) notifyListeners();
+    return (removed: removed, problem: problem);
   }
 
   /// Why the last favourite or ignore change didn't reach the radio, or
@@ -1828,6 +1833,14 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
             ..requestKey = _sendOwnNodeInfo
             ..beforeDirectSend = _refreshContactBeforeDm;
       messaging.channelKeyFor = (slot) => channelKeys[slot];
+      messaging.channelSlotFor = (key) {
+        final keys = channelKeys;
+        if (keys.isEmpty) return null;
+        for (final MapEntry(key: slot, value: k) in keys.entries) {
+          if (k == key) return slot;
+        }
+        return -1;
+      };
       _nodeVault.detach();
       final handshake = MeshtasticHandshake(
         session: session,
@@ -2828,7 +2841,11 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     int channel = 0,
     int? replyId,
     bool automation = false,
+    String? channelKey,
   }) async {
+    final key = destination == MeshtasticTextCodec.broadcastNode
+        ? channelKey ?? channelKeys[channel]
+        : null;
     final messaging = _messaging;
     if (messaging != null) {
       final id = await messaging.sendText(
@@ -2837,6 +2854,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         channel: channel,
         replyId: replyId,
         automation: automation,
+        channelKey: key,
       );
       _syncMessageSnapshot(messaging);
       notifyListeners();
@@ -2853,6 +2871,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       text: trimmed,
       destination: destination,
       channel: channel,
+      channelKey: key,
       packetId: packetId,
       replyId: replyId,
       queuedAt: DateTime.now(),
@@ -2872,6 +2891,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         direction: BastionMessageDirection.outgoing,
         deliveryState: BastionDeliveryState.queued,
         replyId: replyId,
+        channelKey: key,
       ),
     ];
     _archivedMessages = BastionHistoryLimit.trim(

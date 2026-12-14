@@ -46,7 +46,17 @@ class _ChatsPageState extends State<BastionChatsPage> {
   Future<void> _sendDue() async {
     if (!radio.isReady) return;
     await _scheduled.flushDue(DateTime.now(), (m) async {
-      await radio.sendText(text: m.text, destination: m.destination, channel: m.channel);
+      // The channel's slot now, which may have moved since it was scheduled.
+      final slot = radio.sendSlotFor(BastionConversation.channel(m.channel, channelKey: m.channelKey));
+      if (m.channelKey != null && slot == null) {
+        throw StateError('The channel is no longer on the radio.');
+      }
+      await radio.sendText(
+        text: m.text,
+        destination: m.destination,
+        channel: m.channelKey == null ? m.channel : slot!,
+        channelKey: m.channelKey,
+      );
     });
   }
 

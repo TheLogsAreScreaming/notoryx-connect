@@ -32,13 +32,18 @@ abstract final class BastionUnheardNodes {
     return [for (final n in list) if (isUnheard(n, localNum: localNum)) n];
   }
 
-  /// Of [unheard], the ones offered for removal: favourites (the app's or
-  /// the radio's) and ignored nodes are kept, so their marks survive.
+  /// Of [unheard], the ones offered for removal: favourites and ignored
+  /// nodes (the app's or the radio's) are kept, so their marks survive.
   static List<int> prunable(
     Iterable<MeshtasticNode> unheard, {
     required Set<int> favorites,
+    Set<int> ignored = const {},
   }) => [
     for (final n in unheard)
-      if (!n.radioFavorite && !n.radioIgnored && !favorites.contains(n.num)) n.num,
+      if (!n.radioFavorite &&
+          !n.radioIgnored &&
+          !favorites.contains(n.num) &&
+          !ignored.contains(n.num))
+        n.num,
   ];
 }

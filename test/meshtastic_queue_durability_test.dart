@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:bastion/generated/meshtastic/mesh.pb.dart';
 import 'package:bastion/services/bastion_message_archive.dart';
 import 'package:bastion/services/meshtastic_connection_controller.dart';
 import 'package:bastion/services/meshtastic_messaging_service.dart';
@@ -75,6 +76,34 @@ void main() {
     // The app dies here; a fresh service reads the same storage.
     final reopened = await make();
     expect(reopened.pending.single.text, 'saved');
+  });
+
+  test('a queued channel message goes out in the slot its channel is in now', () async {
+    final service = await make();
+    service.channelKeyFor = (slot) => slot == 1 ? 'team' : null;
+    await service.sendText(text: 'regroup', channel: 1);
+    // The radio's channels were rearranged while the message waited.
+    service.channelSlotFor = (key) => key == 'team' ? 3 : -1;
+    connection.markReady();
+    await settle();
+    expect(ToRadio.fromBuffer(transport.sent.single).packet.channel, 3);
+  });
+
+  test('a queued channel message is held when its channel is gone', () async {
+    final service = await make();
+    await service.sendText(text: 'regroup', channel: 1, channelKey: 'team');
+    service.channelSlotFor = (key) => -1;
+    connection.markReady();
+    await settle();
+    expect(transport.sent, isEmpty);
+    expect(service.held.single.text, 'regroup');
+  });
+
+  test('a queued channel message keeps its channel identity across a restart', () async {
+    final first = await make();
+    await first.sendText(text: 'regroup', channel: 1, channelKey: 'team');
+    final reopened = await make();
+    expect(reopened.pending.single.channelKey, 'team');
   });
 
   test('a message queued over a day ago is held, not sent', () async {

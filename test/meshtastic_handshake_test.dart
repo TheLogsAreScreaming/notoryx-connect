@@ -101,6 +101,8 @@ final _myInfo = Uint8List.fromList([0x1a, 0x02, 0x08, 0x01]);
 // FromRadio.node_info (field 4) with an empty NodeInfo.
 final _nodeInfo = Uint8List.fromList([0x22, 0x00]);
 final _rebooted = Uint8List.fromList([0x40, 0x01]);
+// A FromRadio with an empty mesh packet: traffic, not part of the dump.
+final _meshPacket = Uint8List.fromList([0x12, 0x00]);
 
 class _DrainableTransport extends HandshakeTransport
     implements MeshtasticDrainableTransport {
@@ -210,6 +212,40 @@ void main() {
         async.elapse(const Duration(milliseconds: 10));
         expect(done, isTrue);
         expect(handshake.resends, 2);
+      });
+    });
+
+    test('a dump already arriving without my_info is not restarted', () {
+      fakeAsync((async) {
+        setUpRadio(async);
+        final handshake = build();
+        handshake.synchronize().ignore();
+        async.flushMicrotasks();
+        // my_info was lost on a slow link, but the rest of the dump comes.
+        transport.inbound.add(_nodeInfo);
+        async.elapse(const Duration(seconds: 12));
+        expect(transport.countWantConfig(69420), 1);
+        expect(handshake.resends, 0);
+      });
+    });
+
+    test('a resend waits while the radio is still sending something', () {
+      fakeAsync((async) {
+        setUpRadio(async);
+        final handshake = build();
+        handshake.synchronize().ignore();
+        async.flushMicrotasks();
+        // Mesh traffic left in the mailbox keeps arriving for 5 s.
+        for (var i = 0; i < 5; i++) {
+          async.elapse(const Duration(seconds: 1));
+          transport.inbound.add(_meshPacket);
+        }
+        // The ticks at 3 s and 6 s each saw something arrive, so neither asked.
+        async.elapse(const Duration(seconds: 1, milliseconds: 500));
+        expect(transport.countWantConfig(69420), 1);
+        // Then 3 s of silence: the tick at 9 s asks again.
+        async.elapse(const Duration(seconds: 3));
+        expect(transport.countWantConfig(69420), 2);
       });
     });
 

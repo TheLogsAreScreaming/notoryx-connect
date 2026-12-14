@@ -173,6 +173,7 @@ class MeshtasticMessagingService {
     int? replyId,
     bool reaction = false,
     bool automation = false,
+    String? channelKey,
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) {
@@ -180,10 +181,14 @@ class MeshtasticMessagingService {
     }
     final id = _packetIdFactory() & 0xffffffff;
     final packetId = id == 0 ? 1 : id;
+    final key = destination == MeshtasticTextCodec.broadcastNode
+        ? channelKey ?? channelKeyFor?.call(channel)
+        : null;
     final pending = PendingTextMessage(
       text: trimmed,
       destination: destination,
       channel: channel,
+      channelKey: key,
       packetId: packetId,
       replyId: replyId,
       isReaction: reaction,
@@ -205,9 +210,7 @@ class MeshtasticMessagingService {
       replyId: replyId,
       isReaction: reaction,
       isAutomation: automation,
-      channelKey: destination == MeshtasticTextCodec.broadcastNode
-          ? channelKeyFor?.call(channel)
-          : null,
+      channelKey: key,
     ));
     _trimHistory();
 
@@ -297,7 +300,14 @@ class MeshtasticMessagingService {
           if (!_pending.contains(message)) continue; // deleted meanwhile
         }
         first = false;
-        final handingOff = message.copyWith(handoff: true);
+        final key = message.channelKey;
+        final slot = key == null ? message.channel : channelSlotFor?.call(key) ?? message.channel;
+        if (slot < 0) {
+          // Its channel is no longer on the radio; its old slot may hold another.
+          _hold(message);
+          continue;
+        }
+        final handingOff = message.copyWith(handoff: true, channel: slot);
         _pending[index] = handingOff;
         await _archive?.save(messages: _messages, pending: _pending);
         try {
@@ -357,6 +367,11 @@ class MeshtasticMessagingService {
   /// The identity of the channel in slot [slot] ([BastionChannelIdentity]),
   /// recorded on channel messages so history follows the channel.
   String? Function(int slot)? channelKeyFor;
+
+  /// The slot the channel with identity [key] is in now, for queued channel
+  /// messages; -1 when the radio no longer has that channel. Unset, or
+  /// returning null, keeps the slot the message was written in.
+  int? Function(String key)? channelSlotFor;
 
   /// Gives channel messages saved without an identity the identity of the
   /// channel now in their slot (a one-time migration of slot-keyed

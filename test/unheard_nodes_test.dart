@@ -80,6 +80,8 @@ void main() {
   test('favourites and ignored nodes are kept when pruning', () {
     final unheard = [_node(2), _node(3, fav: true), _node(4, ignored: true), _node(5)];
     expect(BastionUnheardNodes.prunable(unheard, favorites: {5}), [2]);
+    // Ignored only in the app (not on the radio) is kept too.
+    expect(BastionUnheardNodes.prunable(unheard, favorites: {5}, ignored: {2}), isEmpty);
   });
 
   test('admin session removes a node by number', () async {

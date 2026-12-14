@@ -62,17 +62,45 @@ void main() {
     expect(source.log, ['gps', 'rest 50']);
     expect(sent, hasLength(1));
 
-    // Small drift while resting is ignored.
+    // Small drift while resting doesn't wake the GPS; the resting fix goes
+    // out again once the 5-minute refresh is due.
     source.movement.add(_at(45.0002, -110.0, 10)); // ~22 m
     await _settle();
     expect(s.isResting, isTrue);
+    expect(sent, hasLength(2));
+    expect(sent.last, BastionPhonePositionSharer.encode(_at(45.0, -110.0, 10), 1));
 
     source.movement.add(_at(45.002, -110.0, 12)); // ~220 m
     await _settle();
     expect(s.isResting, isFalse);
     expect(source.log, ['gps', 'rest 50', 'gps']);
-    expect(sent, hasLength(2), reason: 'moved: position goes out at once');
+    expect(sent, hasLength(3), reason: 'moved: position goes out at once');
     await s.stop();
+  });
+
+  test('a resting GPS still refreshes the position on schedule', () async {
+    var now = DateTime.utc(2026, 12, 1, 12, 2);
+    final s = BastionPhonePositionSharer(
+      source: source,
+      send: (b) async => sent.add(b),
+      localNodeNum: 1,
+      minInterval: const Duration(milliseconds: 30),
+      clock: () => now = now.add(const Duration(minutes: 1)),
+    );
+    await s.start();
+    for (var i = 0; i < 3; i++) {
+      source.gps.add(_at(45.0, -110.0, i));
+    }
+    await _settle();
+    expect(s.isResting, isTrue);
+    final beforeRest = sent.length;
+    // No movement fixes arrive at all, yet the position goes out again.
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(sent.length, greaterThan(beforeRest));
+    await s.stop();
+    final after = sent.length;
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(sent, hasLength(after), reason: 'stopping ends the refresh');
   });
 
   test('moving fixes keep the GPS on', () async {

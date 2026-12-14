@@ -157,8 +157,10 @@ class GeolocatorLocationSource implements RestingLocationSource {
 /// The GPS rests while the phone is still (after Meshtastic-Android #8144):
 /// after [stillFixes] fixes in a row inside the same precision cell, the GPS
 /// feed stops and only low-power location runs, waiting for the phone to
-/// move [wakeMeters]; then the GPS starts again. Needs a
-/// [RestingLocationSource]; other sources keep the GPS on.
+/// move [wakeMeters]; then the GPS starts again. While it rests, the last
+/// GPS fix is re-sent every [minInterval], so the radio keeps announcing
+/// the phone's position. Needs a [RestingLocationSource]; other sources
+/// keep the GPS on.
 class BastionPhonePositionSharer {
   BastionPhonePositionSharer({
     required this.source,
@@ -169,7 +171,9 @@ class BastionPhonePositionSharer {
     Duration? minInterval,
     Duration? movingInterval,
     double? minDistanceMeters,
-  }) : minInterval = minInterval ??
+    DateTime Function()? clock,
+  }) : clock = clock ?? DateTime.now,
+       minInterval = minInterval ??
            (lowPower ? const Duration(minutes: 15) : const Duration(minutes: 5)),
        movingInterval = movingInterval ??
            (lowPower ? const Duration(minutes: 2) : const Duration(seconds: 30)),
@@ -178,6 +182,9 @@ class BastionPhonePositionSharer {
   final PhoneLocationSource source;
   final Future<void> Function(Uint8List toRadio) send;
   final int localNodeNum;
+
+  /// The time stamped on the resting position when it is re-sent.
+  final DateTime Function() clock;
 
   /// Low-power field mode: balanced GPS accuracy and fewer updates.
   final bool lowPower;
@@ -206,6 +213,7 @@ class BastionPhonePositionSharer {
 
   final List<PhoneFix> _recent = [];
   PhoneFix? _restingAt;
+  Timer? _restRefresh;
 
   /// Whether the GPS is resting because the phone is still.
   bool get isResting => _restingAt != null;
@@ -239,9 +247,13 @@ class BastionPhonePositionSharer {
     if (restingAt != null) {
       final moved = BastionGeo.distanceMeters(
           restingAt.latitude, restingAt.longitude, fix.latitude, fix.longitude);
-      if (moved < wakeMeters) return;
+      if (moved < wakeMeters) {
+        // Still here: the resting fix, stamped now, if the throttle allows.
+        await handleFix(_stillAt(restingAt, fix.time));
+        return;
+      }
       // Moving again: back to the GPS.
-      _restingAt = null;
+      _stopResting();
       _recent.clear();
       if (_subscription != null) _listen(source.watch(lowPower: lowPower));
       await handleFix(fix);
@@ -261,7 +273,29 @@ class BastionPhonePositionSharer {
     if (!_recent.every((f) => sameCell(first, f))) return;
     _restingAt = first;
     _recent.clear();
-    if (_subscription != null) _listen(resting.watchForMovement(wakeMeters));
+    if (_subscription == null) return;
+    _listen(resting.watchForMovement(wakeMeters));
+    // The movement feed is quiet while the phone is still, so the regular
+    // refresh needs its own timer.
+    _restRefresh?.cancel();
+    _restRefresh = Timer.periodic(minInterval, (_) {
+      final at = _restingAt;
+      if (at != null) unawaited(handleFix(_stillAt(at, clock())).catchError((Object _) {}));
+    });
+  }
+
+  static PhoneFix _stillAt(PhoneFix fix, DateTime time) => PhoneFix(
+        latitude: fix.latitude,
+        longitude: fix.longitude,
+        altitudeMeters: fix.altitudeMeters,
+        accuracyMeters: fix.accuracyMeters,
+        time: time,
+      );
+
+  void _stopResting() {
+    _restingAt = null;
+    _restRefresh?.cancel();
+    _restRefresh = null;
   }
 
   /// Whether [a] and [b] are in the same precision cell: the same rounded
@@ -324,7 +358,7 @@ class BastionPhonePositionSharer {
   Future<void> stop() async {
     await _subscription?.cancel();
     _subscription = null;
-    _restingAt = null;
+    _stopResting();
     _recent.clear();
   }
 }

@@ -213,11 +213,18 @@ class PendingTextMessage {
     this.handoff = false,
     this.held = false,
     this.isAutomation = false,
+    this.channelKey,
   });
 
   final String text;
   final int destination;
   final int channel;
+
+  /// For a channel message, the identity of the channel it was written in
+  /// ([BastionChannelIdentity]), so it goes out in that channel's slot even
+  /// if the radio's channels moved while it waited. Null for DMs and for
+  /// messages saved by older builds.
+  final String? channelKey;
   final int packetId;
   final int? replyId;
   final bool isReaction;
@@ -237,11 +244,12 @@ class PendingTextMessage {
   /// A Bot Mode reply: sent with the is_automation bit.
   final bool isAutomation;
 
-  PendingTextMessage copyWith({bool? handoff, bool? held, DateTime? queuedAt}) =>
+  PendingTextMessage copyWith({bool? handoff, bool? held, DateTime? queuedAt, int? channel}) =>
       PendingTextMessage(
         text: text,
         destination: destination,
-        channel: channel,
+        channel: channel ?? this.channel,
+        channelKey: channelKey,
         packetId: packetId,
         replyId: replyId,
         isReaction: isReaction,
@@ -262,6 +270,7 @@ class PendingTextMessage {
     if (handoff) 'handoff': true,
     if (held) 'held': true,
     if (isAutomation) 'bot': true,
+    if (channelKey != null) 'chKey': channelKey,
   };
 
   static PendingTextMessage fromJson(Map<String, Object?> json) =>
@@ -278,5 +287,6 @@ class PendingTextMessage {
         handoff: json['handoff'] as bool? ?? false,
         held: json['held'] as bool? ?? false,
         isAutomation: json['bot'] as bool? ?? false,
+        channelKey: json['chKey'] is String ? json['chKey'] as String : null,
       );
 }
