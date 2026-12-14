@@ -54,9 +54,10 @@ class BastionBleReconnect {
     try {
       seen = await _sighting(deviceId, scanFor);
     } catch (_) {
-      // Scanning unavailable (permissions, another scan): don't let that
-      // block a connect the phone may still manage.
-      seen = !scanOnly;
+      // Scanning unavailable (permissions, location off, another scan):
+      // don't let that block a connect the phone may still manage, even
+      // when tries are scan-only.
+      seen = true;
     }
     if (!seen && scanOnly) {
       failures++;

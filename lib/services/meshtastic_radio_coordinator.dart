@@ -1642,8 +1642,13 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     final key = localPublicKey;
     final onLink = _renumberedOnLink;
     _renumberedOnLink = null;
-    final previous =
-        onLink ?? await _radioIdentity.previousNumber(key, nodeNum);
+    // Matching by key alone is for the 2.8 renumber (node number derived
+    // from the key). Before 2.8 two radios can share an imported key and
+    // keep their own numbers; they must not be merged.
+    final previous = onLink ??
+        (BastionRadioPolicy.firmwareAtLeast28(_firmwareVersion)
+            ? await _radioIdentity.previousNumber(key, nodeNum)
+            : null);
     if (_messaging != messaging || _localNodeNum != nodeNum) return;
     if (previous != null) {
       final stored = await storedRadios();

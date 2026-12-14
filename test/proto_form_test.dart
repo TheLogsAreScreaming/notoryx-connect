@@ -166,4 +166,34 @@ void main() {
     await show(Config_DeviceConfig(), '2.4.3');
     expect(find.widgetWithText(SwitchListTile, 'Serial enabled'), findsOneWidget, reason: 'older radios still read it');
   });
+
+  testWidgets('the private key is never saved empty', (tester) async {
+    final key = List.filled(32, 7);
+    final draft = Config_SecurityConfig(privateKey: key);
+    await pumpForm(tester, ProtoFieldList(
+      message: draft,
+      writable: () => draft,
+      changed: () {},
+      firmwareVersion: '2.8.3',
+    ));
+    final field = find.byKey(const ValueKey(2));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '');
+    await tester.pump();
+    expect(find.text('A key is 32 bytes (44 base64 characters).'), findsOneWidget);
+    expect(draft.privateKey, key);
+  });
+
+  testWidgets('no more than three admin keys', (tester) async {
+    final draft = Config_SecurityConfig(adminKey: [for (var i = 1; i <= 3; i++) List.filled(32, i)]);
+    await pumpForm(tester, ProtoFieldList(
+      message: draft,
+      writable: () => draft,
+      changed: () {},
+      firmwareVersion: '2.8.3',
+    ));
+    final add = find.byKey(const ValueKey("[<'proto-bytes-list-3'>]-add"));
+    await tester.ensureVisible(add);
+    expect(tester.widget<ButtonStyleButton>(add).onPressed, isNull);
+  });
 }

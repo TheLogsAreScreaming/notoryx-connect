@@ -61,6 +61,15 @@ void main() {
       await reconnect.attempt(deviceId: 'AA', radioName: 'R', connect: () async => connects++);
       expect(connects, 1);
     });
+
+    test('a scan that cannot run still connects when tries are scan-only', () async {
+      var connects = 0;
+      final reconnect = BastionBleReconnect(sighting: (_, _) async => throw StateError('location off'))
+        ..failures = 6;
+      await reconnect.attempt(deviceId: 'AA', radioName: 'R', connect: () async => connects++);
+      expect(connects, 1);
+      expect(reconnect.failures, 0);
+    });
   });
 
   group('lost pairing', () {

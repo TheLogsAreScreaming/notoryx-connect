@@ -182,6 +182,9 @@ class ProtoFieldList extends StatelessWidget {
       return _BytesListValue(
         key: ValueKey('proto-bytes-list-$tag'),
         keyLength: message is Config_SecurityConfig ? 32 : null,
+        // The radio stores at most three admin keys (config.options
+        // admin_key max_count:3); more would make it reject the write.
+        maxCount: message is Config_SecurityConfig ? 3 : null,
         label: name,
         help: help,
         sensitive: meta?.sensitive ?? false,
@@ -281,7 +284,9 @@ class ProtoFieldList extends StatelessWidget {
       String? check(String v) {
         final bytes = decodeBase64(v);
         if (bytes == null) return l.formBase64Invalid;
-        if (isKey && bytes.isNotEmpty && bytes.length != 32) return l.formKeyLength;
+        // An empty private key makes the radio generate a new identity (and,
+        // on 2.8, a new node number), so it is never saved from here.
+        if (isKey && bytes.length != 32 && (tag == 2 || bytes.isNotEmpty)) return l.formKeyLength;
         return null;
       }
       return _TextValue(
@@ -465,6 +470,7 @@ class _BytesListValue extends StatefulWidget {
     this.help,
     this.sensitive = false,
     this.keyLength,
+    this.maxCount,
   });
 
   final String label;
@@ -473,6 +479,9 @@ class _BytesListValue extends StatefulWidget {
 
   /// The length every entry must have, when fixed (32 for keys).
   final int? keyLength;
+
+  /// The most entries the radio keeps, when limited.
+  final int? maxCount;
   final List<List<int>> initial;
   final ValueChanged<List<List<int>>> onChanged;
 
@@ -504,6 +513,8 @@ class _BytesListValueState extends State<_BytesListValue> {
       if (bytes == null || _wrongLength(bytes)) return;
       if (bytes.isNotEmpty) values.add(bytes);
     }
+    final max = widget.maxCount;
+    if (max != null && values.length > max) return;
     widget.onChanged(values);
   }
 
@@ -561,7 +572,9 @@ class _BytesListValueState extends State<_BytesListValue> {
             key: ValueKey('${widget.key}-add'),
             icon: const Icon(Icons.add),
             label: Text(l.formAdd),
-            onPressed: () => setState(() => _rows.add(TextEditingController())),
+            onPressed: widget.maxCount != null && _rows.length >= widget.maxCount!
+                ? null
+                : () => setState(() => _rows.add(TextEditingController())),
           ),
         ),
       ]),
