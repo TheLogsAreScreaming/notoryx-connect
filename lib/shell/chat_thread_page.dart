@@ -161,6 +161,28 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     }
   }
 
+  /// Sends a failed message again, to the slot its channel is in now.
+  Future<void> _resend(BastionChatMessage message) async {
+    final slot = radio.sendSlotFor(conversation);
+    if (slot == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatsChannelGone)));
+      return;
+    }
+    try {
+      await radio.sendText(
+        text: message.text,
+        destination: message.to,
+        channel: slot,
+        replyId: message.replyId,
+        channelKey: conversation.channelKey,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatsSendFailed('$error'))));
+      }
+    }
+  }
+
   /// Saves the message box text to send at a time the user picks.
   Future<void> _schedule() async {
     final text = composer.text.trim();
@@ -481,12 +503,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     if (choice == null || !mounted) return;
     if (choice == _sendHeldAction) return radio.sendHeld(message.packetId);
     if (choice == _deleteQueuedAction) return radio.deleteQueued(message.packetId);
-    if (choice == _resendAction) return radio.sendText(
-      text: message.text,
-      destination: message.to,
-      channel: message.channel,
-      replyId: message.replyId,
-    );
+    if (choice == _resendAction) return _resend(message);
     if (choice == _pinAction) return _togglePin(message);
     if (choice == _replyAction) { setState(() => _replyingTo = message); return; }
     if (choice == _forwardAction) return _forward(message);
