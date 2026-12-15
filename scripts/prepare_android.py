@@ -224,10 +224,21 @@ class MainActivity : FlutterFragmentActivity() {
         }
         // The compass for "Point me to it" (HeadingStream.kt, from android_overlay).
         HeadingStream.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        // Wakes the resting phone GPS when the phone starts moving (MotionStream.kt).
+        MotionStream.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         // SARNEG clipboard: sensitive copy and a real clear (SecretClipboardChannel.kt).
         SecretClipboardChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
         // Connect links from QR codes, the web or NFC tags (LinkChannel.kt).
         LinkChannel.register(flutterEngine.dartExecutor.binaryMessenger)
+        // "Save to phone" for backups: the system Save dialog (SaveFileChannel.kt).
+        SaveFileChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    // The Save dialog answers here; anything else goes on to Flutter's plugins.
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        if (SaveFileChannel.onActivityResult(this, requestCode, resultCode, data)) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

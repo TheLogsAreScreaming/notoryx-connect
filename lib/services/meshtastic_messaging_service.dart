@@ -9,10 +9,13 @@ import 'package:protobuf/protobuf.dart';
 import '../generated/meshtastic/mesh.pb.dart' as pb;
 import '../generated/meshtastic/portnums.pbenum.dart';
 import '../generated/meshtastic/storeforward.pb.dart';
+import 'bastion_channel_identity.dart';
 import 'bastion_chat_message.dart';
+import 'bastion_conversations.dart';
 import 'bastion_bot_guard.dart';
 import 'bastion_history_limit.dart';
 import 'bastion_message_archive.dart';
+import 'bastion_send_failure.dart';
 import 'bastion_radio_history.dart';
 import 'meshtastic_connection_controller.dart';
 import 'meshtastic_phoneapi_codec.dart';
@@ -66,6 +69,25 @@ class MeshtasticMessagingService {
   bool Function(int node)? isIgnoredSender;
   String _botReply = defaultAwayReply;
   int? localNodeNum;
+
+  /// Asks a node for its public key (by sending it this radio's node
+  /// info). Set by the radio coordinator; null turns off the key retry.
+  Future<void> Function(int nodeNum)? requestKey;
+
+  /// How long to wait for a node's key before sending again.
+  Duration keyRetryDelay = const Duration(seconds: 30);
+
+  /// Packets already given their one automatic retry, and the replacement
+  /// packets sent by it, so a retry never retries itself.
+  final Set<int> _keyRetried = {};
+
+  /// Packets waiting for the recipient's key before one more try.
+  final Set<int> _fetchingKey = {};
+  final List<Timer> _keyTimers = [];
+
+  /// Whether [packetId] failed for want of the recipient's key and the app
+  /// has asked for it and will send it again.
+  bool isFetchingKey(int packetId) => _fetchingKey.contains(packetId);
 
   /// Away reply used when the user has not written their own.
   static const defaultAwayReply =
@@ -151,6 +173,8 @@ class MeshtasticMessagingService {
     int channel = 0,
     int? replyId,
     bool reaction = false,
+    bool automation = false,
+    String? channelKey,
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) {
@@ -158,14 +182,19 @@ class MeshtasticMessagingService {
     }
     final id = _packetIdFactory() & 0xffffffff;
     final packetId = id == 0 ? 1 : id;
+    final key = destination == MeshtasticTextCodec.broadcastNode
+        ? channelKey ?? channelKeyFor?.call(channel)
+        : null;
     final pending = PendingTextMessage(
       text: trimmed,
       destination: destination,
       channel: channel,
+      channelKey: key,
       packetId: packetId,
       replyId: replyId,
       isReaction: reaction,
       queuedAt: _clock(),
+      isAutomation: automation,
     );
 
     _messages.add(BastionChatMessage(
@@ -181,6 +210,8 @@ class MeshtasticMessagingService {
           : BastionDeliveryState.queued,
       replyId: replyId,
       isReaction: reaction,
+      isAutomation: automation,
+      channelKey: key,
     ));
     _trimHistory();
 
@@ -270,7 +301,14 @@ class MeshtasticMessagingService {
           if (!_pending.contains(message)) continue; // deleted meanwhile
         }
         first = false;
-        final handingOff = message.copyWith(handoff: true);
+        final key = message.channelKey;
+        final slot = key == null ? message.channel : channelSlotFor?.call(key) ?? message.channel;
+        if (slot < 0) {
+          // Its channel is no longer on the radio; its old slot may hold another.
+          _hold(message);
+          continue;
+        }
+        final handingOff = message.copyWith(handoff: true, channel: slot);
         _pending[index] = handingOff;
         await _archive?.save(messages: _messages, pending: _pending);
         try {
@@ -302,6 +340,19 @@ class MeshtasticMessagingService {
     await flush();
   }
 
+  /// Deletes every message of the direct chat with [node] from this phone,
+  /// and its queued and held messages so they are never sent. Messages
+  /// already on the mesh are not affected. Returns how many were removed.
+  int deleteDirectChat(int node) {
+    final chat = BastionConversation.direct(node);
+    final before = _messages.length + _pending.length;
+    _messages.removeWhere(chat.includes);
+    _pending.removeWhere((m) => m.destination == node);
+    final removed = before - _messages.length - _pending.length;
+    if (removed > 0) _notify();
+    return removed;
+  }
+
   /// Deletes a queued or held message without sending it.
   void deleteQueued(int packetId) {
     final before = _pending.length;
@@ -327,15 +378,69 @@ class MeshtasticMessagingService {
     }
   }
 
-  Future<void> _send(PendingTextMessage message) {
+  /// The identity of the channel in slot [slot] ([BastionChannelIdentity]),
+  /// recorded on channel messages so history follows the channel.
+  String? Function(int slot)? channelKeyFor;
+
+  /// The slot the channel with identity [key] is in now, for queued channel
+  /// messages; -1 when the radio no longer has that channel. Unset, or
+  /// returning null, keeps the slot the message was written in.
+  int? Function(String key)? channelSlotFor;
+
+  /// Gives channel messages saved without an identity the identity of the
+  /// channel now in their slot (a one-time migration of slot-keyed
+  /// history), and saves. Returns the conversation keys that moved, old to
+  /// new, so read marks, pins and drafts can follow.
+  Future<Map<String, String>> assignChannelKeys(Map<int, String> slotKeys) async {
+    await _attaching;
+    final renames = <String, String>{};
+    var changed = false;
+    for (var i = 0; i < _messages.length; i++) {
+      final m = _messages[i];
+      if (!m.isBroadcast || m.channelKey != null) continue;
+      final key = slotKeys[m.channel];
+      if (key == null) continue;
+      _messages[i] = m.copyWith(channelKey: key);
+      renames[BastionChannelIdentity.legacyConversation(m.channel)] =
+          BastionChannelIdentity.conversation(key);
+      changed = true;
+    }
+    if (changed) {
+      _notify();
+      await _archive?.save(messages: _messages, pending: _pending);
+    }
+    return renames;
+  }
+
+  /// Called before each direct message goes to the radio, e.g. to hand the
+  /// radio the recipient's contact first. Failures and slowness never stop
+  /// the message: it waits at most [beforeDirectSendLimit].
+  Future<void> Function(int destination)? beforeDirectSend;
+
+  /// Longest wait for [beforeDirectSend].
+  Duration beforeDirectSendLimit = const Duration(seconds: 5);
+
+  Future<void> _send(PendingTextMessage message) async {
+    final prepare = beforeDirectSend;
+    if (prepare != null &&
+        message.destination != MeshtasticTextCodec.broadcastNode) {
+      try {
+        await prepare(message.destination).timeout(beforeDirectSendLimit);
+      } catch (_) {
+        // The message still goes; the radio may already have the key.
+      }
+    }
     return session.send(MeshtasticTextCodec.toRadioText(
       text: message.text,
       destination: message.destination,
       channel: message.channel,
       packetId: message.packetId,
-      wantAck: message.destination != MeshtasticTextCodec.broadcastNode,
+      // Channel messages ask too: the radio then repeats one nobody relayed
+      // and reports when another radio repeats it ("heard by the mesh").
+      wantAck: true,
       replyId: message.replyId,
       reaction: message.isReaction,
+      automation: message.isAutomation,
     ));
   }
 
@@ -382,14 +487,21 @@ class MeshtasticMessagingService {
         final failed = ack.errorReason != 0;
         // Our own radio reports a send it gave up on (no key for the
         // recipient, no reply after retries, airtime limit…) from its own
-        // node number, not the recipient's. Its "no error" reply only means
-        // the packet went out, so only its failures count.
+        // node number, not the recipient's. Its "no error" reply means it
+        // heard another radio repeat the packet: out on the mesh, not yet
+        // delivered.
         final own = localNodeNum;
-        final fromOwnRadio = failed && own != null && ack.from == own;
+        final ownReply = own != null && ack.from == own;
+        if (ownReply && !failed) {
+          _markHeardByMesh(ack.requestId);
+          return;
+        }
+        final fromOwnRadio = failed && ownReply;
         final matches = _messages.where((m) =>
             m.packetId == ack.requestId &&
             m.direction == BastionMessageDirection.outgoing &&
-            m.to != MeshtasticTextCodec.broadcastNode &&
+            // A channel message has no recipient to answer, only our radio.
+            (m.to != MeshtasticTextCodec.broadcastNode || fromOwnRadio) &&
             (m.to == ack.from || fromOwnRadio) &&
             (m.deliveryState == BastionDeliveryState.sent ||
                 // A real receipt arriving after a give-up still counts.
@@ -409,6 +521,9 @@ class MeshtasticMessagingService {
               proof: fromOwnRadio ? null : ack.proof,
               failureCode: failed ? ack.errorReason : null,
               clearFailure: state == BastionDeliveryState.delivered);
+          if (fromOwnRadio && ack.errorReason == _noPublicKey) {
+            _fetchKeyAndRetry(ack.requestId);
+          }
         }
         return;
       }
@@ -454,6 +569,8 @@ class MeshtasticMessagingService {
         signed: message.signed,
         replayed: message.replayed,
         receivedAt: message.replayed ? _clock() : null,
+        isAutomation: message.isAutomation,
+        channelKey: message.isBroadcast ? channelKeyFor?.call(message.channel) : null,
       ));
       _trimHistory();
       _incoming.add(message);
@@ -472,6 +589,9 @@ class MeshtasticMessagingService {
     if (message.from == ownNode) return;
     if (isIgnoredSender?.call(message.from) ?? false) return;
 
+    // Never answer another bot: the sender flagged it as automated
+    // (protobufs v2.8.3 is_automation), or it carries a known bot prefix.
+    if (message.isAutomation) return;
     final text = message.text.trim();
     final lower = text.toLowerCase();
     if (isBotReply(text)) return;
@@ -488,7 +608,12 @@ class MeshtasticMessagingService {
 
     final response = botResponse(text, _botReply, hops: message.hops, snr: message.rxSnr);
     try {
-      await sendText(text: response, destination: message.from, channel: message.channel);
+      await sendText(
+        text: response,
+        destination: message.from,
+        channel: message.channel,
+        automation: true,
+      );
       botProblem = null;
     } catch (error) {
       botProblem = 'Automatic reply failed: $error';
@@ -498,6 +623,110 @@ class MeshtasticMessagingService {
 
   void _onConnectionChanged() {
     if (connection.isReady) unawaited(flush());
+    if (connection.state == MeshtasticConnectionState.disconnected ||
+        connection.state == MeshtasticConnectionState.error) {
+      markUnconfirmed();
+    }
+  }
+
+  /// Direct messages still waiting for a receipt when the radio goes away
+  /// become "not delivered" with the reason [BastionSendFailure.disconnected]:
+  /// their receipt can no longer reach this phone. One that turns up after
+  /// a reconnect still counts.
+  void markUnconfirmed() {
+    var changed = false;
+    for (var i = 0; i < _messages.length; i++) {
+      final m = _messages[i];
+      if (m.direction != BastionMessageDirection.outgoing ||
+          m.isBroadcast ||
+          m.deliveryState != BastionDeliveryState.sent ||
+          _fetchingKey.contains(m.packetId)) {
+        continue;
+      }
+      _messages[i] = m.copyWith(
+        deliveryState: BastionDeliveryState.failed,
+        failureCode: BastionSendFailure.disconnectedCode,
+      );
+      changed = true;
+    }
+    if (changed) _notify();
+  }
+
+  /// Routing.Error PKI_SEND_FAIL_PUBLIC_KEY: this radio has no key for the
+  /// recipient, so it could not encrypt the direct message.
+  static const _noPublicKey = 39;
+
+  void _fetchKeyAndRetry(int packetId) {
+    final ask = requestKey;
+    if (ask == null || !_keyRetried.add(packetId)) return;
+    final message = _messages.lastWhere((m) => m.packetId == packetId);
+    if (message.isBroadcast) return;
+    _fetchingKey.add(packetId);
+    _notify();
+    unawaited(ask(message.to).catchError((Object _) {}));
+    late final Timer timer;
+    timer = Timer(keyRetryDelay, () {
+      _keyTimers.remove(timer);
+      _fetchingKey.remove(packetId);
+      unawaited(_resendInPlace(packetId).catchError((Object _) => _notify()));
+    });
+    _keyTimers.add(timer);
+  }
+
+  /// Sends a failed outgoing message again under a new packet id, keeping
+  /// its place in the conversation. Does nothing unless it is still failed
+  /// and the radio is ready.
+  Future<void> _resendInPlace(int packetId) async {
+    final index = _messages.lastIndexWhere((m) =>
+        m.packetId == packetId &&
+        m.direction == BastionMessageDirection.outgoing &&
+        m.deliveryState == BastionDeliveryState.failed);
+    if (index < 0 || !connection.isReady) {
+      _notify();
+      return;
+    }
+    final old = _messages[index];
+    final id = _packetIdFactory() & 0xffffffff;
+    final newId = id == 0 ? 1 : id;
+    _keyRetried.add(newId);
+    _messages[index] = BastionChatMessage(
+      packetId: newId,
+      from: old.from,
+      to: old.to,
+      channel: old.channel,
+      text: old.text,
+      timestamp: old.timestamp,
+      direction: old.direction,
+      deliveryState: BastionDeliveryState.sent,
+      replyId: old.replyId,
+      isReaction: old.isReaction,
+    );
+    _notify();
+    try {
+      await _send(PendingTextMessage(
+        text: old.text,
+        destination: old.to,
+        channel: old.channel,
+        packetId: newId,
+        replyId: old.replyId,
+        isReaction: old.isReaction,
+        queuedAt: _clock(),
+      ));
+    } catch (_) {
+      _setDelivery(newId, BastionDeliveryState.failed);
+      rethrow;
+    }
+  }
+
+  void _markHeardByMesh(int packetId) {
+    final index = _messages.lastIndexWhere((m) =>
+        m.packetId == packetId &&
+        m.direction == BastionMessageDirection.outgoing &&
+        m.deliveryState == BastionDeliveryState.sent &&
+        !m.heardByMesh);
+    if (index < 0) return;
+    _messages[index] = _messages[index].copyWith(heardByMesh: true);
+    _notify();
   }
 
   void _setDelivery(int packetId, BastionDeliveryState state,
@@ -552,6 +781,10 @@ class MeshtasticMessagingService {
   }
 
   Future<void> dispose() async {
+    for (final t in _keyTimers) {
+      t.cancel();
+    }
+    _keyTimers.clear();
     if (_started) connection.removeListener(_onConnectionChanged);
     _started = false;
     await _subscription?.cancel();

@@ -8,9 +8,11 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'drive_coverage_card.dart';
 import 'drive_driving_view.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'services/bastion_coverage_grid.dart';
+import 'services/bastion_coverage_upload.dart';
 import 'services/bastion_drive_check.dart';
 import 'services/bastion_drive_export.dart';
 import 'services/bastion_drive_log.dart';
@@ -40,6 +42,7 @@ class DrivePage extends StatefulWidget {
     this.tiles = true,
     this.share = shareDriveFile,
     this.pick = pickDriveFile,
+    this.coverage,
   });
 
   /// Opens the share sheet with one file.
@@ -85,6 +88,9 @@ class DrivePage extends StatefulWidget {
   final DriveShare share;
   final DrivePick pick;
 
+  /// Defaults to [BastionCoverageUpload.instance].
+  final BastionCoverageUpload? coverage;
+
   @override
   State<DrivePage> createState() => _DrivePageState();
 }
@@ -123,6 +129,63 @@ class _DrivePageState extends State<DrivePage> {
       if (mounted && log.recording) setState(() {});
     });
     log.addListener(_followMe);
+    _sharing.addListener(_askToShare);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _askToShare());
+  }
+
+  BastionCoverageUpload get _sharing =>
+      widget.coverage ?? BastionCoverageUpload.instance;
+
+  /// Asks, once, whether to send the drive that just ended.
+  void _askToShare() {
+    if (!mounted || _sharing.pendingTrip == null) return;
+    final trip = _sharing.takePending();
+    if (trip != null) unawaited(_offerUpload(trip));
+  }
+
+  Future<void> _offerUpload(int trip) async {
+    final int cells;
+    try {
+      cells = _sharing.draftOf(trip).cells;
+    } catch (_) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final l = AppLocalizations.of(context);
+        return AlertDialog(
+          key: const ValueKey('coverage-ask'),
+          title: Text(l.drvCovAskTitle),
+          content: Text('${l.drvCovReady(cells)} ${l.drvCovAskBody}'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.drvCovNotNow),
+            ),
+            FilledButton(
+              key: const ValueKey('coverage-ask-upload'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.drvCovAskUpload),
+            ),
+          ],
+        );
+      },
+    );
+    if (yes != true || !mounted) return;
+    final l = this.l;
+    final result = await _sharing.uploadTrip(trip);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(switch (result.problem) {
+          null => l.drvCovUploaded(result.stored),
+          CoverageUploadProblem.offline => l.drvCovOffline,
+          CoverageUploadProblem.refused => l.drvCovRefused,
+          _ => l.drvCovNothing,
+        }),
+      ),
+    );
   }
 
   @override
@@ -130,6 +193,7 @@ class _DrivePageState extends State<DrivePage> {
     unawaited(_alerts?.cancel());
     _clock?.cancel();
     log.removeListener(_followMe);
+    _sharing.removeListener(_askToShare);
     _name.dispose();
     _map.dispose();
     super.dispose();
@@ -277,6 +341,8 @@ class _DrivePageState extends State<DrivePage> {
             padding: NxSpace.page.safeBottom(context),
             children: [
               _controls(context, running, units),
+              const SizedBox(height: NxSpace.sm),
+              DriveCoverageCard(trip: shown, upload: widget.coverage),
               if (shown != null) ...[
                 const SizedBox(height: NxSpace.sm),
                 _mapCard(context, shown),

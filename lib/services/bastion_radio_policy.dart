@@ -1,3 +1,5 @@
+import '../generated/meshtastic/mesh.pb.dart' show LoRaRegionPresetMap;
+import 'bastion_region_presets.dart';
 import '../generated/meshtastic/config.pb.dart';
 
 abstract final class BastionRadioPolicy {
@@ -71,10 +73,22 @@ abstract final class BastionRadioPolicy {
   static void chooseRegion(
     Config_LoRaConfig draft,
     Config_LoRaConfig_RegionCode region,
-    String? firmware,
-  ) {
+    String? firmware, {
+    LoRaRegionPresetMap? presets,
+  }) {
     final firstSetup = draft.region == Config_LoRaConfig_RegionCode.UNSET;
     draft.region = region;
+    // The radio's own map says which presets the region allows and which is
+    // its default: use the default on first setup, or when the current
+    // preset isn't allowed there.
+    final group = BastionRegionPresets.groupFor(presets, region);
+    if (group != null && group.presets.isNotEmpty) {
+      if (firstSetup || (draft.usePreset && !group.presets.contains(draft.modemPreset))) {
+        draft.usePreset = true;
+        draft.modemPreset = group.defaultPreset;
+      }
+      return;
+    }
     if (firstSetup &&
         region == Config_LoRaConfig_RegionCode.US &&
         firmwareAtLeast28(firmware)) {

@@ -35,8 +35,9 @@ class _Transport implements MeshtasticRadioTransport {
   Future<void> connect() async {}
   @override
   Future<void> disconnect() async {}
+  List<Uint8List>? sent;
   @override
-  Future<void> sendToRadio(Uint8List envelope) async {}
+  Future<void> sendToRadio(Uint8List envelope) async => sent?.add(envelope);
 }
 
 void main() {
@@ -153,11 +154,143 @@ void main() {
       expect(BastionSendFailure.fromCode(m.failureCode!), BastionSendFailure.noKey);
     });
 
-    test('our own radio saying it sent is not a delivery', () async {
+    test('our own radio hearing it repeated is heard by the mesh, not a delivery', () async {
       await messaging.sendText(text: 'hi', destination: 0x55);
       await receive(_ack(0x1, 42));
-      expect(messaging.messages.single.deliveryState, BastionDeliveryState.sent);
-      expect(messaging.messages.single.failureCode, isNull);
+      final m = messaging.messages.single;
+      expect(m.deliveryState, BastionDeliveryState.sent);
+      expect(m.heardByMesh, isTrue);
+      expect(m.failureCode, isNull);
+      await receive(_ack(0x55, 42, proof: pb.MeshPacket_AckProofStatus.ACK_PROOF_VALID));
+      expect(messaging.messages.single.deliveryState, BastionDeliveryState.delivered);
+    });
+
+    test('a channel message is heard by the mesh when a radio repeats it', () async {
+      await messaging.sendText(text: 'hi', destination: MeshtasticTextCodec.broadcastNode);
+      await receive(_ack(0x1, 42));
+      final m = messaging.messages.single;
+      expect(m.deliveryState, BastionDeliveryState.sent);
+      expect(m.heardByMesh, isTrue);
+    });
+
+    test('a channel message nobody repeated fails with why', () async {
+      await messaging.sendText(text: 'hi', destination: MeshtasticTextCodec.broadcastNode);
+      await receive(_ack(0x1, 42, error: 5)); // MAX_RETRANSMIT
+      final m = messaging.messages.single;
+      expect(m.deliveryState, BastionDeliveryState.failed);
+      expect(BastionSendFailure.fromCode(m.failureCode!), BastionSendFailure.noReply);
+    });
+
+    test('another node cannot mark a channel message heard or failed', () async {
+      await messaging.sendText(text: 'hi', destination: MeshtasticTextCodec.broadcastNode);
+      await receive(_ack(0x66, 42));
+      await receive(_ack(0x66, 42, error: 5));
+      final m = messaging.messages.single;
+      expect(m.deliveryState, BastionDeliveryState.sent);
+      expect(m.heardByMesh, isFalse);
+    });
+
+    test('heard by the mesh survives saving; older saves read as not heard', () async {
+      await messaging.sendText(text: 'hi', destination: 0x55);
+      await receive(_ack(0x1, 42));
+      final json = messaging.messages.single.toJson();
+      expect(BastionChatMessage.fromJson(json).heardByMesh, isTrue);
+      expect(BastionChatMessage.fromJson({...json}..remove('heard')).heardByMesh, isFalse);
+    });
+
+    group('missing key', () {
+      late List<int> asked;
+      late List<Uint8List> sent;
+      var nextId = 42;
+
+      setUp(() {
+        asked = [];
+        sent = [];
+        nextId = 42;
+        transport.sent = sent;
+        messaging = MeshtasticMessagingService(
+          session: session,
+          connection: connection,
+          packetIdFactory: () => nextId++,
+        )
+          ..localNodeNum = 0x1
+          ..keyRetryDelay = const Duration(milliseconds: 20)
+          ..requestKey = (node) async => asked.add(node);
+        return messaging.start();
+      });
+
+      test('asks for their key, then sends once more in the same place', () async {
+        await messaging.sendText(text: 'hi', destination: 0x55);
+        sent.clear();
+        await receive(_ack(0x1, 42, error: 39));
+        expect(asked, [0x55]);
+        expect(messaging.isFetchingKey(42), isTrue);
+        expect(messaging.messages.single.deliveryState, BastionDeliveryState.failed);
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        final m = messaging.messages.single;
+        expect(m.packetId, 43);
+        expect(m.deliveryState, BastionDeliveryState.sent);
+        expect(m.failureCode, isNull);
+        expect(messaging.isFetchingKey(42), isFalse);
+        expect(sent, hasLength(1));
+      });
+
+      test('the retry is never retried', () async {
+        await messaging.sendText(text: 'hi', destination: 0x55);
+        await receive(_ack(0x1, 42, error: 39));
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        await receive(_ack(0x1, 43, error: 39));
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        expect(asked, [0x55]);
+        expect(messaging.messages.single.packetId, 43);
+        expect(messaging.messages.single.deliveryState, BastionDeliveryState.failed);
+      });
+
+      test('other failures and a recipient reply do not trigger it', () async {
+        await messaging.sendText(text: 'hi', destination: 0x55);
+        await receive(_ack(0x1, 42, error: 5));
+        await receive(_ack(0x55, 42, error: 39));
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        expect(asked, isEmpty);
+        expect(messaging.messages.single.packetId, 42);
+      });
+
+      test('a receipt that arrives while waiting cancels the resend', () async {
+        await messaging.sendText(text: 'hi', destination: 0x55);
+        await receive(_ack(0x1, 42, error: 39));
+        await receive(_ack(0x55, 42, proof: pb.MeshPacket_AckProofStatus.ACK_PROOF_VALID));
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        expect(messaging.messages.single.packetId, 42);
+        expect(messaging.messages.single.deliveryState, BastionDeliveryState.delivered);
+      });
+    });
+
+    group('radio disconnects', () {
+      test('a direct message still waiting is not confirmed, with why', () async {
+        await messaging.sendText(text: 'hi', destination: 0x55);
+        await messaging.sendText(text: 'all', destination: MeshtasticTextCodec.broadcastNode);
+        connection.disconnect();
+        final dm = messaging.messages.first;
+        expect(dm.deliveryState, BastionDeliveryState.failed);
+        expect(BastionSendFailure.fromCode(dm.failureCode!), BastionSendFailure.disconnected);
+        expect(messaging.messages.last.deliveryState, BastionDeliveryState.sent,
+            reason: 'a channel message has no receipt to wait for');
+      });
+
+      test('a delivered message is left alone', () async {
+        await messaging.sendText(text: 'hi', destination: 0x55);
+        await receive(_ack(0x55, 42));
+        messaging.markUnconfirmed();
+        expect(messaging.messages.single.deliveryState, BastionDeliveryState.delivered);
+      });
+
+      test('a receipt that turns up later still counts', () async {
+        await messaging.sendText(text: 'hi', destination: 0x55);
+        messaging.markUnconfirmed();
+        await receive(_ack(0x55, 42, proof: pb.MeshPacket_AckProofStatus.ACK_PROOF_VALID));
+        expect(messaging.messages.single.deliveryState, BastionDeliveryState.delivered);
+        expect(messaging.messages.single.failureCode, isNull);
+      });
     });
 
     test('a failure from the recipient keeps its reason', () async {

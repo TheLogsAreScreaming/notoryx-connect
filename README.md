@@ -33,7 +33,9 @@ NOTORYX Connect pairs your phone with a radio over Bluetooth, Wi-Fi or USB so yo
 
 <sub>Screenshots show the default BLACKOUT theme (and Bare Beauty, the light theme), rendered from the app's built-in demo mode: a pretend radio and mesh with made-up names, not a live radio. Map tiles need the internet, so the base map is blank in these renders.</sub>
 
-> **Status (3 December 2026):** the latest release is **v1.0.0-beta.57** (version 1.0.0, build 72). It is a test beta. Recent betas were checked on one phone (a Samsung Galaxy A15) with one radio (a Seeed T1000-E running Meshtastic firmware). Many features (USB, Wi-Fi, MQTT proxy, remote admin, offline map files, trail routing, SOS relay, Windows and macOS builds) have automated tests but have not yet been checked on a range of phones, radios and firmware versions. Don't rely on it as your only way to call for help. Please [report issues](../../issues).
+> **New signing key from beta.57:** Android builds are now signed with a new key. If you have beta.56 or older, back up first (Settings > Your data), uninstall Connect, then install beta.57. Updates work normally after that.
+
+> **Status (4 December 2026):** the latest release is **v1.0.0-beta.60** (version 1.0.0, build 76). It is a test beta. Recent betas were checked on one phone (a Samsung Galaxy A15) with one radio (a Seeed T1000-E running Meshtastic firmware). Many features (USB, Wi-Fi, MQTT proxy, remote admin, offline map files, trail routing, SOS relay, Windows and macOS builds) have automated tests but have not yet been checked on a range of phones, radios and firmware versions. Don't rely on it as your only way to call for help. Please [report issues](../../issues).
 
 ## Download
 
@@ -118,6 +120,7 @@ The app has five tabs: **Home**, **Chats**, **Nodes**, **Map** and **More**. **M
 ### Field tools and integrations
 - Incident log, range test, store-and-forward catch-up and CSV export.
 - Drive recording: a live map of where the mesh reaches as you drive (100 m or 300 m squares), direct and relayed readings kept apart, GPS that keeps running with the screen off, saved drives, exports (GPX, KML, CSV, GeoJSON, drive file; first and last 500 m left out by default) and an optional two-way check that's off by default.
+- Coverage sharing (off by default): upload a finished drive to the public NOTORYX coverage map as areas about 1 km across, never your route or exact positions. The first and last 2 areas of each drive are left out, and you can erase everything you uploaded. The app asks when a drive ends, one button sends every unsent drive, and you can choose to always upload.
 - **Mesh activity:** field stats, network changes and a live packet log. **Antenna hunt:** clicks speed up as one node's signal gets stronger, for aiming an antenna or finding a spot (listen-only, with an optional traceroute).
 - **Field guide** and troubleshooting guides: mesh basics, batteries in the cold, solar and antennas.
 - Deployment checklist, offline checklists, battery runtime estimate and an RSSI field reference.
@@ -214,7 +217,7 @@ See [TRADEMARKS.md](TRADEMARKS.md) for NOTORYX Connect's trademark-use rules.
 
 Meshtastic software components are released under various licenses. NOTORYX Connect must preserve all applicable license notices, attribution, source-distribution obligations, and other requirements for any upstream component that is actually incorporated into the project.
 
-NOTORYX Connect includes generated protocol bindings from `meshtastic/protobufs` v2.8.2. Its GPL-3.0 license text is preserved in `licenses/meshtastic-protobufs-GPL-3.0.txt`. NOTORYX Connect is licensed under GPL-3.0; see [LICENSE](LICENSE). Keep the generated-code and third-party notices with distributed builds.
+NOTORYX Connect includes generated protocol bindings from `meshtastic/protobufs` v2.8.3. Its GPL-3.0 license text is preserved in `licenses/meshtastic-protobufs-GPL-3.0.txt`. NOTORYX Connect is licensed under GPL-3.0; see [LICENSE](LICENSE). Keep the generated-code and third-party notices with distributed builds. Logic reimplemented from official Meshtastic clients is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Third-party Flutter/Dart dependencies remain subject to their respective licenses.
 

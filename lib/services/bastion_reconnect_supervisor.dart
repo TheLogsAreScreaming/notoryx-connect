@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'bastion_link_errors.dart';
 import 'bastion_reconnect_policy.dart';
 
 /// Transport-independent BLE reconnect supervisor.
@@ -39,6 +40,10 @@ class BastionReconnectSupervisor {
 
   bool get isRunning => _running;
 
+  /// Whether the last try failed in a way retrying can't fix, so tries
+  /// stopped (a [BastionTerminalLinkError]).
+  bool get stoppedForGood => lastError is BastionTerminalLinkError;
+
   /// Whether [keepTrying] is between its slow tries.
   bool get isRetryingSlowly => _slowGeneration == _generation;
 
@@ -69,6 +74,7 @@ class BastionReconnectSupervisor {
           return true;
         } catch (error) {
           lastError = error;
+          if (error is BastionTerminalLinkError) return false;
         }
       }
       return false;
@@ -82,7 +88,7 @@ class BastionReconnectSupervisor {
   /// is called or the guard says no. [onWaiting] hears each wait before it
   /// starts, so the owner can say when the next try is.
   Future<bool> keepTrying({void Function(Duration next)? onWaiting}) async {
-    if (_running || isRetryingSlowly) return false;
+    if (_running || isRetryingSlowly || stoppedForGood) return false;
     _cancelled = false;
     final generation = ++_generation;
     _slowGeneration = generation;
@@ -103,6 +109,7 @@ class BastionReconnectSupervisor {
           return true;
         } catch (error) {
           lastError = error;
+          if (error is BastionTerminalLinkError) return false;
         }
       }
       return false;

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'backup_open_error.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'services/bastion_app_lock.dart';
 import 'services/bastion_encrypted_backup.dart';
@@ -53,7 +54,7 @@ class _RadioBackupPageState extends State<RadioBackupPage> {
     setState(() { _busy = true; _status = null; });
     try { await action(); }
     on FormatException catch (error) {
-      if (mounted) setState(() => _status = error.message);
+      if (mounted) setState(() => _status = backupOpenProblem(l, error) ?? error.message);
     } on IdentityKeyException catch (error) {
       if (mounted) setState(() => _status = _identityProblem(error.problem));
     } catch (_) {
@@ -80,6 +81,8 @@ class _RadioBackupPageState extends State<RadioBackupPage> {
   Future<void> _restore() => _run(() async {
     final password = _password.text;
     final encrypted = _encrypted.text;
+    if (encrypted.trim().isEmpty) throw FormatException(l.rbPasteFirst);
+    if (password.length < 12) throw FormatException(l.pbShortPassword);
     final plain = await compute(_decryptBackup, (encrypted, password));
     final snapshot = await RadioBackupSnapshot.decode(plain);
     if (!mounted) return;
@@ -129,6 +132,8 @@ class _RadioBackupPageState extends State<RadioBackupPage> {
 
   Future<void> _restoreIdentity() => _run(() async {
     final password = _password.text;
+    if (_keyText.text.trim().isEmpty) throw FormatException(l.rbPasteFirst);
+    if (password.length < 12) throw FormatException(l.pbShortPassword);
     final plain = await compute(_decryptBackup, (_keyText.text, password));
     final backup = IdentityKeyBackup.decode(plain);
     await _requireOwner();

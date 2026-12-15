@@ -11,13 +11,14 @@ import '../generated/meshtastic/channel.pb.dart';
 import '../generated/meshtastic/config.pb.dart';
 import '../generated/meshtastic/mesh.pb.dart'
     as pb
-    show Data, FromRadio, MeshPacket, Position, ToRadio, DeviceMetadata;
+    show Data, FromRadio, MeshPacket, Position, ToRadio, DeviceMetadata, HardwareModel, LoRaRegionPresetMap;
 import '../generated/meshtastic/mesh.pb.dart' show User;
 import '../generated/meshtastic/mesh_beacon.pb.dart';
 import '../generated/meshtastic/module_config.pb.dart';
 import '../generated/meshtastic/portnums.pbenum.dart';
 import '../generated/meshtastic/telemetry.pb.dart';
 import 'bastion_inbound_traces.dart';
+import 'bastion_trace_history.dart';
 import 'bastion_local_names.dart';
 import 'bastion_identity_key.dart';
 import 'bastion_admin_packet_codec.dart';
@@ -36,12 +37,25 @@ import 'bastion_filters.dart';
 import 'bastion_settings_evidence.dart';
 import 'bastion_waypoints.dart';
 import 'bastion_beacons.dart';
+import 'bastion_sensor_log.dart';
 import 'bastion_radio_data.dart';
+import 'bastion_key_verification.dart';
+import 'bastion_unheard_nodes.dart';
+import 'bastion_ble_reconnect.dart';
+import 'bastion_radio_identity.dart';
+import 'bastion_pax_log.dart';
 import 'bastion_chat_marks.dart';
 import 'bastion_chat_store.dart';
 import 'bastion_connection_log.dart';
 import 'bastion_feature_gates.dart';
+import 'bastion_channel_identity.dart';
+import 'bastion_chat_drafts.dart';
+import 'bastion_contact_refresh.dart';
+import 'bastion_conversations.dart';
+import 'bastion_pinned_conversations.dart';
+import 'bastion_radio_lists.dart';
 import 'bastion_firmware.dart';
+import 'bastion_link_errors.dart';
 import 'bastion_mqtt_proxy.dart';
 import 'bastion_geofences.dart';
 import 'bastion_node_keys.dart';
@@ -79,6 +93,7 @@ import 'meshtastic_stream_transport.dart';
 import 'meshtastic_usb_transport.dart';
 import 'meshtastic_text_codec.dart';
 import 'meshtastic_traceroute.dart';
+import 'meshtastic_websocket_transport.dart';
 import 'bastion_traffic.dart';
 import 'bastion_lookalike.dart';
 import 'meshtastic_nodedb_import.dart';
@@ -93,7 +108,13 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     BluetoothAvailability? bluetooth,
     BastionSpeaker? speaker,
     BastionLastLink? lastLink,
-  }) : _speaker = speaker ?? TtsSpeaker(),
+    BastionBleSighting? bleSighting,
+    @visibleForTesting
+    MeshtasticLinkTransport Function(MeshtasticBleDevice device)?
+    transportFactory,
+  }) : _transportFactory = transportFactory,
+       _speaker = speaker ?? TtsSpeaker(),
+       _bleReconnect = BastionBleReconnect(sighting: bleSighting),
        _lastLink = lastLink ?? BastionLastLink(),
        _background = background ?? BastionForegroundService(),
        _bluetooth = bluetooth ?? UniversalBleAvailability(),
@@ -103,9 +124,11 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _bluetoothSubscription = _bluetooth.changes.listen(_handleBluetoothChange);
     unawaited(_waypoints.load().then((_) => notifyListeners()));
     unawaited(_beacons.load().then((_) => notifyListeners()));
+    unawaited(sensors.load());
     trip.addListener(notifyListeners);
     BastionPreferences.instance.addListener(_applyRetention);
     unawaited(trip.load());
+    unawaited(pax.load());
     filters.addListener(notifyListeners);
     unawaited(filters.load());
     _lifecycle = AppLifecycleListener(
@@ -134,6 +157,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     unawaited(_nodeKeys.load().then((_) => notifyListeners()));
   }
 
+  final MeshtasticLinkTransport Function(MeshtasticBleDevice device)?
+  _transportFactory;
   final BastionFieldAlertEngine _fieldAlerts = BastionFieldAlertEngine();
   Timer? _silenceTimer;
   BastionAlertSettings _alertSettings = const BastionAlertSettings();
@@ -180,6 +205,17 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   void _raise(BastionFieldAlert? alert) {
     if (alert != null && !filters.isSilenced(alert.nodeNum))
       unawaited(_alerts.showFieldAlert(alert));
+  }
+
+  /// A phone notification for a sensor report, unless switched off.
+  void _sensorAlert(SensorEvent event) {
+    if (!_alertSettings.sensor) return;
+    _raise(BastionFieldAlert(
+      BastionAlertKind.sensor,
+      event.nodeNum,
+      BastionText.l.sensorAlertTitle(_nodeName(event.nodeNum)),
+      event.text,
+    ));
   }
 
   /// Shows [alert] as a local notification, e.g. for an automation. Nothing
@@ -445,6 +481,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         ? ''
         : ' (${_lastDevice!.isUsb
               ? 'USB'
+              : _lastDevice!.isWebSocket
+              ? 'WebSocket'
               : _lastDevice!.isNetwork
               ? 'Wi-Fi'
               : 'Bluetooth'})';
@@ -510,6 +548,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
 
   /// A link was lost while Bluetooth was off; reconnect when it returns.
   bool _waitingForBluetooth = false;
+  /// Reports from nodes' detection sensors (doors, gates, motion).
+  final BastionSensorLog sensors = BastionSensorLog();
   final BastionWaypointStore _waypoints = BastionWaypointStore();
   final BastionBeaconLog _beacons = BastionBeaconLog();
 
@@ -524,6 +564,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
 
   /// Packets heard on this radio, for the live Traffic map.
   final BastionTrafficLog traffic = BastionTrafficLog();
+
+  /// Paxcounter reports: how many devices nodes see nearby.
+  final BastionPaxLog pax = BastionPaxLog();
   static const _sharePreferenceKey = 'bastion.share_phone_location';
   static const _precisionPreferenceKey = 'bastion.share_location_precision';
   int _locationPrecision = BastionPhonePositionSharer.precise;
@@ -563,7 +606,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     if (dismissed) return;
     final key = '$_nodeIdPrevNumPrefix${longName.hashCode}';
     final prevNum = await prefs.getInt(key);
-    if (prevNum != null && prevNum != currentNum) {
+    if (prevNum != null &&
+        prevNum != currentNum &&
+        _radioRenumberedFrom == null) {
       _nodeIdMigrationAlert = true;
       notifyListeners();
     }
@@ -577,6 +622,12 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   late final AppLifecycleListener _lifecycle;
   bool _inForeground = true;
   final BastionSpeaker _speaker;
+  final BastionBleReconnect _bleReconnect;
+
+  /// Whether automatic reconnects to the Bluetooth radio now only scan for
+  /// it, after repeated failures, and connect once it is seen again.
+  bool get reconnectScanOnly => _bleReconnect.scanOnly;
+
   late final BastionReconnectSupervisor _reconnect = BastionReconnectSupervisor(
     reconnect: _reconnectLastDevice,
     mayReconnect: () =>
@@ -593,11 +644,18 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   MeshtasticHandshake? _handshake;
   MeshtasticNodeDatabase? _nodeDatabase;
   MeshtasticMessagingService? _messaging;
+
+  /// Whether a direct message failed for want of the recipient's key and
+  /// the app has asked for it and will send it again.
+  bool isFetchingKey(int packetId) => _messaging?.isFetchingKey(packetId) ?? false;
   MeshtasticAdminSession? _admin;
   MeshtasticTraceroute? _traceroute;
 
   /// Traceroutes other nodes ran to this radio.
   final BastionInboundTraces inboundTraces = BastionInboundTraces();
+
+  /// Traceroutes this radio ran, for comparing a route over time.
+  final BastionTraceHistory traceHistory = BastionTraceHistory();
   StreamSubscription<List<MeshtasticNode>>? _nodeSubscription;
   StreamSubscription<MeshtasticNode>? _nodeVaultSubscription;
   StreamSubscription<void>? _messageSubscription;
@@ -621,10 +679,134 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
 
   RadioNotice? _radioNotice;
 
+  pb.LoRaRegionPresetMap? _regionPresets;
+
+  /// Which modem presets each region allows, as the radio reported it
+  /// (firmware 2.8+), or null.
+  pb.LoRaRegionPresetMap? get regionPresets => _regionPresets;
+
   /// The latest notice the connected radio sent (a weak or duplicated key, a
   /// send stopped by the airtime limit, ...), until dismissed or the link
   /// ends.
   RadioNotice? get radioNotice => _radioNotice;
+
+  KeyVerificationStep? _keyVerification;
+  int? _keyVerificationTarget;
+  String? _keyVerificationProblem;
+  Timer? _keyVerificationTimer;
+
+  /// How long a verification may wait for the other side before it is
+  /// dropped. The firmware gives up after 60 s without an answer; this is a
+  /// little longer so the app never ends one the radio still holds.
+  @visibleForTesting
+  static Duration keyVerificationTimeout = const Duration(seconds: 90);
+
+  /// (Re)starts the wait for the next step; when it runs out the check ends
+  /// with a plain "no answer" so a dead prompt doesn't stay up for ever.
+  void _armKeyVerificationTimeout() {
+    _keyVerificationTimer?.cancel();
+    _keyVerificationTimer = Timer(keyVerificationTimeout, () {
+      _keyVerificationTimer = null;
+      if (_keyVerification == null && _keyVerificationTarget == null) return;
+      _keyVerification = null;
+      _keyVerificationTarget = null;
+      _keyVerificationProblem = BastionText.l.kvTimedOut;
+      notifyListeners();
+    });
+  }
+
+  void _endKeyVerificationWait() {
+    _keyVerificationTimer?.cancel();
+    _keyVerificationTimer = null;
+  }
+
+  /// The key verification step waiting for the person, if any.
+  KeyVerificationStep? get keyVerification => _keyVerification;
+
+  /// The node being verified when this phone started it; null for one the
+  /// other side started.
+  int? get keyVerificationTarget => _keyVerificationTarget;
+
+  /// Why the last key verification answer didn't reach the radio.
+  String? get keyVerificationProblem => _keyVerificationProblem;
+
+  /// Whether this radio can run key verification with [num]: admin access,
+  /// and the node shared a key.
+  bool canVerifyKey(int num) =>
+      canAdminister &&
+      num != _localNodeNum &&
+      allNodes.any((n) => n.num == num && n.publicKey != null);
+
+  /// Starts verifying [num]'s key. The radio then asks for the number the
+  /// other radio shows ([keyVerification] becomes a
+  /// [KeyVerificationEnterNumber]).
+  Future<bool> startKeyVerification(int num) async {
+    _keyVerification = null;
+    _keyVerificationTarget = num;
+    _keyVerificationProblem = null;
+    _armKeyVerificationTimeout();
+    return _sendKeyVerification(BastionKeyVerification.start(num));
+  }
+
+  /// Answers [KeyVerificationEnterNumber] with the number the other radio
+  /// shows.
+  Future<bool> provideSecurityNumber(int number) async {
+    final step = _keyVerification;
+    if (step is! KeyVerificationEnterNumber) return false;
+    _keyVerification = null;
+    _armKeyVerificationTimeout();
+    return _sendKeyVerification(BastionKeyVerification.provideNumber(step.nonce, number));
+  }
+
+  /// Answers [KeyVerificationCompare]: whether both sides see the same
+  /// characters. A match marks the key verified on the radio.
+  Future<bool> finishKeyVerification({required bool matches}) async {
+    final step = _keyVerification;
+    if (step is! KeyVerificationCompare) return false;
+    _keyVerification = null;
+    _endKeyVerificationWait();
+    final ok = await _sendKeyVerification(BastionKeyVerification.finish(step.nonce, matches: matches));
+    final target = _keyVerificationTarget;
+    if (ok && matches && step.outgoing && target != null) {
+      // The radio records it; show it now rather than after the next sync.
+      _nodeDatabase?.setKeyVerified(target);
+    }
+    _keyVerificationTarget = null;
+    notifyListeners();
+    return ok;
+  }
+
+  /// Ends the current verification without verifying.
+  Future<void> cancelKeyVerification() async {
+    final step = _keyVerification;
+    _keyVerification = null;
+    _keyVerificationTarget = null;
+    _endKeyVerificationWait();
+    notifyListeners();
+    if (step != null) {
+      await _sendKeyVerification(BastionKeyVerification.finish(step.nonce, matches: false));
+    }
+  }
+
+  Future<bool> _sendKeyVerification(KeyVerificationAdmin message) async {
+    final admin = _admin;
+    if (admin == null || !canAdminister) {
+      _keyVerificationProblem = BastionText.l.svcKeyVerifyUnavailable;
+      notifyListeners();
+      return false;
+    }
+    try {
+      await admin.keyVerification(message);
+      _keyVerificationProblem = null;
+      return true;
+    } on MeshtasticAdminException catch (error) {
+      _keyVerificationProblem = error.plainReason;
+    } catch (error) {
+      _keyVerificationProblem = '$error';
+    }
+    notifyListeners();
+    return false;
+  }
 
   /// Hides [radioNotice] until the radio sends another one.
   void dismissRadioNotice() {
@@ -990,7 +1172,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       !_busy &&
       connection.isReady &&
       _admin != null &&
-      firmwareSupport != FirmwareSupport.unsupported;
+      firmwareSupport != FirmwareSupport.unsupported &&
+      firmwareSupport != FirmwareSupport.refused;
 
   /// How well the radio's firmware suits the app; unknown until it reports.
   FirmwareSupport get firmwareSupport =>
@@ -1170,6 +1353,47 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     return List.unmodifiable(sorted);
   }
 
+  /// Each active channel slot's identity (name and key, see
+  /// [BastionChannelIdentity]); empty before the radio has sent channels.
+  Map<int, String> get channelKeys =>
+      BastionChannelIdentity.slotKeys(_channelSnapshots);
+
+  /// The chat for the channel now in [slot].
+  BastionConversation channelConversation(int slot) =>
+      BastionConversation.channel(slot, channelKey: channelKeys[slot]);
+
+  /// The slot to send to for [c]: the slot its channel is in now. Null when
+  /// the radio reported its channels and that channel isn't among them
+  /// (its old slot may hold another channel). Without channel information
+  /// (no radio yet), the slot it was last seen in.
+  int? sendSlotFor(BastionConversation c) {
+    final key = c.channelKey;
+    if (!c.isChannel || key == null) return c.channel;
+    final keys = channelKeys;
+    if (keys.isEmpty) return c.channel;
+    if (keys[c.channel] == key) return c.channel;
+    for (final MapEntry(key: slot, value: k) in keys.entries) {
+      if (k == key) return slot;
+    }
+    return null;
+  }
+
+  /// Keys slot-only channel history by channel identity, once the radio
+  /// has reported its channels, and moves read marks, pins and drafts
+  /// with it.
+  Future<void> _migrateChannelHistory(MeshtasticMessagingService messaging) async {
+    final keys = channelKeys;
+    if (keys.isEmpty) return;
+    final renames = await messaging.assignChannelKeys(keys);
+    if (renames.isEmpty) return;
+    connectionLog.add('channel history keyed by channel for ${renames.length} slot(s)');
+    await _chatMarks.renameConversations(renames);
+    await BastionPinnedConversations.instance.rename(renames);
+    await BastionChatDrafts.rename(renames);
+    if (_messaging == messaging) _syncMessageSnapshot(messaging);
+    notifyListeners();
+  }
+
   /// What a drive records about the radio: region, preset, frequency slot
   /// and the primary channel's name. Null before the radio has sent them.
   DriveRadioSettings? get driveSettings {
@@ -1220,9 +1444,157 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     return latest;
   }
 
+  /// Marks [num] a favourite in the app and, when the radio supports it,
+  /// on the radio too (C9), so the radio keeps it when it prunes its
+  /// NodeDB.
   Future<void> setNodeFavorite(int num, bool value) async {
     await _nodeVault.setFavorite(num, value);
     notifyListeners();
+    unawaited(_syncRadioList(
+        num, value ? RadioListChange.favorite : RadioListChange.unfavorite));
+  }
+
+  /// Ignores [num] in the app and, when the radio supports it, on the
+  /// radio too (C9), so the radio itself drops its packets.
+  Future<void> setNodeIgnored(int num, bool value) async {
+    await filters.setIgnored(num, value);
+    notifyListeners();
+    unawaited(_syncRadioList(
+        num, value ? RadioListChange.ignore : RadioListChange.unignore));
+  }
+
+  /// Nodes in the radio's list not heard since its LoRa settings changed
+  /// (firmware 2.8+); empty when the radio doesn't report it.
+  List<MeshtasticNode> get unheardOnCurrentLora => BastionUnheardNodes.of(
+    _nodes,
+    firmware: _firmwareVersion,
+    localNum: _localNodeNum,
+  );
+
+  bool isUnheardOnCurrentLora(int num) =>
+      unheardOnCurrentLora.any((n) => n.num == num);
+
+  /// Of [unheardOnCurrentLora], the nodes [pruneUnheardNodes] removes:
+  /// favourites and ignored nodes stay.
+  List<int> get prunableUnheardNodes => BastionUnheardNodes.prunable(
+    unheardOnCurrentLora,
+    favorites: favoriteNums,
+    ignored: filters.ignored,
+  );
+
+  /// Asks the radio to drop [prunableUnheardNodes] from its NodeDB (one
+  /// admin write each; a node heard again comes back). Returns how many were
+  /// removed and, when the radio refused or stopped answering, why it
+  /// stopped. NodeVault keeps its own history either way.
+  Future<({int removed, String? problem})> pruneUnheardNodes() async {
+    final admin = _admin;
+    final nodeDatabase = _nodeDatabase;
+    if (admin == null || nodeDatabase == null || !canAdminister) {
+      return (removed: 0, problem: BastionText.l.svcNodesPruneUnavailable);
+    }
+    var removed = 0;
+    String? problem;
+    for (final num in prunableUnheardNodes) {
+      try {
+        await admin.removeNode(num);
+      } on MeshtasticAdminException catch (error) {
+        problem = error.plainReason;
+        break;
+      } catch (error) {
+        problem = '$error';
+        break;
+      }
+      nodeDatabase.remove(num);
+      removed++;
+    }
+    // Nodes removed before a refusal are gone too, so the list must redraw.
+    if (removed > 0) notifyListeners();
+    return (removed: removed, problem: problem);
+  }
+
+  /// Why the last favourite or ignore change didn't reach the radio, or
+  /// null. The app's own list changed either way.
+  String? radioListProblem;
+
+  Future<void> _syncRadioList(int num, RadioListChange change) async {
+    final admin = _admin;
+    final nodeDatabase = _nodeDatabase;
+    if (admin == null ||
+        nodeDatabase == null ||
+        !canAdminister ||
+        num == _localNodeNum ||
+        !BastionRadioLists.supports(change, _firmwareVersion)) {
+      return;
+    }
+    final adding =
+        change == RadioListChange.favorite || change == RadioListChange.ignore;
+    try {
+      if (!nodeDatabase.knows(num)) {
+        // Nothing to remove from a radio that doesn't know the node. To
+        // add, hand it the contact first (MeshMonitor found
+        // set_favorite_node does nothing for an unknown node).
+        if (!adding) return;
+        final key = BastionContactRefresh.keyToSend(
+          rememberedKey: _nodeKeys.knownKey(num),
+          keyChanged: _nodeKeys.hasChanged(num),
+        );
+        if (key == null ||
+            !BastionFirmware.atLeast(
+                _firmwareVersion, BastionContactRefresh.minimumFirmware)) {
+          return;
+        }
+        final record = _nodeVault.records.where((r) => r.num == num).firstOrNull;
+        await admin.addContact(SharedContact(
+          nodeNum: num,
+          shouldIgnore: change == RadioListChange.ignore,
+          user: User(
+            id: record?.id ?? '!${num.toRadixString(16).padLeft(8, '0')}',
+            longName: record?.longName,
+            shortName: record?.shortName,
+            publicKey: key,
+          ),
+        ));
+        if (change == RadioListChange.ignore) return;
+      }
+      switch (change) {
+        case RadioListChange.favorite:
+          await admin.setFavoriteNode(num);
+          nodeDatabase.setRadioFlags(num, favorite: true);
+        case RadioListChange.unfavorite:
+          await admin.removeFavoriteNode(num);
+          nodeDatabase.setRadioFlags(num, favorite: false);
+        case RadioListChange.ignore:
+          await admin.setIgnoredNode(num);
+          nodeDatabase.setRadioFlags(num, ignored: true);
+        case RadioListChange.unignore:
+          await admin.removeIgnoredNode(num);
+          nodeDatabase.setRadioFlags(num, ignored: false);
+      }
+      radioListProblem = null;
+    } catch (error) {
+      connectionLog.add('radio list ${change.name} failed: $error');
+      radioListProblem = 'Saved on this phone, but the radio did not take it.';
+    }
+    notifyListeners();
+  }
+
+  /// After connecting, copies favourites and ignored nodes the radio is
+  /// missing onto it. Never removes anything another app set.
+  Future<void> _reconcileRadioLists() async {
+    final admin = _admin;
+    final nodeDatabase = _nodeDatabase;
+    if (admin == null || nodeDatabase == null || !canAdminister) return;
+    final writes = BastionRadioLists.reconcile(
+      radioNodes: nodeDatabase.nodes,
+      favorites: {for (final r in _nodeVault.records) if (r.favorite) r.num},
+      ignored: filters.ignored,
+      localNodeNum: _localNodeNum,
+      firmwareVersion: _firmwareVersion,
+    );
+    for (final (num, change) in writes) {
+      if (!identical(admin, _admin) || !connection.isReady) return;
+      await _syncRadioList(num, change);
+    }
   }
 
   Future<void> setNodeNote(int num, String note) async {
@@ -1303,6 +1675,62 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       _telemetryHistory.seriesOf(num, metric);
 
   final BastionRadioData _radioData = BastionRadioData();
+  final BastionRadioIdentity _radioIdentity = BastionRadioIdentity();
+
+  /// The node number this radio had before, when the app just carried its
+  /// data over to its new one (same public key, new number: the 2.7 to 2.8
+  /// upgrade). Cleared by [dismissRadioRenumbered].
+  int? get radioRenumberedFrom => _radioRenumberedFrom;
+  int? _radioRenumberedFrom;
+
+  void dismissRadioRenumbered() {
+    _radioRenumberedFrom = null;
+    notifyListeners();
+  }
+
+  /// The number this radio reported earlier on the current link, when it
+  /// then reported another.
+  int? _renumberedOnLink;
+
+  /// When the connected radio is one this phone knew under another node
+  /// number, renames that radio's messages, NodeVault, trails and telemetry
+  /// to the new number instead of starting over. It is the same radio only
+  /// when it changed number on the same link, or has exactly the public key
+  /// the other number had, so two different radios are never merged.
+  Future<void> _adoptRenumberedRadio(
+    MeshtasticMessagingService messaging,
+    int nodeNum,
+  ) async {
+    final key = localPublicKey;
+    final onLink = _renumberedOnLink;
+    _renumberedOnLink = null;
+    // Matching by key alone is for the 2.8 renumber (node number derived
+    // from the key). Before 2.8 two radios can share an imported key and
+    // keep their own numbers; they must not be merged.
+    final previous = onLink ??
+        (BastionRadioPolicy.firmwareAtLeast28(_firmwareVersion)
+            ? await _radioIdentity.previousNumber(key, nodeNum)
+            : null);
+    if (_messaging != messaging || _localNodeNum != nodeNum) return;
+    if (previous != null) {
+      final stored = await storedRadios();
+      if (stored.any((r) => r.radio == previous)) {
+        await _useRadioHistory(messaging, nodeNum);
+        final problem = await moveRadioData(previous);
+        connectionLog.add(
+          'radio renumbered ${previous.toRadixString(16)} -> '
+          '${nodeNum.toRadixString(16)}: ${problem ?? 'data renamed'}',
+        );
+        // Keep the old mapping so the next connection tries again.
+        if (problem != null) return;
+        _radioRenumberedFrom = previous;
+        // The generic "node ID changed" banner would repeat this.
+        _nodeIdMigrationAlert = false;
+        notifyListeners();
+      }
+    }
+    await _radioIdentity.remember(key, nodeNum);
+  }
 
   /// Radios with messages, NodeVault history or trails on this phone.
   Future<List<StoredRadio>> storedRadios() => _radioData.list();
@@ -1403,13 +1831,22 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _reconnect.cancel();
     _userDisconnected = false;
     _lastDevice = device;
+    _bleReconnect.reset();
     try {
       await _open(device);
     } catch (_) {
       await _background.release();
       rethrow;
     }
-    if (!_userDisconnected) unawaited(_lastLink.save(device));
+    // disconnect() returns early while a connection is being opened, so
+    // honour a press that arrived during the attempt instead of leaving the
+    // link up.
+    if (_userDisconnected) {
+      await _shutdownSession(resetConnection: true);
+      notifyListeners();
+      return;
+    }
+    unawaited(_lastLink.save(device));
   }
 
   Future<void> _open(MeshtasticBleDevice device) async {
@@ -1431,10 +1868,14 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       _channelSnapshots.clear();
       _moduleConfigSnapshots.clear();
 
-      final MeshtasticLinkTransport transport = switch ((
-        device.networkAddress,
-        device.usbDeviceId,
-      )) {
+      final MeshtasticLinkTransport transport =
+          _transportFactory?.call(device) ??
+          switch ((device.networkAddress, device.usbDeviceId)) {
+        (final address?, _) when device.isWebSocket => MeshtasticWebSocketTransport(
+          host: address.host,
+          port: address.port,
+          secure: device.isSecureWebSocket,
+        ),
         (final address?, _) => MeshtasticTcpTransport(
           host: address.host,
           port: address.port,
@@ -1452,7 +1893,18 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
           MeshtasticMessagingService(session: session, connection: connection)
             ..channelMessageMaxAge = _channelMaxAge
             ..historyLimit = BastionPreferences.instance.historyLimit
-            ..isIgnoredSender = filters.isIgnored;
+            ..isIgnoredSender = filters.isIgnored
+            ..requestKey = _sendOwnNodeInfo
+            ..beforeDirectSend = _refreshContactBeforeDm;
+      messaging.channelKeyFor = (slot) => channelKeys[slot];
+      messaging.channelSlotFor = (key) {
+        final keys = channelKeys;
+        if (keys.isEmpty) return null;
+        for (final MapEntry(key: slot, value: k) in keys.entries) {
+          if (k == key) return slot;
+        }
+        return -1;
+      };
       _nodeVault.detach();
       final handshake = MeshtasticHandshake(
         session: session,
@@ -1493,6 +1945,18 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       _waypointSubscription = session.incomingEnvelopes.listen((bytes) async {
         try {
           final envelope = pb.FromRadio.fromBuffer(bytes);
+          if (envelope.hasRegionPresets()) {
+            _regionPresets = envelope.regionPresets;
+            notifyListeners();
+            return;
+          }
+          if (envelope.hasPacket()) {
+            if (await sensors.handlePacket(envelope.packet) case final event?) {
+              _sensorAlert(event);
+              notifyListeners();
+              return;
+            }
+          }
           if (envelope.hasPacket() &&
               (await _waypoints.handlePacket(envelope.packet) ||
                   await _beacons.handlePacket(envelope.packet))) {
@@ -1509,6 +1973,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         try {
           final envelope = pb.FromRadio.fromBuffer(bytes);
           if (!envelope.hasPacket()) return;
+          unawaited(pax.handlePacket(envelope.packet));
           final packet = TrafficPacket.fromMeshPacket(envelope.packet, local: local, heard: DateTime.now());
           if (packet != null) traffic.add(packet);
         } on InvalidProtocolBufferException {
@@ -1526,6 +1991,13 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
           );
           if (notice != null) {
             _radioNotice = notice;
+            notifyListeners();
+          }
+          final step = KeyVerificationStep.fromPayload(envelope.payload!);
+          if (step != null) {
+            _keyVerification = step;
+            _keyVerificationProblem = null;
+            _armKeyVerificationTimeout();
             notifyListeners();
           }
         }
@@ -1621,6 +2093,18 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
             envelope.payload!,
           );
           if (nodeNum != null) {
+            // A new number on the same link is the same radio: firmware 2.8
+            // moves to crc32(public key) when its key is first made, and
+            // says so with a fresh my_info mid-session.
+            final before = _localNodeNum;
+            if (before != null && before != 0 && nodeNum != 0 && before != nodeNum) {
+              _renumberedOnLink = before;
+              if (connection.isReady) {
+                scheduleMicrotask(
+                  () => unawaited(_adoptRenumberedRadio(messaging, nodeNum)),
+                );
+              }
+            }
             _localNodeNum = nodeNum;
             unawaited(_useRadioHistory(messaging, nodeNum));
             messaging.configureBot(
@@ -1698,6 +2182,13 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
 
       await session.connect(deviceName: device.name);
       await handshake.synchronize();
+      // Firmware too old to talk to safely: disconnect and say so, and don't
+      // keep retrying (C11, same floor as Meshtastic-Android #7623).
+      if (firmwareSupport == FirmwareSupport.refused) {
+        final message = BastionFirmware.advice(_firmwareVersion)!;
+        connectionLog.add('refused firmware ${_firmwareVersion ?? '?'}');
+        throw BastionFirmwareRefused(message);
+      }
       final nodeNum = _localNodeNum;
       if (nodeNum != null && nodeNum != 0) {
         _admin = MeshtasticAdminSession(
@@ -1715,7 +2206,12 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
           },
         );
       }
+      await _migrateChannelHistory(messaging);
       await messaging.flush();
+      if (nodeNum != null && nodeNum != 0) {
+        unawaited(_adoptRenumberedRadio(messaging, nodeNum));
+      }
+      unawaited(_reconcileRadioLists());
       unawaited(_startSharing());
       if (nodeNum != null && nodeNum != 0) {
         _startFieldAlerts(nodeNum);
@@ -1729,9 +2225,19 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       unawaited(
         _background.keepAlive(radioName: device.name, reconnecting: false),
       );
-    } catch (_) {
+    } catch (error) {
       await _shutdownSession(resetConnection: false);
-      rethrow;
+      // A removed pairing can't be retried away: stop and say how to re-pair.
+      final terminal = error is BastionTerminalLinkError
+          ? error
+          : device.usesBluetooth && BastionBondLost.matches(error)
+          ? BastionBondLost(BastionText.l.svcBondLost(device.name))
+          : null;
+      if (terminal == null) rethrow;
+      connectionLog.add('stopped: ${terminal.runtimeType}');
+      connection.fail(terminal);
+      if (identical(terminal, error)) rethrow;
+      throw terminal;
     } finally {
       _busy = false;
       notifyListeners();
@@ -2053,6 +2559,72 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     Telemetry(environmentMetrics: EnvironmentMetrics()).writeToBuffer(),
   );
 
+  final BastionContactRefresh _contactRefresh = BastionContactRefresh();
+
+  /// Hands the radio [nodeNum]'s contact and remembered public key before a
+  /// direct message, so a node the radio dropped from its NodeDB can still
+  /// be messaged on the first try (firmware 2.7.12+, at most once every
+  /// 10 minutes per recipient). The key-request-and-retry path stays as the
+  /// fallback.
+  Future<void> _refreshContactBeforeDm(int nodeNum) async {
+    final admin = _admin;
+    if (admin == null || !connection.isReady) return;
+    final key = BastionContactRefresh.keyToSend(
+      rememberedKey: _nodeKeys.knownKey(nodeNum),
+      keyChanged: _nodeKeys.hasChanged(nodeNum),
+    );
+    if (key == null) return;
+    if (!_contactRefresh.claim(
+      nodeNum: nodeNum,
+      localNodeNum: _localNodeNum,
+      firmwareVersion: _firmwareVersion,
+      now: DateTime.now(),
+    )) {
+      return;
+    }
+    final live = _nodes.where((n) => n.num == nodeNum).firstOrNull;
+    final record = _nodeVault.records.where((r) => r.num == nodeNum).firstOrNull;
+    final longName = live?.longName ?? record?.longName;
+    final shortName = live?.shortName ?? record?.shortName;
+    final model = live?.hardwareModel ?? record?.hardwareModel;
+    final hw = model == null ? null : pb.HardwareModel.valueOf(model);
+    try {
+      await admin.addContact(SharedContact(
+        nodeNum: nodeNum,
+        user: User(
+          id: live?.id ?? record?.id ?? '!${nodeNum.toRadixString(16).padLeft(8, '0')}',
+          longName: longName,
+          shortName: shortName,
+          hwModel: hw,
+          publicKey: key,
+        ),
+      ));
+    } catch (_) {
+      // Let the next message try again; the DM goes out regardless.
+      _contactRefresh.forget(nodeNum);
+      rethrow;
+    }
+  }
+
+  /// Sends this radio's node info (with its public key) to [nodeNum] and
+  /// asks for theirs back, so direct messages to it can be encrypted.
+  Future<void> _sendOwnNodeInfo(int nodeNum) async {
+    final own = _nodes.where((n) => n.num == _localNodeNum).firstOrNull;
+    if (own == null) return;
+    final model = own.hardwareModel == null ? null : pb.HardwareModel.valueOf(own.hardwareModel!);
+    await _requestFrom(
+      nodeNum,
+      PortNum.NODEINFO_APP,
+      User(
+        id: own.id,
+        longName: own.longName,
+        shortName: own.shortName,
+        hwModel: model,
+        publicKey: own.publicKey,
+      ).writeToBuffer(),
+    );
+  }
+
   Future<void> _requestFrom(
     int nodeNum,
     PortNum port,
@@ -2314,20 +2886,39 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       throw StateError('Radio must be ready and idle to run a traceroute.');
     }
     final result = traceroute.trace(nodeNum);
+    final at = DateTime.now();
+    final clock = Stopwatch()..start();
     notifyListeners();
     try {
-      return await result;
+      final route = await result;
+      unawaited(traceHistory.add(PastTrace(
+        destination: nodeNum,
+        at: at,
+        result: route,
+        roundTrip: clock.elapsed,
+      )));
+      return route;
+    } on MeshtasticTracerouteException {
+      unawaited(traceHistory.add(PastTrace(destination: nodeNum, at: at)));
+      rethrow;
     } finally {
       notifyListeners();
     }
   }
 
+  /// Sends [text]. [automation] marks it as sent by a bot or rule rather
+  /// than typed (Data.bitfield is_automation), so other bots ignore it.
   Future<int> sendText({
     required String text,
     int destination = MeshtasticTextCodec.broadcastNode,
     int channel = 0,
     int? replyId,
+    bool automation = false,
+    String? channelKey,
   }) async {
+    final key = destination == MeshtasticTextCodec.broadcastNode
+        ? channelKey ?? channelKeys[channel]
+        : null;
     final messaging = _messaging;
     if (messaging != null) {
       final id = await messaging.sendText(
@@ -2335,6 +2926,8 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         destination: destination,
         channel: channel,
         replyId: replyId,
+        automation: automation,
+        channelKey: key,
       );
       _syncMessageSnapshot(messaging);
       notifyListeners();
@@ -2351,9 +2944,11 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       text: trimmed,
       destination: destination,
       channel: channel,
+      channelKey: key,
       packetId: packetId,
       replyId: replyId,
       queuedAt: DateTime.now(),
+      isAutomation: automation,
     );
     await _archiveLoaded;
     _archivedPending = [..._archivedPending, pending];
@@ -2369,6 +2964,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         direction: BastionMessageDirection.outgoing,
         deliveryState: BastionDeliveryState.queued,
         replyId: replyId,
+        channelKey: key,
       ),
     ];
     _archivedMessages = BastionHistoryLimit.trim(
@@ -2402,6 +2998,31 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         m.packetId == packetId && m.deliveryState == BastionDeliveryState.held
             ? m.copyWith(deliveryState: BastionDeliveryState.queued)
             : m,
+    ];
+    await _archive.save(messages: _archivedMessages, pending: _archivedPending);
+    notifyListeners();
+  }
+
+  /// Deletes the direct chat with [node] from this phone: its history and
+  /// any message still waiting to be sent to it. Works with or without a
+  /// radio connected.
+  Future<void> deleteDirectChat(int node) async {
+    final chat = BastionConversation.direct(node);
+    final messaging = _messaging;
+    if (messaging != null && messaging.archive != null) {
+      messaging.deleteDirectChat(node);
+      _syncMessageSnapshot(messaging);
+      notifyListeners();
+      return;
+    }
+    await _archiveLoaded;
+    _archivedMessages = [
+      for (final m in _archivedMessages)
+        if (!chat.includes(m)) m,
+    ];
+    _archivedPending = [
+      for (final m in _archivedPending)
+        if (m.destination != node) m,
     ];
     await _archive.save(messages: _archivedMessages, pending: _archivedPending);
     notifyListeners();
@@ -2451,6 +3072,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   /// Asks for notification permission while the app is on screen (iOS).
   Future<void> prepareAlerts() async {
     unawaited(inboundTraces.load());
+    unawaited(traceHistory.load());
     final alerts = _alerts;
     if (alerts is! BastionLocalMessageAlerts) return;
     alerts.listenForReplies(
@@ -2597,6 +3219,13 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     final recovery = _reconnect.recover();
     notifyListeners();
     final recovered = await recovery;
+    if (!recovered && _reconnect.stoppedForGood) {
+      // Retrying can't fix this (e.g. firmware too old); say why and stop.
+      connection.fail(_reconnect.lastError!);
+      unawaited(_background.release());
+      notifyListeners();
+      return;
+    }
     if (!recovered &&
         !_bluetoothOn &&
         device.usesBluetooth &&
@@ -2630,6 +3259,12 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     if (recovered || _userDisconnected || !identical(device, _lastDevice)) {
       return;
     }
+    if (_reconnect.stoppedForGood) {
+      connection.fail(_reconnect.lastError!);
+      unawaited(_background.release());
+      notifyListeners();
+      return;
+    }
     if (!_bluetoothOn && device.usesBluetooth) {
       await _recoverLink(device);
     } else if (!_busy &&
@@ -2661,7 +3296,15 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   Future<void> _reconnectLastDevice() async {
     final device = _lastDevice;
     if (device == null) throw StateError('No radio to reconnect.');
-    await _open(device);
+    if (device.usesBluetooth) {
+      await _bleReconnect.attempt(
+        deviceId: device.id,
+        radioName: device.name,
+        connect: () => _open(device),
+      );
+    } else {
+      await _open(device);
+    }
     // The user may have pressed disconnect while this attempt was in flight.
     if (_userDisconnected) await _shutdownSession(resetConnection: true);
   }
@@ -2699,7 +3342,10 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     unawaited(_telemetryHistory.flush());
     await _pauseDrive(BastionText.l.drvPausedRadio);
     final messaging = _messaging;
-    if (messaging != null) _syncMessageSnapshot(messaging);
+    if (messaging != null) {
+      messaging.markUnconfirmed();
+      _syncMessageSnapshot(messaging);
+    }
     await _nodeSubscription?.cancel();
     _nodeSubscription = null;
     await _nodeVaultSubscription?.cancel();
@@ -2722,6 +3368,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _sharer = null;
     await _admin?.dispose();
     _admin = null;
+    _contactRefresh.reset();
     await _traceroute?.dispose();
     _traceroute = null;
     await _handshake?.dispose();
@@ -2739,6 +3386,11 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _channelSnapshots.clear();
     _moduleConfigSnapshots.clear();
     _localNodeNum = null;
+    _renumberedOnLink = null;
+    _keyVerification = null;
+    _keyVerificationTarget = null;
+    _endKeyVerificationWait();
+    _regionPresets = null;
     _firmwareVersion = null;
     _deviceMetadata = null;
     _radioNotice = null;

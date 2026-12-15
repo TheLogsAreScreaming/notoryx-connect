@@ -29,6 +29,11 @@ abstract final class MeshtasticTextCodec {
   static const int textMessagePort = 1;
   static const int broadcastNode = 0xffffffff;
 
+  /// Data.bitfield bit 2 (protobufs v2.8.3): sent by a bot or script, not
+  /// typed by a person. Self-reported, so advisory only. Firmware that
+  /// predates it relays the bit untouched and otherwise ignores it.
+  static const int isAutomationBit = 1 << 2;
+
   static MeshtasticTextMessage? decodeMeshPacket(Uint8List bytes) {
     var offset = 0;
     var from = 0;
@@ -122,6 +127,7 @@ abstract final class MeshtasticTextCodec {
       relayNode: relayNode == 0 ? null : relayNode & 0xff,
       pkiEncrypted: pkiEncrypted,
       signed: signed,
+      isAutomation: data.bitfield & isAutomationBit != 0,
     );
   }
 
@@ -212,6 +218,7 @@ abstract final class MeshtasticTextCodec {
     bool wantAck = false,
     int? replyId,
     bool reaction = false,
+    bool automation = false,
   }) {
     if (packetId <= 0 || packetId > 0xffffffff) {
       throw ArgumentError.value(packetId, 'packetId', 'must be a non-zero uint32');
@@ -228,6 +235,8 @@ abstract final class MeshtasticTextCodec {
       0x12, ..._varint(payload.length), ...payload,
       if (replyId != null) 0x3d, if (replyId != null) ..._fixed32(replyId),
       if (reaction) 0x45, if (reaction) ..._fixed32(1),
+      // Data.bitfield (9). The firmware ORs in ok_to_mqtt itself.
+      if (automation) 0x48, if (automation) isAutomationBit,
     ];
     final packet = <int>[
       0x15, ..._fixed32(destination),
@@ -246,6 +255,7 @@ abstract final class MeshtasticTextCodec {
     var port = 0;
     var replyId = 0;
     var emoji = 0;
+    var bitfield = 0;
     Uint8List? payload;
     while (offset < bytes.length) {
       final key = _readVarint(bytes, offset);
@@ -266,11 +276,17 @@ abstract final class MeshtasticTextCodec {
       } else if (field == 8 && wire == 5) {
         emoji = _readFixed32(bytes, offset);
         offset += 4;
+      } else if (field == 9 && wire == 0) {
+        final v = _readVarint(bytes, offset);
+        bitfield = v.value;
+        offset = v.next;
       } else {
         offset = _skip(bytes, offset, wire);
       }
     }
-    return payload == null ? null : _DataPayload(port, payload, replyId, emoji);
+    return payload == null
+        ? null
+        : _DataPayload(port, payload, replyId, emoji, bitfield);
   }
 
   static List<int> _varint(int value) {
@@ -359,6 +375,7 @@ class MeshtasticTextMessage {
     this.pkiEncrypted = false,
     this.signed = false,
     this.replayed = false,
+    this.isAutomation = false,
   });
 
   final int packetId;
@@ -403,15 +420,21 @@ class MeshtasticTextMessage {
   /// Replayed from a store-and-forward router's history: old, not new.
   final bool replayed;
 
+  /// The sender flagged it as sent by a bot or script (Data.bitfield
+  /// is_automation). Self-reported: a hint, not proof.
+  final bool isAutomation;
+
   bool get isBroadcast => to == MeshtasticTextCodec.broadcastNode;
 }
 
 class _DataPayload {
-  const _DataPayload(this.port, this.payload, this.replyId, this.emoji);
+  const _DataPayload(
+      this.port, this.payload, this.replyId, this.emoji, this.bitfield);
   final int port;
   final Uint8List payload;
   final int replyId;
   final int emoji;
+  final int bitfield;
 }
 
 class _Varint {

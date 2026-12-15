@@ -19,6 +19,8 @@ import 'services/bastion_units.dart';
 import 'services/bastion_app_search.dart';
 import 'services/bastion_geo.dart';
 import 'services/bastion_node_groups.dart';
+import 'services/bastion_node_trust.dart';
+import 'services/bastion_coverage_upload.dart';
 import 'services/bastion_drive_log.dart';
 import 'services/bastion_field_log.dart';
 import 'app_lock_gate.dart';
@@ -40,8 +42,10 @@ import 'services/bastion_chat_marks.dart';
 import 'services/bastion_conversations.dart';
 import 'services/meshtastic_node_database.dart' show MeshtasticNode;
 import 'services/bastion_message_search.dart';
+import 'services/bastion_chat_drafts.dart';
 import 'services/bastion_pinned_conversations.dart';
 import 'services/bastion_scheduled_messages.dart';
+import 'services/bastion_scheduled_sender.dart';
 import 'services/bastion_send_failure.dart';
 import 'services/bastion_sms_relay.dart';
 import 'services/bastion_tak_bridge.dart';
@@ -150,6 +154,9 @@ Future<void> main() async {
   await BastionFieldLog.instance.load();
   // Drives live in their own database; old coverage readings move over once.
   await BastionDriveLog.instance.load();
+  // Only reads the sharing switch; nothing is sent until a drive is uploaded.
+  await BastionCoverageUpload.instance.load();
+  BastionCoverageUpload.instance.watchDrives();
   await BastionBotGuard.instance.load();
   await BastionAppLock.instance.load();
   await BastionScheduledMessages.instance.load();
@@ -349,6 +356,7 @@ class _BastionShellState extends State<BastionShell> {
   StreamSubscription<String>? _linkSub;
   TrackLogFeed? _trackFeed;
   MeshWatchFeed? _meshFeed;
+  BastionScheduledSender? _scheduledSender;
 
   @override
   void initState() {
@@ -402,6 +410,26 @@ class _BastionShellState extends State<BastionShell> {
     );
     unawaited(relay.load());
     _realRadio.onIncomingText = relay.onMessage;
+    // Scheduled messages go out on the real radio only, never the demo.
+    _scheduledSender = BastionScheduledSender(
+      store: BastionScheduledMessages.instance,
+      ready: () => _realRadio.isReady,
+      send: (m) async {
+        // The channel's slot now: it may have moved since it was scheduled.
+        final slot = _realRadio.sendSlotFor(
+          BastionConversation.channel(m.channel, channelKey: m.channelKey),
+        );
+        if (m.channelKey != null && slot == null) {
+          throw StateError('The channel is no longer on the radio.');
+        }
+        await _realRadio.sendText(
+          text: m.text,
+          destination: m.destination,
+          channel: m.channelKey == null ? m.channel : slot!,
+          channelKey: m.channelKey,
+        );
+      },
+    )..start();
     _setUpShortcuts();
     // The widget follows the real radio, never the demo.
     if (BastionHomeWidget.supported) {
@@ -443,6 +471,7 @@ class _BastionShellState extends State<BastionShell> {
     BastionTakBridge.instance.detach();
     BastionTimeline.instance.detach();
     _trackFeed?.dispose();
+    _scheduledSender?.dispose();
     if (_meshFeed case final f?) {
       _realRadio.removeListener(f.check);
       f.dispose();

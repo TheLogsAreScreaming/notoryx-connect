@@ -1,6 +1,9 @@
+import 'key_verification_sheet.dart';
 import 'local_name_dialog.dart';
+import 'services/bastion_node_trust.dart';
 import 'services/bastion_local_names.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import 'l10n/generated/app_localizations.dart';
 
@@ -403,6 +406,7 @@ class _NodeDetailPageState extends State<NodeDetailPage> {
                 ],
               ),
             ],
+            _PaxCard(radio: _radio, nodeNum: widget.nodeNum),
             const SizedBox(height: 8),
             TelemetryHistoryCard(
               metrics: _radio.telemetryMetricsOf(widget.nodeNum),
@@ -411,6 +415,7 @@ class _NodeDetailPageState extends State<NodeDetailPage> {
             if (!isSelf) _KeyCard(radio: _radio, nodeNum: widget.nodeNum),
             _NeighborCard(radio: _radio, nodeNum: widget.nodeNum),
             const SizedBox(height: 8),
+            _SensorCard(radio: _radio, nodeNum: widget.nodeNum),
             Card(
               child: Column(children: [
                 SwitchListTile(
@@ -426,7 +431,7 @@ class _NodeDetailPageState extends State<NodeDetailPage> {
                   subtitle: Text(l.ndIgnoreSub),
                   isThreeLine: true,
                   value: _radio.filters.isIgnored(widget.nodeNum),
-                  onChanged: (v) => _radio.filters.setIgnored(widget.nodeNum, v),
+                  onChanged: (v) => _radio.setNodeIgnored(widget.nodeNum, v),
                 ),
               ]),
             ),
@@ -587,6 +592,49 @@ class _Row extends StatelessWidget {
   );
 }
 
+/// What this node's detection sensor reported, newest first. Hidden for
+/// nodes that never sent a report.
+class _SensorCard extends StatelessWidget {
+  const _SensorCard({required this.radio, required this.nodeNum});
+  final MeshtasticRadioCoordinator radio;
+  final int nodeNum;
+
+  /// Reports shown; the rest are kept but not listed.
+  static const shown = 10;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: radio.sensors,
+        builder: (context, _) {
+          final events = radio.sensors.of(nodeNum);
+          if (events.isEmpty) return const SizedBox.shrink();
+          final l = AppLocalizations.of(context);
+          final when = DateFormat.MMMd(Localizations.localeOf(context).toLanguageTag()).add_Hm();
+          return Card(
+            key: const Key('sensor-card'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ListTile(
+                leading: const Icon(Icons.sensors_outlined),
+                title: Text(l.sensorTitle),
+                subtitle: Text(l.sensorCount(events.length)),
+                trailing: TextButton(
+                  key: const Key('sensor-clear'),
+                  onPressed: () => radio.sensors.clear(nodeNum),
+                  child: Text(l.sensorClear),
+                ),
+              ),
+              for (final e in events.take(shown))
+                ListTile(
+                  dense: true,
+                  title: Text(e.text),
+                  subtitle: Text(when.format(e.at)),
+                ),
+            ]),
+          );
+        },
+      );
+}
+
 /// Direct radio links for one node, from Neighbor Info reports in both
 /// directions: nodes it reports hearing, and nodes that report hearing it.
 class _NeighborCard extends StatelessWidget {
@@ -686,14 +734,38 @@ class _KeyCard extends StatelessWidget {
         action: OutlinedButton(onPressed: () => _trust(context, name), child: Text(l.ndTrust)),
       );
     }
+    final node = radio.allNodes.where((n) => n.num == nodeNum).firstOrNull;
+    final trust = node == null
+        ? NodeTrust.none
+        : BastionNodeTrust.of(node, keyChanged: false, firmware: radio.firmwareVersion);
+    final trustLine = switch (trust) {
+      NodeTrust.verified => l.trustVerified,
+      NodeTrust.signed => l.trustSigned,
+      _ => null,
+    };
     return Card(child: ListTile(
-      leading: const Icon(Icons.key_outlined),
+      key: ValueKey('node-key-${trust.name}'),
+      leading: Icon(switch (trust) {
+        NodeTrust.verified => Icons.verified,
+        NodeTrust.signed => Icons.verified_user_outlined,
+        _ => Icons.key_outlined,
+      }),
       title: Text(l.ndSecurityKey),
-      subtitle: Text(known == null
-          ? l.ndKeyNotShared
-          : l.ndSafetyCode(BastionNodeKeys.safetyCode(known)),
-          style: type.bodyMedium),
-      isThreeLine: known != null,
+      subtitle: Text([
+        known == null ? l.ndKeyNotShared : l.ndSafetyCode(BastionNodeKeys.safetyCode(known)),
+        ?trustLine,
+      ].join('\n'), style: type.bodyMedium),
+      isThreeLine: known != null || trustLine != null,
+      trailing: radio.canVerifyKey(nodeNum) && trust != NodeTrust.verified
+          ? TextButton(
+              key: const ValueKey('node-verify-key'),
+              onPressed: () {
+                radio.startKeyVerification(nodeNum);
+                showKeyVerificationSheet(context, radio);
+              },
+              child: Text(l.kvVerifyKey),
+            )
+          : null,
     ));
   }
 }
@@ -709,4 +781,72 @@ ButtonStyle _dimWhenOff(BuildContext context) {
         ? BorderSide(color: c.onSurface.withValues(alpha: .12))
         : null),
   );
+}
+
+/// How many Wi-Fi and Bluetooth devices this node's Paxcounter sees
+/// nearby, with the busiest report of the last day. Hidden for nodes that
+/// never sent a report.
+class _PaxCard extends StatelessWidget {
+  const _PaxCard({required this.radio, required this.nodeNum});
+  final MeshtasticRadioCoordinator radio;
+  final int nodeNum;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: radio.pax,
+        builder: (context, _) {
+          final latest = radio.pax.latest(nodeNum);
+          if (latest == null) return const SizedBox.shrink();
+          final peak = radio.pax.peakToday(nodeNum);
+          final l = AppLocalizations.of(context);
+          final theme = Theme.of(context);
+          final locale = Localizations.localeOf(context).toLanguageTag();
+          final time = DateFormat.Hm(locale);
+          final when = DateFormat.MMMd(locale).add_Hm();
+          final figures = const [FontFeature.tabularFigures()];
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Card(
+              key: const Key('pax-card'),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const ExcludeSemantics(child: Icon(Icons.groups_outlined)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(l.paxTitle, style: theme.textTheme.titleMedium)),
+                    TextButton(
+                      key: const Key('pax-clear'),
+                      style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                      onPressed: () => radio.pax.clear(nodeNum),
+                      child: Text(l.paxClear),
+                    ),
+                  ]),
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(
+                        l.paxCount(latest.total),
+                        key: const Key('pax-total'),
+                        style: theme.textTheme.headlineSmall?.copyWith(fontFeatures: figures),
+                      ),
+                      Text(
+                        l.paxSplit(latest.wifi, latest.ble),
+                        style: theme.textTheme.bodyMedium?.copyWith(fontFeatures: figures),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 4),
+                  if (peak != null && peak.total > latest.total)
+                    Text(l.paxPeak(peak.total, time.format(peak.at)), style: theme.textTheme.bodySmall),
+                  Text(l.paxUpdated(when.format(latest.at)), style: theme.textTheme.bodySmall),
+                  const SizedBox(height: 4),
+                  Text(l.paxNote, style: theme.textTheme.bodySmall),
+                ]),
+              ),
+            ),
+          );
+        },
+      );
 }

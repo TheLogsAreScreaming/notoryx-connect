@@ -288,6 +288,13 @@ class _FieldAlertsCard extends StatelessWidget {
             onChanged: s.favoriteBack ? (v) => _update(context, s.copyWith(backAfter: v)) : null,
           ),
         ),
+        SwitchListTile(
+          key: const ValueKey('sensor-alert-switch'),
+          title: Text(l.setSensor),
+          subtitle: Text(l.setSensorSub),
+          value: s.sensor,
+          onChanged: (v) => _update(context, s.copyWith(sensor: v)),
+        ),
         if (BastionSosRelay.instance case final relay?)
           ListenableBuilder(
             listenable: relay,
@@ -482,7 +489,12 @@ class _FiltersCardState extends State<_FiltersCard> {
             leading: const Icon(Icons.block),
             title: Text(_name(n)),
             subtitle: Text(l.setIgnored),
-            trailing: TextButton(onPressed: () => f.setIgnored(n, false), child: Text(l.setUnignore)),
+            trailing: TextButton(
+              key: ValueKey('unignore-$n'),
+              // Through the coordinator, so the radio stops ignoring it too.
+              onPressed: () => widget.radio.setNodeIgnored(n, false),
+              child: Text(l.setUnignore),
+            ),
           ),
         for (final n in f.muted)
           ListTile(
