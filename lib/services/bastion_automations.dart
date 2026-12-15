@@ -592,21 +592,23 @@ class AutomationEngine extends ChangeNotifier {
       for (final m in source.messages)
         if (_seenMessages.add((m.from, m.packetId))) m,
     ];
-    _forgetOldestSeen();
+    _forgetOldestSeen(source.messages);
     unawaited(_afterMessages(fresh));
   }
 
-  /// Most messages remembered as already handled. Far above any history
-  /// limit, so a message still in the radio's list is never forgotten; old
-  /// ones past [maxAge] could not set off a trigger anyway.
+  /// Most messages remembered as already handled, unless the radio's list
+  /// itself holds more.
   static const seenLimit = 10000;
 
   /// Drops the oldest remembered messages so a long session can't grow
-  /// this set without bound. The set keeps insertion order.
-  void _forgetOldestSeen() {
+  /// this set without bound. One still in [current] is kept: forgetting it
+  /// would make it look new and set off its rule again. The set keeps
+  /// insertion order.
+  void _forgetOldestSeen(List<BastionChatMessage> current) {
     final extra = _seenMessages.length - seenLimit;
     if (extra <= 0) return;
-    _seenMessages.removeAll(_seenMessages.take(extra).toList());
+    final listed = {for (final m in current) (m.from, m.packetId)};
+    _seenMessages.removeAll(_seenMessages.where((k) => !listed.contains(k)).take(extra).toList());
   }
 
   @visibleForTesting
