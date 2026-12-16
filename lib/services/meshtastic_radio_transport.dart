@@ -21,6 +21,13 @@ abstract interface class MeshtasticLinkTransport implements MeshtasticRadioTrans
   Stream<void> get linkLost;
 }
 
+/// A transport that only delivers FromRadio when it reads a mailbox (BLE),
+/// so it can be asked to read once more.
+abstract interface class MeshtasticDrainableTransport {
+  /// Reads the mailbox until it is empty, soon.
+  void drainNow();
+}
+
 /// Stable Meshtastic BLE GATT identifiers used by the PhoneAPI.
 abstract final class MeshtasticBleGatt {
   static const service = '6ba1b218-15a8-461f-9fa8-5dcae273eafd';
@@ -36,10 +43,18 @@ abstract final class MeshtasticBleGatt {
 /// Meshtastic's FromNum notification is a wake-up signal. Every wake drains
 /// FromRadio until the mailbox returns an empty value. ToRadio uses
 /// acknowledged writes.
-class MeshtasticUniversalBleTransport implements MeshtasticLinkTransport {
-  MeshtasticUniversalBleTransport({required this.deviceId});
+class MeshtasticUniversalBleTransport
+    implements MeshtasticLinkTransport, MeshtasticDrainableTransport {
+  MeshtasticUniversalBleTransport({
+    required this.deviceId,
+    this.connectTimeout = const Duration(seconds: 25),
+  });
 
   final String deviceId;
+
+  /// How long the native link may take to come up before the attempt is
+  /// abandoned and the native connection is torn down.
+  final Duration connectTimeout;
   final StreamController<Uint8List> _incoming =
       StreamController<Uint8List>.broadcast();
   final StreamController<void> _linkLost = StreamController<void>.broadcast();
@@ -72,13 +87,17 @@ class MeshtasticUniversalBleTransport implements MeshtasticLinkTransport {
     }
 
     try {
-      await UniversalBle.connect(deviceId).timeout(
-        const Duration(seconds: 25),
+      // Give the plugin the same deadline so its own wait ends with ours.
+      await UniversalBle.connect(deviceId, timeout: connectTimeout).timeout(
+        connectTimeout,
         onTimeout: () => throw TimeoutException(
           'Native BLE connect did not complete for $deviceId',
         ),
       );
     } catch (error) {
+      // A timed-out attempt can still complete natively later; cancel it so
+      // the radio is not left linked to a phone that reported failure.
+      await _abandonNativeLink();
       throw StateError('BLE connection stage failed for $deviceId: $error');
     }
     try {
@@ -132,8 +151,22 @@ class MeshtasticUniversalBleTransport implements MeshtasticLinkTransport {
       });
       await _drainMailbox();
     } catch (_) {
-      await UniversalBle.disconnect(deviceId);
+      _connected = false;
+      await _connectionSubscription?.cancel();
+      _connectionSubscription = null;
+      await _fromNumSubscription?.cancel();
+      _fromNumSubscription = null;
+      await _abandonNativeLink();
       rethrow;
+    }
+  }
+
+  /// Best-effort native disconnect that never masks the caller's error.
+  Future<void> _abandonNativeLink() async {
+    try {
+      await UniversalBle.disconnect(deviceId);
+    } catch (_) {
+      // The peripheral may already be gone.
     }
   }
 
@@ -170,6 +203,9 @@ class MeshtasticUniversalBleTransport implements MeshtasticLinkTransport {
       _scheduleDrain();
     }
   }
+
+  @override
+  void drainNow() => _scheduleDrain();
 
   void _scheduleDrain() {
     if (!_connected) return;

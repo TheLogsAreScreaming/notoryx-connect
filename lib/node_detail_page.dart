@@ -1,4 +1,6 @@
+import 'key_verification_sheet.dart';
 import 'local_name_dialog.dart';
+import 'services/bastion_node_trust.dart';
 import 'services/bastion_local_names.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -429,7 +431,7 @@ class _NodeDetailPageState extends State<NodeDetailPage> {
                   subtitle: Text(l.ndIgnoreSub),
                   isThreeLine: true,
                   value: _radio.filters.isIgnored(widget.nodeNum),
-                  onChanged: (v) => _radio.filters.setIgnored(widget.nodeNum, v),
+                  onChanged: (v) => _radio.setNodeIgnored(widget.nodeNum, v),
                 ),
               ]),
             ),
@@ -732,14 +734,38 @@ class _KeyCard extends StatelessWidget {
         action: OutlinedButton(onPressed: () => _trust(context, name), child: Text(l.ndTrust)),
       );
     }
+    final node = radio.allNodes.where((n) => n.num == nodeNum).firstOrNull;
+    final trust = node == null
+        ? NodeTrust.none
+        : BastionNodeTrust.of(node, keyChanged: false, firmware: radio.firmwareVersion);
+    final trustLine = switch (trust) {
+      NodeTrust.verified => l.trustVerified,
+      NodeTrust.signed => l.trustSigned,
+      _ => null,
+    };
     return Card(child: ListTile(
-      leading: const Icon(Icons.key_outlined),
+      key: ValueKey('node-key-${trust.name}'),
+      leading: Icon(switch (trust) {
+        NodeTrust.verified => Icons.verified,
+        NodeTrust.signed => Icons.verified_user_outlined,
+        _ => Icons.key_outlined,
+      }),
       title: Text(l.ndSecurityKey),
-      subtitle: Text(known == null
-          ? l.ndKeyNotShared
-          : l.ndSafetyCode(BastionNodeKeys.safetyCode(known)),
-          style: type.bodyMedium),
-      isThreeLine: known != null,
+      subtitle: Text([
+        known == null ? l.ndKeyNotShared : l.ndSafetyCode(BastionNodeKeys.safetyCode(known)),
+        ?trustLine,
+      ].join('\n'), style: type.bodyMedium),
+      isThreeLine: known != null || trustLine != null,
+      trailing: radio.canVerifyKey(nodeNum) && trust != NodeTrust.verified
+          ? TextButton(
+              key: const ValueKey('node-verify-key'),
+              onPressed: () {
+                radio.startKeyVerification(nodeNum);
+                showKeyVerificationSheet(context, radio);
+              },
+              child: Text(l.kvVerifyKey),
+            )
+          : null,
     ));
   }
 }

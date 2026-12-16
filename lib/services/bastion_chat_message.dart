@@ -29,6 +29,8 @@ class BastionChatMessage {
     this.replayed = false,
     this.receivedAt,
     this.heardByMesh = false,
+    this.isAutomation = false,
+    this.channelKey,
   });
 
   final int packetId;
@@ -85,6 +87,16 @@ class BastionChatMessage {
   /// for the recipient's own receipt.
   final bool heardByMesh;
 
+  /// Sent by a bot or script, not typed by a person: flagged by the sender
+  /// (incoming) or sent by this app's Bot Mode (outgoing). Advisory only.
+  final bool isAutomation;
+
+  /// For a channel message: which channel it was on, by name and key
+  /// ([BastionChannelIdentity.keyOf]), so history follows the channel when
+  /// it moves to another slot. Null for direct messages and for messages
+  /// saved before this was recorded.
+  final String? channelKey;
+
   bool get isBroadcast => to == MeshtasticTextCodec.broadcastNode;
 
   BastionChatMessage copyWith({
@@ -93,6 +105,7 @@ class BastionChatMessage {
     int? failureCode,
     bool clearFailure = false,
     bool? heardByMesh,
+    String? channelKey,
   }) =>
       BastionChatMessage(
         packetId: packetId,
@@ -117,6 +130,8 @@ class BastionChatMessage {
         replayed: replayed,
         receivedAt: receivedAt,
         heardByMesh: heardByMesh ?? this.heardByMesh,
+        isAutomation: isAutomation,
+        channelKey: channelKey ?? this.channelKey,
       );
 
   Map<String, Object?> toJson() => {
@@ -142,6 +157,8 @@ class BastionChatMessage {
     if (replayed) 'replayed': true,
     if (receivedAt != null) 'receivedAt': receivedAt!.toUtc().toIso8601String(),
     if (heardByMesh) 'heard': true,
+    if (isAutomation) 'bot': true,
+    if (channelKey != null) 'chKey': channelKey,
   };
 
   static BastionChatMessage fromJson(Map<String, Object?> json) {
@@ -178,6 +195,8 @@ class BastionChatMessage {
           ? DateTime.tryParse(json['receivedAt']! as String)?.toLocal()
           : null,
       heardByMesh: json['heard'] as bool? ?? false,
+      isAutomation: json['bot'] as bool? ?? false,
+      channelKey: json['chKey'] is String ? json['chKey'] as String : null,
     );
   }
 }
@@ -193,11 +212,19 @@ class PendingTextMessage {
     this.queuedAt,
     this.handoff = false,
     this.held = false,
+    this.isAutomation = false,
+    this.channelKey,
   });
 
   final String text;
   final int destination;
   final int channel;
+
+  /// For a channel message, the identity of the channel it was written in
+  /// ([BastionChannelIdentity]), so it goes out in that channel's slot even
+  /// if the radio's channels moved while it waited. Null for DMs and for
+  /// messages saved by older builds.
+  final String? channelKey;
   final int packetId;
   final int? replyId;
   final bool isReaction;
@@ -214,17 +241,22 @@ class PendingTextMessage {
   /// Waiting for the user to send or delete it; never sent by itself.
   final bool held;
 
-  PendingTextMessage copyWith({bool? handoff, bool? held, DateTime? queuedAt}) =>
+  /// A Bot Mode reply: sent with the is_automation bit.
+  final bool isAutomation;
+
+  PendingTextMessage copyWith({bool? handoff, bool? held, DateTime? queuedAt, int? channel}) =>
       PendingTextMessage(
         text: text,
         destination: destination,
-        channel: channel,
+        channel: channel ?? this.channel,
+        channelKey: channelKey,
         packetId: packetId,
         replyId: replyId,
         isReaction: isReaction,
         queuedAt: queuedAt ?? this.queuedAt,
         handoff: handoff ?? this.handoff,
         held: held ?? this.held,
+        isAutomation: isAutomation,
       );
 
   Map<String, Object?> toJson() => {
@@ -237,6 +269,8 @@ class PendingTextMessage {
     if (queuedAt != null) 'queuedAt': queuedAt!.millisecondsSinceEpoch,
     if (handoff) 'handoff': true,
     if (held) 'held': true,
+    if (isAutomation) 'bot': true,
+    if (channelKey != null) 'chKey': channelKey,
   };
 
   static PendingTextMessage fromJson(Map<String, Object?> json) =>
@@ -252,5 +286,7 @@ class PendingTextMessage {
             : null,
         handoff: json['handoff'] as bool? ?? false,
         held: json['held'] as bool? ?? false,
+        isAutomation: json['bot'] as bool? ?? false,
+        channelKey: json['chKey'] is String ? json['chKey'] as String : null,
       );
 }

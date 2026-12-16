@@ -100,7 +100,8 @@ abstract final class BastionTripReadiness {
     if (!f.radioReady) return ReadinessItem('firmware', t, ReadinessStatus.unknown, l.rdConnectToCheck);
     final advice = BastionFirmware.advice(f.firmwareVersion);
     return switch (BastionFirmware.supportOf(f.firmwareVersion)) {
-      FirmwareSupport.unsupported => ReadinessItem('firmware', t, ReadinessStatus.blocked, advice ?? l.rdTooOld),
+      FirmwareSupport.unsupported || FirmwareSupport.refused =>
+        ReadinessItem('firmware', t, ReadinessStatus.blocked, advice ?? l.rdTooOld),
       FirmwareSupport.outdated => ReadinessItem('firmware', t, ReadinessStatus.warning, advice ?? l.rdUpdateRecommended),
       FirmwareSupport.unknown => ReadinessItem('firmware', t, ReadinessStatus.unknown, l.rdVersionUnknown),
       FirmwareSupport.supported => ReadinessItem('firmware', t, ReadinessStatus.ready, f.firmwareVersion ?? l.rdSupported),

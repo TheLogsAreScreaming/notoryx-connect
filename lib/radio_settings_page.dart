@@ -12,8 +12,10 @@ import 'generated/meshtastic/config.pb.dart';
 import 'generated/meshtastic/mesh.pb.dart' show User;
 import 'generated/meshtastic/module_config.pb.dart';
 import 'proto_form.dart';
+import 'services/bastion_region_presets.dart';
 import 'services/bastion_channel_precision.dart';
 import 'services/bastion_feature_gates.dart';
+import 'services/bastion_field_metadata.dart';
 import 'services/bastion_channel_validation.dart';
 import 'services/bastion_preferences.dart';
 import 'services/bastion_units.dart';
@@ -37,75 +39,126 @@ class RadioSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(_l(context).rsTitle)),
-    body: SafeArea(top: false, child: AnimatedBuilder(
-      animation: radio,
-      builder: (context, _) => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (!radio.canAdminister)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.link_off),
-                title: Text(_l(context).rsNotReady),
-                subtitle: Text(
-                  _l(context).rsNotReadySub,
+    body: SafeArea(
+      top: false,
+      child: AnimatedBuilder(
+        animation: radio,
+        builder: (context, _) => ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (!radio.canAdminister)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.link_off),
+                  title: Text(_l(context).rsNotReady),
+                  subtitle: Text(_l(context).rsNotReadySub),
                 ),
               ),
+            NxGroupLabel(_l(context).rsMainSettings),
+            Card(
+              child: Column(
+                children: [
+                  _entry(
+                    context,
+                    Icons.person_outline,
+                    _l(context).rsOwner,
+                    _l(context).rsOwnerSub,
+                    () => _OwnerEditor(radio: radio),
+                    card: false,
+                  ),
+                  _entry(
+                    context,
+                    Icons.forum_outlined,
+                    _l(context).rsChannels,
+                    _l(context).rsChannelsSub,
+                    () => ChannelListPage(radio: radio),
+                    card: false,
+                  ),
+                  _entry(
+                    context,
+                    Icons.settings_input_antenna,
+                    'LoRa',
+                    _l(context).rsLoraSub,
+                    () => _LoraEditor(radio: radio),
+                    card: false,
+                  ),
+                  _entry(
+                    context,
+                    Icons.memory,
+                    _l(context).rsDevice,
+                    _l(context).rsDeviceSub,
+                    () => _DeviceEditor(radio: radio),
+                    card: false,
+                  ),
+                  _entry(
+                    context,
+                    Icons.my_location,
+                    _l(context).rsPosition,
+                    _l(context).rsPositionSub,
+                    () => _PositionEditor(radio: radio),
+                    card: false,
+                  ),
+                ],
+              ),
             ),
-          NxGroupLabel(_l(context).rsMainSettings),
-          Card(child: Column(children: [
-            _entry(context, Icons.person_outline, _l(context).rsOwner, _l(context).rsOwnerSub,
-                () => _OwnerEditor(radio: radio), card: false),
-            _entry(context, Icons.forum_outlined, _l(context).rsChannels, _l(context).rsChannelsSub,
-                () => ChannelListPage(radio: radio), card: false),
-            _entry(context, Icons.settings_input_antenna, 'LoRa', _l(context).rsLoraSub,
-                () => _LoraEditor(radio: radio), card: false),
-            _entry(context, Icons.memory, _l(context).rsDevice, _l(context).rsDeviceSub,
-                () => _DeviceEditor(radio: radio), card: false),
-            _entry(context, Icons.my_location, _l(context).rsPosition, _l(context).rsPositionSub,
-                () => _PositionEditor(radio: radio), card: false),
-          ])),
-          NxGroupLabel(_l(context).rsMore),
-          Card(child: Column(children: [
-            _entry(context, Icons.extension_outlined, _l(context).rsModules, _l(context).rsModulesSubtitle,
-                () => _ModulesPage(radio: radio), card: false),
-            ExpansionTile(
-              key: const ValueKey('radio-advanced'),
-              leading: const Icon(Icons.build_outlined),
-              title: Text(_l(context).rsAdvanced),
-              subtitle: Text(_l(context).rsAdvancedSub),
-              children: [
-                ListTile(
-                  title: Text(_l(context).rsAvailability),
-                  subtitle: Text(_l(context).rsAvailabilitySub),
-                  trailing: radio.checkingSettings
-                      ? TextButton(onPressed: radio.cancelSettingsCheck, child: Text(_l(context).rsStopChecking))
-                      : const Icon(Icons.refresh),
-                  onTap: radio.canAdminister && !radio.checkingSettings ? radio.checkSettingsAvailability : null,
-                ),
-                for (final type in AdminMessage_ConfigType.values)
-                  if (type != AdminMessage_ConfigType.SESSIONKEY_CONFIG)
-                    _entry(
-                      context,
-                      Icons.tune,
-                      _sectionName(type),
-                      radio.availability('config:${type.value}'),
-                      gate: radio.configGate(type.name),
-                      card: false,
-                      () => _OneofEditor(
-                        radio: radio,
-                        title: _sectionName(type),
-                        load: () async => await radio.readConfig(type),
-                        save: (section) => radio.writeConfig(section as Config),
-                        empty: Config.new,
+            NxGroupLabel(_l(context).rsMore),
+            Card(
+              child: Column(
+                children: [
+                  _entry(
+                    context,
+                    Icons.extension_outlined,
+                    _l(context).rsModules,
+                    _l(context).rsModulesSubtitle,
+                    () => _ModulesPage(radio: radio),
+                    card: false,
+                  ),
+                  ExpansionTile(
+                    key: const ValueKey('radio-advanced'),
+                    leading: const Icon(Icons.build_outlined),
+                    title: Text(_l(context).rsAdvanced),
+                    subtitle: Text(_l(context).rsAdvancedSub),
+                    children: [
+                      ListTile(
+                        title: Text(_l(context).rsAvailability),
+                        subtitle: Text(_l(context).rsAvailabilitySub),
+                        trailing: radio.checkingSettings
+                            ? TextButton(
+                                onPressed: radio.cancelSettingsCheck,
+                                child: Text(_l(context).rsStopChecking),
+                              )
+                            : const Icon(Icons.refresh),
+                        onTap: radio.canAdminister && !radio.checkingSettings
+                            ? radio.checkSettingsAvailability
+                            : null,
                       ),
-                    ),
-              ],
+                      for (final type in AdminMessage_ConfigType.values)
+                        if (type != AdminMessage_ConfigType.SESSIONKEY_CONFIG)
+                          _entry(
+                            context,
+                            Icons.tune,
+                            _sectionName(type),
+                            radio.availability('config:${type.value}'),
+                            gate: radio.configGate(type.name),
+                            card: false,
+                            () => _OneofEditor(
+                              radio: radio,
+                              title: _sectionName(type),
+                              load: () async => await radio.readConfig(type),
+                              save: (section) =>
+                                  radio.writeConfig(section as Config),
+                              empty: Config.new,
+                            ),
+                          ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ])),
-        ],
+          ],
+        ),
       ),
-    )),
+    ),
   );
 
   Widget _entry(
@@ -116,36 +169,50 @@ class RadioSettingsPage extends StatelessWidget {
     Widget Function() page, {
     FeatureGate gate = FeatureGate.unknown,
     bool card = true,
-  }) => _maybeCard(card, ListTile(
+  }) => _maybeCard(
+    card,
+    ListTile(
       // The app theme sets list colours, so a disabled tile would otherwise
       // look the same as one that opens: soften the icon and name, and show
       // a "not available" mark instead of the arrow.
-      leading: Icon(icon,
-          color: gate.unavailable ? Theme.of(context).colorScheme.onSurfaceVariant : null),
-      title: Text(title,
-          style: gate.unavailable
-              ? TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)
-              : null),
+      leading: Icon(
+        icon,
+        color: gate.unavailable
+            ? Theme.of(context).colorScheme.onSurfaceVariant
+            : null,
+      ),
+      title: Text(
+        title,
+        style: gate.unavailable
+            ? TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)
+            : null,
+      ),
       // A section the radio said it can't use is shown with the reason
       // and can't be opened, so its settings are never written.
       subtitle: Text(switch (gate.reason) {
-        GateReason.excludedFromBuild when gate.unavailable =>
-          _l(context).gateExcluded,
-        GateReason.noHardware when gate.unavailable =>
-          _l(context).gateNoHardware,
+        GateReason.excludedFromBuild when gate.unavailable => _l(
+          context,
+        ).gateExcluded,
+        GateReason.noHardware when gate.unavailable => _l(
+          context,
+        ).gateNoHardware,
         _ => detail,
       }),
       trailing: gate.unavailable
-          ? Icon(Icons.block, color: Theme.of(context).colorScheme.onSurfaceVariant)
+          ? Icon(
+              Icons.block,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            )
           : const Icon(Icons.chevron_right),
       enabled: radio.canAdminister && !gate.unavailable,
-      onTap: () =>
-          Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => page())),
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => page())),
     ),
   );
 
-  static Widget _maybeCard(bool card, Widget tile) => card ? Card(child: tile) : tile;
+  static Widget _maybeCard(bool card, Widget tile) =>
+      card ? Card(child: tile) : tile;
 }
 
 /// A small heading above a group of settings.
@@ -155,13 +222,17 @@ class NxGroupLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        header: true,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
-          child: Text(text,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary)),
+    header: true,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          color: Theme.of(context).colorScheme.primary,
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Optional radio features. Ones the radio's firmware leaves out are folded
@@ -175,41 +246,57 @@ class _ModulesPage extends StatelessWidget {
     final page = RadioSettingsPage(radio: radio);
     return Scaffold(
       appBar: AppBar(title: Text(_l(context).rsModules)),
-      body: SafeArea(top: false, child: AnimatedBuilder(
-        animation: radio,
-        builder: (context, _) {
-          final types = AdminMessage_ModuleConfigType.values;
-          final missing = [for (final t in types) if (radio.moduleGate(t.name).unavailable) t];
-          Widget entry(AdminMessage_ModuleConfigType type) => page._entry(
-                context,
-                Icons.extension_outlined,
-                _sectionName(type),
-                radio.availability('module:${type.value}'),
-                gate: radio.moduleGate(type.name),
-                card: false,
-                () => _OneofEditor(
-                  radio: radio,
-                  title: _sectionName(type),
-                  load: () async => await radio.readModuleConfig(type),
-                  save: (section) => radio.writeModuleConfig(section as ModuleConfig),
-                  empty: ModuleConfig.new,
+      body: SafeArea(
+        top: false,
+        child: AnimatedBuilder(
+          animation: radio,
+          builder: (context, _) {
+            final types = AdminMessage_ModuleConfigType.values;
+            final missing = [
+              for (final t in types)
+                if (radio.moduleGate(t.name).unavailable) t,
+            ];
+            Widget entry(AdminMessage_ModuleConfigType type) => page._entry(
+              context,
+              Icons.extension_outlined,
+              _sectionName(type),
+              radio.availability('module:${type.value}'),
+              gate: radio.moduleGate(type.name),
+              card: false,
+              () => _OneofEditor(
+                radio: radio,
+                title: _sectionName(type),
+                load: () async => await radio.readModuleConfig(type),
+                save: (section) =>
+                    radio.writeModuleConfig(section as ModuleConfig),
+                empty: ModuleConfig.new,
+              ),
+            );
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  child: Column(
+                    children: [
+                      for (final type in types)
+                        if (!missing.contains(type)) entry(type),
+                    ],
+                  ),
                 ),
-              );
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            Card(child: Column(children: [
-              for (final type in types)
-                if (!missing.contains(type)) entry(type),
-            ])),
-            if (missing.isNotEmpty)
-              Card(child: ExpansionTile(
-                key: const ValueKey('modules-missing'),
-                leading: const Icon(Icons.block),
-                title: Text(_l(context).rsNotInFirmware(missing.length)),
-                children: [for (final type in missing) entry(type)],
-              )),
-          ]);
-        },
-      )),
+                if (missing.isNotEmpty)
+                  Card(
+                    child: ExpansionTile(
+                      key: const ValueKey('modules-missing'),
+                      leading: const Icon(Icons.block),
+                      title: Text(_l(context).rsNotInFirmware(missing.length)),
+                      children: [for (final type in missing) entry(type)],
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -277,7 +364,8 @@ class _AdminEditorState<T extends GeneratedMessage>
       final value = await widget.load();
       if (!mounted) return;
       // Looked up here, not before the read: _reload also runs from initState.
-      if (widget.radio.localNodeNum != node) throw StateError(_l(context).rsRadioChanged);
+      if (widget.radio.localNodeNum != node)
+        throw StateError(_l(context).rsRadioChanged);
       _loadedNode = node;
       setState(() {
         _readRevision++;
@@ -303,12 +391,7 @@ class _AdminEditorState<T extends GeneratedMessage>
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l.rsSaveQ(widget.title)),
-        content: Text(
-          [
-            l.rsSaveWarning,
-            ?warning,
-          ].join('\n\n'),
-        ),
+        content: Text([l.rsSaveWarning, ?warning].join('\n\n')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -329,22 +412,41 @@ class _AdminEditorState<T extends GeneratedMessage>
     }
     FocusScope.of(context).unfocus();
     final submitted = draft.deepCopy();
-    setState(() { _saving = true; _saveAttempted = true; _saveProblem = null; });
+    setState(() {
+      _saving = true;
+      _saveAttempted = true;
+      _saveProblem = null;
+    });
     try {
       await BastionSettingsVerifier.save<T>(
-        node: node, currentNode: () => widget.radio.localNodeNum,
-        original: original, requested: submitted,
-        write: () => widget.save(submitted), waitForRadio: widget.radio.waitForSettingsRadio,
+        node: node,
+        currentNode: () => widget.radio.localNodeNum,
+        original: original,
+        requested: submitted,
+        write: () => widget.save(submitted),
+        waitForRadio: widget.radio.waitForSettingsRadio,
         read: widget.load,
       );
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(l.rsSaved(widget.title))),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(l.rsSaved(widget.title))));
       navigator.pop();
     } catch (error) {
       if (!mounted) return;
-      setState(() { _saving = false; _saveProblem = 'Save not verified: $error\nThe radio may have applied the change. Reload to inspect its current value; nothing will be resent automatically.'; });
+      if (error is MeshtasticAdminException && error.refused) {
+        // The radio said no (a NAK, firmware 2.8.3+): nothing was applied,
+        // so saving again is safe.
+        setState(() {
+          _saving = false;
+          _saveAttempted = false;
+          _saveProblem = l.rsRefused(error.plainReason);
+        });
+        return;
+      }
+      setState(() {
+        _saving = false;
+        _saveProblem =
+            'Save not verified: $error\nThe radio may have applied the change. Reload to inspect its current value; nothing will be resent automatically.';
+      });
     }
   }
 
@@ -386,67 +488,83 @@ class _AdminEditorState<T extends GeneratedMessage>
         }
       },
       child: Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-        actions: [
-          TextButton(
-            onPressed: dirty && error == null && !_saving && !_saveAttempted ? _save : null,
-            child: _saving
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(_l(context).rsSaveButton),
-          ),
-        ],
-      ),
-      body: SafeArea(top: false, child: switch ((draft, _loadError)) {
-        (_, final Object loadError) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(loadError is MeshtasticSettingsUnavailable
-                ? _l(context).rsUnavailable(widget.title)
-                : _l(context).rsReadFailed('$loadError')),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton(
-                onPressed: _reload,
-                child: Text(_l(context).rsRetry),
-              ),
+        appBar: AppBar(
+          title: Text(widget.title),
+          actions: [
+            TextButton(
+              onPressed: dirty && error == null && !_saving && !_saveAttempted
+                  ? _save
+                  : null,
+              child: _saving
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(_l(context).rsSaveButton),
             ),
           ],
         ),
-        (null, _) => const Center(child: CircularProgressIndicator()),
-        (final T draft, _) => AbsorbPointer(
-          absorbing: _saving,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (_saving) ListTile(title: Text(_l(context).rsWaitingReconnect)),
-              if (_saveProblem != null) Semantics(liveRegion: true, child: Text(_saveProblem!)),
-              if (_saveAttempted && !_saving || _saveProblem != null && !_saving)
-                TextButton(onPressed: _reload, child: Text(_l(context).rsReload)),
-              KeyedSubtree(
-                key: ValueKey('settings-fields:$_readRevision'),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: widget.fields(draft, () => setState(() {}))),
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    error,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+        body: SafeArea(
+          top: false,
+          child: switch ((draft, _loadError)) {
+            (_, final Object loadError) => ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  loadError is MeshtasticSettingsUnavailable
+                      ? _l(context).rsUnavailable(widget.title)
+                      : _l(context).rsReadFailed('$loadError'),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton(
+                    onPressed: _reload,
+                    child: Text(_l(context).rsRetry),
                   ),
                 ),
-            ],
-          ),
+              ],
+            ),
+            (null, _) => const Center(child: CircularProgressIndicator()),
+            (final T draft, _) => AbsorbPointer(
+              absorbing: _saving,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  if (_saving)
+                    ListTile(title: Text(_l(context).rsWaitingReconnect)),
+                  if (_saveProblem != null)
+                    Semantics(liveRegion: true, child: Text(_saveProblem!)),
+                  if (_saveAttempted && !_saving ||
+                      _saveProblem != null && !_saving)
+                    TextButton(
+                      onPressed: _reload,
+                      child: Text(_l(context).rsReload),
+                    ),
+                  KeyedSubtree(
+                    key: ValueKey('settings-fields:$_readRevision'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: widget.fields(draft, () => setState(() {})),
+                    ),
+                  ),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        error,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          },
         ),
-      }),
-    ));
+      ),
+    );
   }
 }
 
@@ -482,6 +600,7 @@ class _DraftTextField extends StatefulWidget {
     required this.onChanged,
     this.maxLength,
     this.keyboardType,
+    this.meta,
   });
 
   final String label;
@@ -489,6 +608,10 @@ class _DraftTextField extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final int? maxLength;
   final TextInputType? keyboardType;
+
+  /// The field's registry entry: its unit, help text and bounds are shown
+  /// here, so they stay in step with the protobufs.
+  final FieldMeta? meta;
 
   @override
   State<_DraftTextField> createState() => _DraftTextFieldState();
@@ -506,13 +629,32 @@ class _DraftTextFieldState extends State<_DraftTextField> {
   }
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: _controller,
-    maxLength: widget.maxLength,
-    keyboardType: widget.keyboardType,
-    decoration: InputDecoration(labelText: widget.label),
-    onChanged: widget.onChanged,
-  );
+  Widget build(BuildContext context) {
+    final meta = widget.meta;
+    final number = num.tryParse(_controller.text.trim());
+    final range = number == null
+        ? null
+        : BastionFieldMetadata.outOfRange(meta, number);
+    return TextField(
+      controller: _controller,
+      maxLength: widget.maxLength,
+      keyboardType: widget.keyboardType,
+      decoration: InputDecoration(
+        labelText: widget.label,
+        suffixText: meta?.unit,
+        helperText: BastionFieldMetadata.translate(
+          meta?.description,
+          Localizations.localeOf(context).languageCode,
+        ),
+        helperMaxLines: 3,
+        errorText: range,
+      ),
+      onChanged: (v) {
+        if (meta?.minValue != null || meta?.maxValue != null) setState(() {});
+        widget.onChanged(v);
+      },
+    );
+  }
 }
 
 class _OwnerEditor extends StatelessWidget {
@@ -575,6 +717,11 @@ class _LoraEditor extends StatelessWidget {
       }
       if (!draft.usePreset &&
           (draft.bandwidth <= 0 ||
+              BastionFieldMetadata.outOfRange(
+                    BastionFieldMetadata.named(draft, 'spread_factor'),
+                    draft.spreadFactor,
+                  ) !=
+                  null ||
               draft.spreadFactor < 5 ||
               draft.spreadFactor > 12 ||
               draft.codingRate < 5 ||
@@ -599,7 +746,12 @@ class _LoraEditor extends StatelessWidget {
         value: draft.region,
         values: BastionRadioPolicy.availableRegions(radio.firmwareVersion),
         onChanged: (v) {
-          BastionRadioPolicy.chooseRegion(draft, v, radio.firmwareVersion);
+          BastionRadioPolicy.chooseRegion(
+            draft,
+            v,
+            radio.firmwareVersion,
+            presets: radio.regionPresets,
+          );
           changed();
         },
       ),
@@ -612,11 +764,22 @@ class _LoraEditor extends StatelessWidget {
           changed();
         },
       ),
+      if (BastionRegionPresets.licensedOnly(radio.regionPresets, draft.region))
+        Padding(
+          key: const ValueKey('lora-licensed-only'),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(_l(context).rsLicensedOnly),
+        ),
       if (draft.usePreset)
         _enumField(
           label: _l(context).rsModemPreset,
           value: draft.modemPreset,
-          values: Config_LoRaConfig_ModemPreset.values,
+          // The radio's region map says which presets this region allows.
+          values: BastionRegionPresets.presetsFor(
+            radio.regionPresets,
+            draft.region,
+            current: draft.modemPreset,
+          ),
           onChanged: (v) {
             draft.modemPreset = v;
             changed();
@@ -625,6 +788,7 @@ class _LoraEditor extends StatelessWidget {
       if (!draft.usePreset) ...[
         _DraftTextField(
           label: _l(context).rsBandwidth,
+          meta: BastionFieldMetadata.named(draft, 'bandwidth'),
           initial: '${draft.bandwidth}',
           keyboardType: TextInputType.number,
           onChanged: (v) {
@@ -634,6 +798,7 @@ class _LoraEditor extends StatelessWidget {
         ),
         _DraftTextField(
           label: _l(context).rsSpreadFactor,
+          meta: BastionFieldMetadata.named(draft, 'spread_factor'),
           initial: '${draft.spreadFactor}',
           keyboardType: TextInputType.number,
           onChanged: (v) {
@@ -643,6 +808,7 @@ class _LoraEditor extends StatelessWidget {
         ),
         _DraftTextField(
           label: _l(context).rsCodingRate,
+          meta: BastionFieldMetadata.named(draft, 'coding_rate'),
           initial: '${draft.codingRate}',
           keyboardType: TextInputType.number,
           onChanged: (v) {
@@ -665,44 +831,58 @@ class _LoraEditor extends StatelessWidget {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(_l(context).rsRxBoost),
-        subtitle: Text(
-          _l(context).rsRxBoostSub,
-        ),
+        subtitle: Text(_l(context).rsRxBoostSub),
         value: draft.sx126xRxBoostedGain,
         onChanged: (v) {
           draft.sx126xRxBoostedGain = v;
           changed();
         },
       ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(_l(context).rsLna),
-        subtitle: Text(
-          BastionRadioPolicy.canControlLna(draft)
-              ? _l(context).rsLnaReported
-              : _l(context).rsLnaNone,
+      if (BastionFieldMetadata.fit(
+            BastionFieldMetadata.named(draft, 'fem_lna_mode'),
+            radio.firmwareVersion,
+          ) ==
+          FieldFit.fits)
+        SwitchListTile(
+          key: const ValueKey('lora-lna'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(_l(context).rsLna),
+          subtitle: Text(
+            BastionRadioPolicy.canControlLna(draft)
+                ? _l(context).rsLnaReported
+                : _l(context).rsLnaNone,
+          ),
+          value: draft.femLnaMode == Config_LoRaConfig_FEM_LNA_Mode.ENABLED,
+          onChanged: BastionRadioPolicy.canControlLna(draft)
+              ? (v) {
+                  draft.femLnaMode = v
+                      ? Config_LoRaConfig_FEM_LNA_Mode.ENABLED
+                      : Config_LoRaConfig_FEM_LNA_Mode.DISABLED;
+                  changed();
+                }
+              : null,
         ),
-        value: draft.femLnaMode == Config_LoRaConfig_FEM_LNA_Mode.ENABLED,
-        onChanged: BastionRadioPolicy.canControlLna(draft)
-            ? (v) {
-                draft.femLnaMode = v
-                    ? Config_LoRaConfig_FEM_LNA_Mode.ENABLED
-                    : Config_LoRaConfig_FEM_LNA_Mode.DISABLED;
-                changed();
-              }
-            : null,
-      ),
       const SizedBox(height: 16),
       Text(_l(context).rsHopLimit(draft.hopLimit)),
-      Slider(
-        value: draft.hopLimit.clamp(1, 7).toDouble(),
-        min: 1,
-        max: 7,
-        divisions: 6,
-        label: '${draft.hopLimit}',
-        onChanged: (v) {
-          draft.hopLimit = v.round();
-          changed();
+      Builder(
+        builder: (context) {
+          // Firmware's own top comes from the registry; the slider starts at 1
+          // because 0 means "use the default" to firmware rather than no hops.
+          final top =
+              (BastionFieldMetadata.named(draft, 'hop_limit')?.maxValue ?? 7)
+                  .round();
+          return Slider(
+            key: const ValueKey('lora-hop-limit'),
+            value: draft.hopLimit.clamp(1, top).toDouble(),
+            min: 1,
+            max: top.toDouble(),
+            divisions: top - 1,
+            label: '${draft.hopLimit}',
+            onChanged: (v) {
+              draft.hopLimit = v.round();
+              changed();
+            },
+          );
         },
       ),
       SwitchListTile(
@@ -776,9 +956,9 @@ class _PositionEditor extends StatelessWidget {
   Widget build(BuildContext context) => _AdminEditor<Config_PositionConfig>(
     radio: radio,
     title: _l(context).rsPosition,
-    load: () async =>
-        (await radio.readConfig(AdminMessage_ConfigType.POSITION_CONFIG))
-            .position,
+    load: () async => (await radio.readConfig(
+      AdminMessage_ConfigType.POSITION_CONFIG,
+    )).position,
     save: (draft) => radio.writeConfig(Config(position: draft)),
     validate: (draft) =>
         draft.positionBroadcastSecs != 0 && draft.positionBroadcastSecs < 30
@@ -796,6 +976,7 @@ class _PositionEditor extends StatelessWidget {
       ),
       _DraftTextField(
         label: _l(context).rsInterval,
+        meta: BastionFieldMetadata.named(draft, 'position_broadcast_secs'),
         initial: '${draft.positionBroadcastSecs}',
         keyboardType: TextInputType.number,
         onChanged: (v) {
@@ -867,136 +1048,167 @@ class ChannelListPageState extends State<ChannelListPage> {
     }
   }
 
-  int get _freeSlots => _channels.where((c) => c.role == Channel_Role.DISABLED).length;
+  int get _freeSlots =>
+      _channels.where((c) => c.role == Channel_Role.DISABLED).length;
 
   /// Opens the editor on the first unused slot.
   Future<void> _newChannel() async {
-    final slot = _channels.where((c) => c.role == Channel_Role.DISABLED).firstOrNull;
+    final slot = _channels
+        .where((c) => c.role == Channel_Role.DISABLED)
+        .firstOrNull;
     if (slot == null) return;
     final messenger = ScaffoldMessenger.of(context);
     final l = _l(context);
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ChannelEditorPage(radio: widget.radio, index: slot.index, startNew: true),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChannelEditorPage(
+          radio: widget.radio,
+          index: slot.index,
+          startNew: true,
+        ),
+      ),
+    );
     if (!mounted) return;
     await _load();
     if (!mounted) return;
-    final added = _channels.where((c) => c.index == slot.index && c.role != Channel_Role.DISABLED).isNotEmpty;
+    final added = _channels
+        .where((c) => c.index == slot.index && c.role != Channel_Role.DISABLED)
+        .isNotEmpty;
     if (added) {
-      messenger.showSnackBar(SnackBar(
-        content: Text(l.chAdded),
-        action: SnackBarAction(
-          label: l.chShareAction,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => ChannelSharePage(radio: widget.radio)),
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l.chAdded),
+          action: SnackBarAction(
+            label: l.chShareAction,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ChannelSharePage(radio: widget.radio),
+              ),
+            ),
           ),
         ),
-      ));
+      );
     }
   }
 
   /// Joins channels from a QR code or a pasted link.
   Future<void> _join() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ChannelImportPage(radio: widget.radio),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChannelImportPage(radio: widget.radio),
+      ),
+    );
     if (mounted) await _load();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(_l(context).chChannelsTitle)),
-    body: SafeArea(top: false, child: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (!widget.radio.isReady && _channels.isEmpty && !_loading)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(_l(context).chatsNeedRadioChannels),
-          ),
-        for (final channel in _channels)
-          Card(
-            child: ListTile(
-              leading: CircleAvatar(child: Text('${channel.index}')),
-              title: Text(
-                channel.role == Channel_Role.DISABLED
-                    ? _l(context).rsDisabled
-                    : channel.settings.name.isEmpty
-                    ? _l(context).rsDefaultName
-                    : channel.settings.name,
-              ),
-              subtitle: Text(
-                '${_label(channel.role)} • ${_describeKey(_l(context), channel.settings.psk)}',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ChannelEditorPage(
-                      radio: widget.radio,
-                      index: channel.index,
-                    ),
-                  ),
-                );
-                if (mounted) await _load();
-              },
-            ),
-          ),
-        if (_loading)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-        if (!_loading) ...[
-          if (_channels.length == 8)
+    body: SafeArea(
+      top: false,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (!widget.radio.isReady && _channels.isEmpty && !_loading)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                _freeSlots == 0 ? _l(context).chAllUsed : _l(context).chFreeSlots(_freeSlots),
-                style: Theme.of(context).textTheme.bodySmall,
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(_l(context).chatsNeedRadioChannels),
+            ),
+          for (final channel in _channels)
+            Card(
+              child: ListTile(
+                leading: CircleAvatar(child: Text('${channel.index}')),
+                title: Text(
+                  channel.role == Channel_Role.DISABLED
+                      ? _l(context).rsDisabled
+                      : channel.settings.name.isEmpty
+                      ? _l(context).rsDefaultName
+                      : channel.settings.name,
+                ),
+                subtitle: Text(
+                  '${_label(channel.role)} • ${_describeKey(_l(context), channel.settings.psk)}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ChannelEditorPage(
+                        radio: widget.radio,
+                        index: channel.index,
+                      ),
+                    ),
+                  );
+                  if (mounted) await _load();
+                },
               ),
             ),
-          FilledButton.icon(
-            key: const ValueKey('channel-new'),
-            onPressed: _channels.length == 8 && _freeSlots > 0 ? _newChannel : null,
-            icon: const Icon(Icons.add),
-            label: Text(_l(context).chNew),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const ValueKey('channel-join'),
-            onPressed: _join,
-            icon: const Icon(Icons.qr_code_scanner),
-            label: Text(_l(context).chJoin),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const ValueKey('channel-share'),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => ChannelSharePage(radio: widget.radio)),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
             ),
-            icon: const Icon(Icons.qr_code),
-            label: Text(_l(context).chShare),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const ValueKey('team-share'),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => TeamSharePage(radio: widget.radio)),
+          if (!_loading) ...[
+            if (_channels.length == 8)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  _freeSlots == 0
+                      ? _l(context).chAllUsed
+                      : _l(context).chFreeSlots(_freeSlots),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            FilledButton.icon(
+              key: const ValueKey('channel-new'),
+              onPressed: _channels.length == 8 && _freeSlots > 0
+                  ? _newChannel
+                  : null,
+              icon: const Icon(Icons.add),
+              label: Text(_l(context).chNew),
             ),
-            icon: const Icon(Icons.groups_outlined),
-            label: Text(_l(context).teamShareButton),
-          ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('channel-join'),
+              onPressed: _join,
+              icon: const Icon(Icons.qr_code_scanner),
+              label: Text(_l(context).chJoin),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('channel-share'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ChannelSharePage(radio: widget.radio),
+                ),
+              ),
+              icon: const Icon(Icons.qr_code),
+              label: Text(_l(context).chShare),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('team-share'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => TeamSharePage(radio: widget.radio),
+                ),
+              ),
+              icon: const Icon(Icons.groups_outlined),
+              label: Text(_l(context).teamShareButton),
+            ),
+          ],
+          if (_error != null) ...[
+            Text(_l(context).rsChannelsFailed('$_error')),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                onPressed: _load,
+                child: Text(_l(context).rsRetry),
+              ),
+            ),
+          ],
         ],
-        if (_error != null) ...[
-          Text(_l(context).rsChannelsFailed('$_error')),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton(onPressed: _load, child: Text(_l(context).rsRetry)),
-          ),
-        ],
-      ],
-    )),
+      ),
+    ),
   );
 }
 
@@ -1013,7 +1225,12 @@ String _describeKey(AppLocalizations l, List<int> psk) => switch (psk.length) {
 
 /// Edits one channel slot: name, key, role and position sharing.
 class ChannelEditorPage extends StatelessWidget {
-  const ChannelEditorPage({super.key, required this.radio, required this.index, this.startNew = false});
+  const ChannelEditorPage({
+    super.key,
+    required this.radio,
+    required this.index,
+    this.startNew = false,
+  });
 
   final MeshtasticRadioCoordinator radio;
   final int index;
@@ -1068,7 +1285,11 @@ class ChannelEditorPage extends StatelessWidget {
           key: const ValueKey('channel-use'),
           contentPadding: EdgeInsets.zero,
           title: Text(_l(context).chUse),
-          subtitle: Text(draft.role == Channel_Role.DISABLED ? _l(context).chUseOff : _l(context).chUseOn),
+          subtitle: Text(
+            draft.role == Channel_Role.DISABLED
+                ? _l(context).chUseOff
+                : _l(context).chUseOn,
+          ),
           value: draft.role != Channel_Role.DISABLED,
           onChanged: (on) {
             draft.role = on ? Channel_Role.SECONDARY : Channel_Role.DISABLED;
@@ -1102,12 +1323,16 @@ class ChannelEditorPage extends StatelessWidget {
 enum _ChannelPrivacy { private, public, none }
 
 _ChannelPrivacy _privacyOf(List<int> psk) => switch (psk.length) {
-      16 || 32 => _ChannelPrivacy.private,
-      1 when psk.first != 0 => _ChannelPrivacy.public,
-      _ => _ChannelPrivacy.none,
-    };
+  16 || 32 => _ChannelPrivacy.private,
+  1 when psk.first != 0 => _ChannelPrivacy.public,
+  _ => _ChannelPrivacy.none,
+};
 
-Widget _encryptionField(BuildContext context, Channel draft, VoidCallback changed) {
+Widget _encryptionField(
+  BuildContext context,
+  Channel draft,
+  VoidCallback changed,
+) {
   final l = _l(context);
   final current = _privacyOf(draft.settings.psk);
   void pick(_ChannelPrivacy p) {
@@ -1121,80 +1346,102 @@ Widget _encryptionField(BuildContext context, Channel draft, VoidCallback change
     // rounds them to about 360 m instead.
     if (p != _ChannelPrivacy.private &&
         draft.settings.hasModuleSettings() &&
-        draft.settings.moduleSettings.positionPrecision >= BastionChannelPrecision.exact) {
+        draft.settings.moduleSettings.positionPrecision >=
+            BastionChannelPrecision.exact) {
       draft.settings.moduleSettings.positionPrecision = 16;
     }
     changed();
   }
 
-  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    Text(l.chWhoCanRead, style: Theme.of(context).textTheme.titleSmall),
-    RadioGroup<_ChannelPrivacy>(
-      groupValue: current,
-      onChanged: (v) {
-        if (v != null) pick(v);
-      },
-      child: Column(children: [
-        RadioListTile<_ChannelPrivacy>(
-          key: const ValueKey('privacy-private'),
-          contentPadding: EdgeInsets.zero,
-          value: _ChannelPrivacy.private,
-          title: Text(l.chPrivate),
-          subtitle: Text(l.chPrivateSub),
-        ),
-        RadioListTile<_ChannelPrivacy>(
-          key: const ValueKey('privacy-public'),
-          contentPadding: EdgeInsets.zero,
-          value: _ChannelPrivacy.public,
-          title: Text(l.chPublic),
-          subtitle: Text(l.chPublicSub),
-        ),
-        RadioListTile<_ChannelPrivacy>(
-          key: const ValueKey('privacy-none'),
-          contentPadding: EdgeInsets.zero,
-          value: _ChannelPrivacy.none,
-          title: Text(l.chNone),
-          subtitle: Text(l.chNoneSub),
-        ),
-      ]),
-    ),
-    if (current == _ChannelPrivacy.private)
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          key: const ValueKey('privacy-new-key'),
-          onPressed: () {
-            draft.ensureSettings().psk = ChannelEditorPage._randomKey();
-            changed();
-          },
-          icon: const Icon(Icons.key),
-          label: Text(l.chNewKey),
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(l.chWhoCanRead, style: Theme.of(context).textTheme.titleSmall),
+      RadioGroup<_ChannelPrivacy>(
+        groupValue: current,
+        onChanged: (v) {
+          if (v != null) pick(v);
+        },
+        child: Column(
+          children: [
+            RadioListTile<_ChannelPrivacy>(
+              key: const ValueKey('privacy-private'),
+              contentPadding: EdgeInsets.zero,
+              value: _ChannelPrivacy.private,
+              title: Text(l.chPrivate),
+              subtitle: Text(l.chPrivateSub),
+            ),
+            RadioListTile<_ChannelPrivacy>(
+              key: const ValueKey('privacy-public'),
+              contentPadding: EdgeInsets.zero,
+              value: _ChannelPrivacy.public,
+              title: Text(l.chPublic),
+              subtitle: Text(l.chPublicSub),
+            ),
+            RadioListTile<_ChannelPrivacy>(
+              key: const ValueKey('privacy-none'),
+              contentPadding: EdgeInsets.zero,
+              value: _ChannelPrivacy.none,
+              title: Text(l.chNone),
+              subtitle: Text(l.chNoneSub),
+            ),
+          ],
         ),
       ),
-  ]);
+      if (current == _ChannelPrivacy.private)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const ValueKey('privacy-new-key'),
+            onPressed: () {
+              draft.ensureSettings().psk = ChannelEditorPage._randomKey();
+              changed();
+            },
+            icon: const Icon(Icons.key),
+            label: Text(l.chNewKey),
+          ),
+        ),
+    ],
+  );
 }
 
 /// The radio's own position precision for one channel.
-Widget _precisionField(BuildContext context, Channel draft, VoidCallback changed) {
+Widget _precisionField(
+  BuildContext context,
+  Channel draft,
+  VoidCallback changed,
+) {
   final l = _l(context);
   final set = draft.settings.hasModuleSettings();
   final bits = draft.settings.moduleSettings.positionPrecision;
   String label(int value, int metres) => switch (value) {
-        BastionChannelPrecision.none => l.cpNone,
-        BastionChannelPrecision.exact => l.cpExact,
-        _ => l.cpWithin(BastionUnitFormat.distance(metres.toDouble(), BastionPreferences.instance.units)),
-      };
+    BastionChannelPrecision.none => l.cpNone,
+    BastionChannelPrecision.exact => l.cpExact,
+    _ => l.cpWithin(
+      BastionUnitFormat.distance(
+        metres.toDouble(),
+        BastionPreferences.instance.units,
+      ),
+    ),
+  };
   return DropdownButtonFormField<int>(
     key: ValueKey('channel-precision:$set:$bits'),
     isExpanded: true,
-    initialValue: set && BastionChannelPrecision.choices.containsKey(bits) ? bits : null,
+    initialValue: set && BastionChannelPrecision.choices.containsKey(bits)
+        ? bits
+        : null,
     hint: Text(l.cpNotSet),
-    decoration: InputDecoration(labelText: l.cpLabel, helperText: l.cpHelp, helperMaxLines: 3),
+    decoration: InputDecoration(
+      labelText: l.cpLabel,
+      helperText: l.cpHelp,
+      helperMaxLines: 3,
+    ),
     items: [
       for (final e in BastionChannelPrecision.choices.entries)
         DropdownMenuItem(
           value: e.key,
-          enabled: e.key != BastionChannelPrecision.exact ||
+          enabled:
+              e.key != BastionChannelPrecision.exact ||
               BastionChannelValidation.hasOwnKey(draft.settings.psk),
           child: Text(
             e.key == BastionChannelPrecision.exact &&
@@ -1256,9 +1503,7 @@ class _OneofEditor extends StatefulWidget {
     for (final field in message.info_.sortedByTag) {
       if (message.hasField(field.tagNumber)) return field;
     }
-    throw StateError(
-      'The radio returned no settings section.',
-    );
+    throw StateError('The radio returned no settings section.');
   }
 
   @override
@@ -1289,6 +1534,7 @@ class _OneofEditorState extends State<_OneofEditor> {
           message: draft,
           writable: () => draft,
           changed: changed,
+          firmwareVersion: widget.radio.firmwareVersion,
           hiddenFields: hideGpsPins ? BastionHardware.diyGpsFields : const {},
           notice: hideGpsPins
               ? _l(context).rsGpsHidden(BastionHardware.name(model!))

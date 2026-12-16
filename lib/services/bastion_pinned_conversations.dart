@@ -32,6 +32,21 @@ class BastionPinnedConversations extends ChangeNotifier {
     }
   }
 
+  /// Moves pins from old conversation keys to new ones ([renames] maps old
+  /// to new), e.g. after channel history is keyed by channel identity.
+  Future<void> rename(Map<String, String> renames) async {
+    var changed = false;
+    for (final MapEntry(key: from, value: to) in renames.entries) {
+      if (_pinned.remove(from)) {
+        _pinned.add(to);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    await _save();
+    notifyListeners();
+  }
+
   Future<void> _save() async {
     final p = SharedPreferencesAsync();
     await p.setStringList(_key, _pinned.toList());

@@ -2,7 +2,21 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../generated/meshtastic/mesh.pb.dart' show Heartbeat, ToRadio;
 import 'meshtastic_radio_transport.dart';
+
+/// ToRadio heartbeat. Meshtastic firmware drops a TCP or serial client it has
+/// not heard from for a while, and a write is also how a silently dead link
+/// gets noticed, so the stream transports send one every few minutes.
+///
+/// Its nonce stays 0: nonce 1 makes firmware 2.7.23+ broadcast its NodeInfo
+/// (Meshtastic-Android #7078).
+final Uint8List meshtasticHeartbeat = ToRadio(
+  heartbeat: Heartbeat(),
+).writeToBuffer();
+
+/// How often the TCP and USB transports send [meshtasticHeartbeat].
+const defaultHeartbeatEvery = Duration(minutes: 5);
 
 /// The Meshtastic stream framing used over TCP (Wi-Fi/Ethernet) and USB
 /// serial: 0x94 0xC3, a two-byte big-endian length, then one protobuf.
@@ -66,6 +80,7 @@ class MeshtasticTcpTransport implements MeshtasticLinkTransport {
     required this.host,
     this.port = defaultPort,
     Future<Socket> Function(String host, int port, {Duration? timeout})? connector,
+    this.heartbeatEvery = defaultHeartbeatEvery,
   }) : _connector = connector ?? Socket.connect;
 
   static const defaultPort = 4403;
@@ -74,11 +89,15 @@ class MeshtasticTcpTransport implements MeshtasticLinkTransport {
   final int port;
   final Future<Socket> Function(String host, int port, {Duration? timeout}) _connector;
 
+  /// How often a heartbeat goes to the radio while the link is open.
+  final Duration heartbeatEvery;
+
   final StreamController<Uint8List> _incoming = StreamController<Uint8List>.broadcast();
   final StreamController<void> _linkLost = StreamController<void>.broadcast();
   final MeshtasticStreamFramer _framer = MeshtasticStreamFramer();
   Socket? _socket;
   StreamSubscription<Uint8List>? _subscription;
+  Timer? _heartbeat;
   bool _closing = false;
 
   @override
@@ -112,11 +131,25 @@ class MeshtasticTcpTransport implements MeshtasticLinkTransport {
       onDone: _dropped,
       cancelOnError: true,
     );
+    _heartbeat = Timer.periodic(heartbeatEvery, (_) => unawaited(_beat()));
+  }
+
+  Future<void> _beat() async {
+    final socket = _socket;
+    if (socket == null) return;
+    try {
+      socket.add(MeshtasticStreamFramer.frame(meshtasticHeartbeat));
+      await socket.flush();
+    } catch (_) {
+      if (identical(socket, _socket)) _dropped();
+    }
   }
 
   void _dropped() {
     final wasOpen = _socket != null;
     _socket = null;
+    _heartbeat?.cancel();
+    _heartbeat = null;
     unawaited(_subscription?.cancel());
     _subscription = null;
     if (wasOpen && !_closing) _linkLost.add(null);
@@ -135,6 +168,8 @@ class MeshtasticTcpTransport implements MeshtasticLinkTransport {
     _closing = true;
     final socket = _socket;
     _socket = null;
+    _heartbeat?.cancel();
+    _heartbeat = null;
     await _subscription?.cancel();
     _subscription = null;
     if (socket != null) {

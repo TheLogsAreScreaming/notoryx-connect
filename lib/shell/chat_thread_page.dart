@@ -55,7 +55,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   BastionConversation get conversation => widget.conversation;
   MeshtasticRadioCoordinator get radio => widget.radio;
 
-  static const _draftsKey = 'bastion.drafts.v1';
+  static const _draftsKey = BastionChatDrafts.key;
 
   @override
   void initState() {
@@ -135,18 +135,47 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     final text = (quickText ?? composer.text).trim();
     if (text.isEmpty) return;
     final replyId = _replyingTo?.packetId;
+    final slot = radio.sendSlotFor(conversation);
+    if (slot == null) {
+      // The channel is no longer on the radio; its slot may hold another.
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatsChannelGone)));
+      return;
+    }
     try {
       await radio.sendText(
         text: text,
         destination: conversation.destination,
-        channel: conversation.channel,
+        channel: slot,
         replyId: replyId,
+        channelKey: conversation.channelKey,
       );
       if (quickText == null) {
         composer.clear();
         _saveDraft();
       }
       if (replyId != null) setState(() => _replyingTo = null);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatsSendFailed('$error'))));
+      }
+    }
+  }
+
+  /// Sends a failed message again, to the slot its channel is in now.
+  Future<void> _resend(BastionChatMessage message) async {
+    final slot = radio.sendSlotFor(conversation);
+    if (slot == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatsChannelGone)));
+      return;
+    }
+    try {
+      await radio.sendText(
+        text: message.text,
+        destination: message.to,
+        channel: slot,
+        replyId: message.replyId,
+        channelKey: conversation.channelKey,
+      );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatsSendFailed('$error'))));
@@ -190,7 +219,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     );
     if (choice == null || !mounted) return;
     final saved = await _scheduled.add(
-        text: text, destination: conversation.destination, channel: conversation.channel, dueAt: choice);
+        text: text, destination: conversation.destination, channel: radio.sendSlotFor(conversation) ?? conversation.channel,
+        channelKey: conversation.isChannel ? conversation.channelKey : null, dueAt: choice);
     if (!mounted) return;
     if (!saved) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatsScheduleFull(BastionScheduledMessages.maxItems))));
@@ -270,6 +300,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   static const _forwardAction = '\u0000forward';
   static const _reportAction = '\u0000report';
   static const _replyAction = '\u0000reply';
+  static const _resendAction = '\u0000resend';
   static const _reactionChoices = ['👍', '❤️', '😂', '😮', '😢', '✅', '🙏'];
 
   /// The delivery state, plus what the radio said about the receipt.
@@ -392,6 +423,15 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                 if (message.signed) l.chatsSigned,
               ].join(' • ')),
             ),
+          if (message.isAutomation)
+            ListTile(
+              key: const ValueKey('chat-automated'),
+              leading: const Icon(Icons.smart_toy_outlined),
+              title: Text(l.chatsAutomated),
+              subtitle: message.direction == BastionMessageDirection.incoming
+                  ? Text(l.chatsAutomatedExplain)
+                  : null,
+            ),
           if (message.deliveryState == BastionDeliveryState.held) ...[
             ListTile(
               key: const ValueKey('chat-held-explain'),
@@ -411,6 +451,13 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
               leading: const Icon(Icons.delete_outline),
               title: Text(l.chatsDeleteQueued),
               onTap: () => Navigator.pop(context, _deleteQueuedAction),
+            ),
+          if (message.deliveryState == BastionDeliveryState.failed && message.direction == BastionMessageDirection.outgoing)
+            ListTile(
+              key: const ValueKey('chat-resend'),
+              leading: const Icon(Icons.refresh),
+              title: Text(l.chatsResend),
+              onTap: () => Navigator.pop(context, _resendAction),
             ),
           if (message.direction == BastionMessageDirection.incoming)
             ListTile(
@@ -456,6 +503,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     if (choice == null || !mounted) return;
     if (choice == _sendHeldAction) return radio.sendHeld(message.packetId);
     if (choice == _deleteQueuedAction) return radio.deleteQueued(message.packetId);
+    if (choice == _resendAction) return _resend(message);
     if (choice == _pinAction) return _togglePin(message);
     if (choice == _replyAction) { setState(() => _replyingTo = message); return; }
     if (choice == _forwardAction) return _forward(message);
@@ -552,6 +600,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       else if (message.viaMqtt) l.chatsViaMqtt
       else if (!outgoing)
         if (_hopsLabel(context, message.hops) case final hops?) hops,
+      if (!outgoing && !message.viaMqtt && !message.replayed && message.rxSnr != null)
+        'SNR ${message.rxSnr!.toStringAsFixed(1)} dB',
     ].join(' • ');
     return Align(
       alignment: outgoing ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
@@ -652,6 +702,12 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                             size: 13,
                             semanticLabel: l.chatsSigned,
                             color: NxStatusColors.of(context).success),
+                      if (message.isAutomation)
+                        Icon(Icons.smart_toy_outlined,
+                            key: ValueKey('chat-bot-${message.packetId}'),
+                            size: 13,
+                            semanticLabel: l.chatsAutomated,
+                            color: scheme.onSurfaceVariant),
                     ]),
                     if (failed && message.failureCode != null)
                       Padding(
@@ -771,12 +827,15 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                   onChanged: (_) => _saveDraft(),
                 ),
               ),
-              IconButton(
-                key: const ValueKey('chat-schedule'),
-                tooltip: l.chatsSchedule,
-                icon: const Icon(Icons.schedule_send),
-                onPressed: _schedule,
-              ),
+              // Demo chats are pretend; a message scheduled here would go
+              // out later on the real radio, so scheduling is real-only.
+              if (widget.radio is! BastionDemoRadio)
+                IconButton(
+                  key: const ValueKey('chat-schedule'),
+                  tooltip: l.chatsSchedule,
+                  icon: const Icon(Icons.schedule_send),
+                  onPressed: _schedule,
+                ),
               IconButton.filled(
                 key: const ValueKey('chat-send'),
                 tooltip: l.chatsSend,
@@ -790,12 +849,20 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     );
   }
 
+  /// Whether scheduled [m] belongs to this channel chat: by channel identity
+  /// when both have one, else by slot.
+  bool _isThisChannel(BastionScheduledMessage m) {
+    final key = conversation.channelKey;
+    if (key != null && m.channelKey != null) return m.channelKey == key;
+    return m.channel == (radio.sendSlotFor(conversation) ?? conversation.channel);
+  }
+
   Widget _scheduledFor(BuildContext context) => ListenableBuilder(
         listenable: _scheduled,
         builder: (context, _) {
           final items = [
             for (final m in _scheduled.items)
-              if (m.destination == conversation.destination && (conversation.isChannel ? m.channel == conversation.channel : true)) m
+              if (m.destination == conversation.destination && (!conversation.isChannel || _isThisChannel(m))) m
           ];
           if (items.isEmpty) return const SizedBox.shrink();
           final now = DateTime.now();
@@ -879,15 +946,25 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                     key: const ValueKey('chat-edit-channel'),
                     tooltip: l.chatsEditChannel,
                     icon: const Icon(Icons.tune),
-                    onPressed: () => openChannelEditor(context, radio, conversation.channel),
+                    onPressed: () => openChannelEditor(context, radio, radio.sendSlotFor(conversation) ?? conversation.channel),
                   ),
-                ] else if (node != null)
+                ] else if (node != null) ...[
                   IconButton(
                     tooltip: l.chatsNodeInfo,
                     icon: const Icon(Icons.info_outline),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) => NodeDetailPage(radio: radio, nodeNum: node))),
                   ),
+                  IconButton(
+                    key: const ValueKey('chat-delete'),
+                    tooltip: l.chatsDeleteChat,
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () async {
+                      final navigator = Navigator.of(context);
+                      if (await confirmDeleteDirectChat(context, radio, node, name)) navigator.maybePop();
+                    },
+                  ),
+                ],
               ],
             ),
             body: Column(children: [
@@ -994,8 +1071,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
 /// The name shown for a chat.
 String conversationTitle(AppLocalizations l, MeshtasticRadioCoordinator radio, BastionConversation c) {
   if (c.isChannel) {
+    final slot = radio.sendSlotFor(c);
     for (final m in radio.channelMetadata) {
-      if (m.index == c.channel && m.name.isNotEmpty) return m.name;
+      if (m.index == slot && m.name.isNotEmpty) return m.name;
     }
     return c.channel == 0 ? l.chatsPrimaryChannel : l.chatsChannelN(c.channel);
   }
@@ -1006,8 +1084,43 @@ String conversationTitle(AppLocalizations l, MeshtasticRadioCoordinator radio, B
 /// The line under a chat's name: which channel slot, or a direct chat.
 String conversationSubtitle(AppLocalizations l, MeshtasticRadioCoordinator radio, BastionConversation c) {
   if (!c.isChannel) return l.chatsDirectSub;
-  final active = radio.channelMetadata.any((m) => m.index == c.channel && m.role != 0);
-  return active || radio.channelMetadata.isEmpty ? l.chatsChannelN(c.channel) : l.chatsChannelOffline(c.channel);
+  final slot = radio.sendSlotFor(c);
+  final active = slot != null && radio.channelMetadata.any((m) => m.index == slot && m.role != 0);
+  return active || radio.channelMetadata.isEmpty
+      ? l.chatsChannelN(slot ?? c.channel)
+      : l.chatsChannelOffline(c.channel);
+}
+
+/// Asks, then deletes the direct chat with [node] from this phone. Returns
+/// whether it was deleted.
+Future<bool> confirmDeleteDirectChat(
+    BuildContext context, MeshtasticRadioCoordinator radio, int node, String name) async {
+  final l = AppLocalizations.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l.chatsDeleteChatQ(name)),
+      content: Text(l.chatsDeleteChatBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+        ),
+        FilledButton(
+          key: const ValueKey('chat-delete-confirm'),
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(ctx).colorScheme.error,
+            foregroundColor: Theme.of(ctx).colorScheme.onError,
+          ),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(l.chatsDeleteChat),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  await radio.deleteDirectChat(node);
+  return true;
 }
 
 /// Opens the editor for one channel slot, or says a radio is needed.
@@ -1035,6 +1148,7 @@ Future<BastionConversation?> pickConversation(
   final lists = BastionConversations.build(
     messages: radio.messages,
     channelSlots: [for (final c in radio.channelMetadata) if (c.role != 0) c.index],
+    channelKeys: radio.channelKeys,
     unread: (key) => radio.chatMarks.unreadIn(radio.messages, conversation: key),
   );
   final known = {for (final s in lists.direct) s.conversation.node};

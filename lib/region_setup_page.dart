@@ -58,6 +58,7 @@ class _RegionSetupPageState extends State<RegionSetupPage> {
         draft,
         region,
         widget.radio.firmwareVersion,
+        presets: widget.radio.regionPresets,
       );
       await widget.radio.writeConfig(Config(lora: draft));
       if (mounted) setState(() => _saved = true);

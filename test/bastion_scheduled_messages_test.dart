@@ -51,6 +51,13 @@ void main() {
     expect(damaged.items, isEmpty);
   });
 
+  test('a channel message keeps its channel identity across a restart', () async {
+    await store.add(text: 'meet', destination: 0xffffffff, channel: 2, dueAt: t0, channelKey: 'team');
+    final reopened = BastionScheduledMessages();
+    await reopened.load();
+    expect(reopened.items.single.channelKey, 'team');
+  });
+
   test('the list has a limit', () async {
     for (var i = 0; i < BastionScheduledMessages.maxItems; i++) {
       expect(await store.add(text: '$i', destination: 1, channel: 0, dueAt: t0), isTrue);

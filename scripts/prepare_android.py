@@ -32,6 +32,18 @@ if 'android.hardware.usb.host' not in s:
                 '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
                 '    <uses-feature android:name="android.hardware.usb.host" android:required="false" />')
 s=s.replace('android:label="bastion"', 'android:label="NOTORYX Connect"')
+# No Android auto-backup. Settings and history share one SharedPreferences
+# file, so history can't be left out on its own; the app's own encrypted
+# backup is the way to move phones. allowBackup=false stops cloud backup
+# (and all backup before Android 12); the extraction rules also stop
+# device-to-device transfer on Android 12+, which ignores allowBackup.
+if 'android:allowBackup' not in s:
+    if s.count('<application') != 1:
+        raise SystemExit('Could not turn off Android backup')
+    s=s.replace('<application', '<application\n'
+                '        android:allowBackup="false"\n'
+                '        android:fullBackupContent="false"\n'
+                '        android:dataExtractionRules="@xml/data_extraction_rules"', 1)
 # Read aloud (flutter_tts) must see the phone's text-to-speech engines on
 # Android 11+.
 if 'android.intent.action.TTS_SERVICE' not in s:
@@ -224,6 +236,8 @@ class MainActivity : FlutterFragmentActivity() {
         }
         // The compass for "Point me to it" (HeadingStream.kt, from android_overlay).
         HeadingStream.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        // Wakes the resting phone GPS when the phone starts moving (MotionStream.kt).
+        MotionStream.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         // SARNEG clipboard: sensitive copy and a real clear (SecretClipboardChannel.kt).
         SecretClipboardChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
         // Connect links from QR codes, the web or NFC tags (LinkChannel.kt).

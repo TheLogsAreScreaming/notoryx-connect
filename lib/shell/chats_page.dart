@@ -32,27 +32,13 @@ class _ChatsPageState extends State<BastionChatsPage> {
   AppLocalizations get l => AppLocalizations.of(context);
   MeshtasticRadioCoordinator get radio => widget.radio;
 
-  final BastionScheduledMessages _scheduled = BastionScheduledMessages.instance;
+  // Scheduled messages are sent by BastionScheduledSender in the app shell,
+  // on the real radio, not from this page (which shows the demo radio in
+  // demo mode).
   final BastionPinnedConversations _pins = BastionPinnedConversations.instance;
-  Timer? _scheduleTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    // Lives as long as the app shell, so scheduled messages go out from any tab.
-    _scheduleTimer = Timer.periodic(const Duration(seconds: 20), (_) => unawaited(_sendDue()));
-  }
-
-  Future<void> _sendDue() async {
-    if (!radio.isReady) return;
-    await _scheduled.flushDue(DateTime.now(), (m) async {
-      await radio.sendText(text: m.text, destination: m.destination, channel: m.channel);
-    });
-  }
 
   @override
   void dispose() {
-    _scheduleTimer?.cancel();
     reply.dispose();
     search.dispose();
     super.dispose();
@@ -122,19 +108,30 @@ class _ChatsPageState extends State<BastionChatsPage> {
         key: ValueKey('conversation-${c.key}'),
         onTap: () => _open(c),
         onLongPress: () async {
-          final result = await showModalBottomSheet<bool>(
+          final result = await showModalBottomSheet<String>(
             context: context,
             builder: (ctx) => SafeArea(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ListTile(
                   leading: Icon(pinned ? Icons.push_pin_outlined : Icons.push_pin),
                   title: Text(pinned ? l.chatsUnpin : l.chatsPin),
-                  onTap: () => Navigator.of(ctx).pop(true),
+                  onTap: () => Navigator.of(ctx).pop('pin'),
                 ),
+                if (c.node != null)
+                  ListTile(
+                    key: const ValueKey('conversation-delete'),
+                    leading: const Icon(Icons.delete_outline),
+                    title: Text(l.chatsDeleteChat),
+                    onTap: () => Navigator.of(ctx).pop('delete'),
+                  ),
               ]),
             ),
           );
-          if (result == true) unawaited(_togglePin(c));
+          if (!mounted) return;
+          if (result == 'pin') unawaited(_togglePin(c));
+          if (result == 'delete' && c.node != null) {
+            await confirmDeleteDirectChat(this.context, radio, c.node!, title);
+          }
         },
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 76),
@@ -235,6 +232,7 @@ class _ChatsPageState extends State<BastionChatsPage> {
           final lists = BastionConversations.build(
             messages: messages,
             channelSlots: [for (final c in radio.channelMetadata) if (c.role != 0) c.index],
+            channelKeys: radio.channelKeys,
             unread: (key) => radio.chatMarks.unreadIn(messages, conversation: key),
           );
           final scheme = Theme.of(context).colorScheme;

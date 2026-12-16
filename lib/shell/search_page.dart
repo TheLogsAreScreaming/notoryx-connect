@@ -133,7 +133,7 @@ class _AppSearchPageState extends State<AppSearchPage> {
         channels: [
           for (final c in radio.channelMetadata)
             if (c.role != 0)
-              SearchChannel(c.index, conversationTitle(l, radio, BastionConversation.channel(c.index))),
+              SearchChannel(c.index, conversationTitle(l, radio, radio.channelConversation(c.index))),
         ],
         places: radio.waypoints,
         features: [for (final f in _features) f.info],
@@ -223,7 +223,7 @@ class _AppSearchPageState extends State<AppSearchPage> {
                             leading: const Icon(Icons.tag),
                             title: Text(c.name),
                             onTap: () => _push(ChatThreadPage(
-                                radio: radio, conversation: BastionConversation.channel(c.index))),
+                                radio: radio, conversation: radio.channelConversation(c.index))),
                           ),
                       ],
                       if (r.messages.isNotEmpty) ...[

@@ -9,7 +9,9 @@ import 'package:protobuf/protobuf.dart';
 import '../generated/meshtastic/mesh.pb.dart' as pb;
 import '../generated/meshtastic/portnums.pbenum.dart';
 import '../generated/meshtastic/storeforward.pb.dart';
+import 'bastion_channel_identity.dart';
 import 'bastion_chat_message.dart';
+import 'bastion_conversations.dart';
 import 'bastion_bot_guard.dart';
 import 'bastion_history_limit.dart';
 import 'bastion_message_archive.dart';
@@ -171,6 +173,8 @@ class MeshtasticMessagingService {
     int channel = 0,
     int? replyId,
     bool reaction = false,
+    bool automation = false,
+    String? channelKey,
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) {
@@ -178,14 +182,19 @@ class MeshtasticMessagingService {
     }
     final id = _packetIdFactory() & 0xffffffff;
     final packetId = id == 0 ? 1 : id;
+    final key = destination == MeshtasticTextCodec.broadcastNode
+        ? channelKey ?? channelKeyFor?.call(channel)
+        : null;
     final pending = PendingTextMessage(
       text: trimmed,
       destination: destination,
       channel: channel,
+      channelKey: key,
       packetId: packetId,
       replyId: replyId,
       isReaction: reaction,
       queuedAt: _clock(),
+      isAutomation: automation,
     );
 
     _messages.add(BastionChatMessage(
@@ -201,6 +210,8 @@ class MeshtasticMessagingService {
           : BastionDeliveryState.queued,
       replyId: replyId,
       isReaction: reaction,
+      isAutomation: automation,
+      channelKey: key,
     ));
     _trimHistory();
 
@@ -290,7 +301,14 @@ class MeshtasticMessagingService {
           if (!_pending.contains(message)) continue; // deleted meanwhile
         }
         first = false;
-        final handingOff = message.copyWith(handoff: true);
+        final key = message.channelKey;
+        final slot = key == null ? message.channel : channelSlotFor?.call(key) ?? message.channel;
+        if (slot < 0) {
+          // Its channel is no longer on the radio; its old slot may hold another.
+          _hold(message);
+          continue;
+        }
+        final handingOff = message.copyWith(handoff: true, channel: slot);
         _pending[index] = handingOff;
         await _archive?.save(messages: _messages, pending: _pending);
         try {
@@ -322,6 +340,19 @@ class MeshtasticMessagingService {
     await flush();
   }
 
+  /// Deletes every message of the direct chat with [node] from this phone,
+  /// and its queued and held messages so they are never sent. Messages
+  /// already on the mesh are not affected. Returns how many were removed.
+  int deleteDirectChat(int node) {
+    final chat = BastionConversation.direct(node);
+    final before = _messages.length + _pending.length;
+    _messages.removeWhere(chat.includes);
+    _pending.removeWhere((m) => m.destination == node);
+    final removed = before - _messages.length - _pending.length;
+    if (removed > 0) _notify();
+    return removed;
+  }
+
   /// Deletes a queued or held message without sending it.
   void deleteQueued(int packetId) {
     final before = _pending.length;
@@ -347,7 +378,58 @@ class MeshtasticMessagingService {
     }
   }
 
-  Future<void> _send(PendingTextMessage message) {
+  /// The identity of the channel in slot [slot] ([BastionChannelIdentity]),
+  /// recorded on channel messages so history follows the channel.
+  String? Function(int slot)? channelKeyFor;
+
+  /// The slot the channel with identity [key] is in now, for queued channel
+  /// messages; -1 when the radio no longer has that channel. Unset, or
+  /// returning null, keeps the slot the message was written in.
+  int? Function(String key)? channelSlotFor;
+
+  /// Gives channel messages saved without an identity the identity of the
+  /// channel now in their slot (a one-time migration of slot-keyed
+  /// history), and saves. Returns the conversation keys that moved, old to
+  /// new, so read marks, pins and drafts can follow.
+  Future<Map<String, String>> assignChannelKeys(Map<int, String> slotKeys) async {
+    await _attaching;
+    final renames = <String, String>{};
+    var changed = false;
+    for (var i = 0; i < _messages.length; i++) {
+      final m = _messages[i];
+      if (!m.isBroadcast || m.channelKey != null) continue;
+      final key = slotKeys[m.channel];
+      if (key == null) continue;
+      _messages[i] = m.copyWith(channelKey: key);
+      renames[BastionChannelIdentity.legacyConversation(m.channel)] =
+          BastionChannelIdentity.conversation(key);
+      changed = true;
+    }
+    if (changed) {
+      _notify();
+      await _archive?.save(messages: _messages, pending: _pending);
+    }
+    return renames;
+  }
+
+  /// Called before each direct message goes to the radio, e.g. to hand the
+  /// radio the recipient's contact first. Failures and slowness never stop
+  /// the message: it waits at most [beforeDirectSendLimit].
+  Future<void> Function(int destination)? beforeDirectSend;
+
+  /// Longest wait for [beforeDirectSend].
+  Duration beforeDirectSendLimit = const Duration(seconds: 5);
+
+  Future<void> _send(PendingTextMessage message) async {
+    final prepare = beforeDirectSend;
+    if (prepare != null &&
+        message.destination != MeshtasticTextCodec.broadcastNode) {
+      try {
+        await prepare(message.destination).timeout(beforeDirectSendLimit);
+      } catch (_) {
+        // The message still goes; the radio may already have the key.
+      }
+    }
     return session.send(MeshtasticTextCodec.toRadioText(
       text: message.text,
       destination: message.destination,
@@ -358,6 +440,7 @@ class MeshtasticMessagingService {
       wantAck: true,
       replyId: message.replyId,
       reaction: message.isReaction,
+      automation: message.isAutomation,
     ));
   }
 
@@ -486,6 +569,8 @@ class MeshtasticMessagingService {
         signed: message.signed,
         replayed: message.replayed,
         receivedAt: message.replayed ? _clock() : null,
+        isAutomation: message.isAutomation,
+        channelKey: message.isBroadcast ? channelKeyFor?.call(message.channel) : null,
       ));
       _trimHistory();
       _incoming.add(message);
@@ -504,6 +589,9 @@ class MeshtasticMessagingService {
     if (message.from == ownNode) return;
     if (isIgnoredSender?.call(message.from) ?? false) return;
 
+    // Never answer another bot: the sender flagged it as automated
+    // (protobufs v2.8.3 is_automation), or it carries a known bot prefix.
+    if (message.isAutomation) return;
     final text = message.text.trim();
     final lower = text.toLowerCase();
     if (isBotReply(text)) return;
@@ -520,7 +608,12 @@ class MeshtasticMessagingService {
 
     final response = botResponse(text, _botReply, hops: message.hops, snr: message.rxSnr);
     try {
-      await sendText(text: response, destination: message.from, channel: message.channel);
+      await sendText(
+        text: response,
+        destination: message.from,
+        channel: message.channel,
+        automation: true,
+      );
       botProblem = null;
     } catch (error) {
       botProblem = 'Automatic reply failed: $error';

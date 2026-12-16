@@ -191,7 +191,8 @@ class _NodesPage extends StatelessWidget {
             if (BastionFirmware.advice(radio.firmwareVersion)
                 case final advice?)
               NxBanner(
-                tone: radio.firmwareSupport == FirmwareSupport.unsupported
+                tone: radio.firmwareSupport == FirmwareSupport.unsupported ||
+                        radio.firmwareSupport == FirmwareSupport.refused
                     ? NxTone.warning
                     : NxTone.info,
                 icon: Icons.system_update_alt,
@@ -286,7 +287,9 @@ class _NodesPage extends StatelessWidget {
                 ),
                 trailing: OutlinedButton(
                   key: const ValueKey('disconnect-radio'),
-                  onPressed: radio.busy ? null : radio.disconnect,
+                  // Stays enabled while connecting: the radio stops the
+                  // attempt as soon as it can rather than ignoring the press.
+                  onPressed: radio.disconnect,
                   child: Text(l.commonDisconnect, maxLines: 1, softWrap: false),
                 ),
               ),
@@ -358,7 +361,7 @@ class _NodesPage extends StatelessWidget {
                         (radio.isReady || radio.isReconnecting) &&
                             radio.connection.deviceName == item.name
                         ? OutlinedButton(
-                            onPressed: radio.busy ? null : radio.disconnect,
+                            onPressed: radio.disconnect,
                             child: Text(
                               l.commonDisconnect,
                               maxLines: 1,
@@ -859,6 +862,33 @@ class _NodeListState extends State<_NodeList> {
   final _search = TextEditingController();
   bool _showOlder = false;
 
+  Future<void> _prune(BuildContext context, int count) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(l.nodesUnheardConfirmTitle(count)),
+        content: Text(l.nodesUnheardConfirmBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel)),
+          FilledButton(
+            key: const ValueKey('nodes-unheard-confirm'),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(l.nodesUnheardPrune),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final result = await widget.radio.pruneUnheardNodes();
+    messenger.showSnackBar(SnackBar(
+      content: Text(result.problem == null
+          ? l.nodesUnheardDone(result.removed)
+          : l.nodesUnheardStopped(result.removed, result.problem!)),
+    ));
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -884,8 +914,25 @@ class _NodeListState extends State<_NodeList> {
     final all = known.where((n) => n.num != radio.localNode?.num).length;
     // While searching, nothing stays folded away.
     final showOlder = _showOlder || query.isNotEmpty;
+    final unheard = radio.unheardOnCurrentLora;
+    final prunable = radio.canAdminister ? radio.prunableUnheardNodes : const <int>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       NxSectionLabel(l.nodesCount(all)),
+      if (unheard.isNotEmpty)
+        NxBanner(
+          key: const ValueKey('nodes-unheard-lora'),
+          tone: NxTone.info,
+          icon: Icons.settings_input_antenna,
+          title: l.nodesUnheardTitle(unheard.length),
+          message: l.nodesUnheardBody,
+          action: prunable.isEmpty
+              ? null
+              : TextButton(
+                  key: const ValueKey('nodes-unheard-prune'),
+                  onPressed: () => _prune(context, prunable.length),
+                  child: Text(l.nodesUnheardPrune),
+                ),
+        ),
       TextField(
         key: const ValueKey('nodes-search'),
         controller: _search,
@@ -1047,8 +1094,17 @@ class _NodeRow extends StatelessWidget {
       ?_distance(context),
       if (node.viaMqtt) l.chatsViaMqtt else ?_hopsLabel(context, node.hopsAway),
       if (battery != null) battery > 100 ? l.homePluggedIn : l.toolsBatteryPct(battery),
+      if (radio.isUnheardOnCurrentLora(node.num)) l.nodesNotOnCurrentLora,
     ];
     final keyChanged = radio.nodeKeys.hasChanged(node.num);
+    final trust = BastionNodeTrust.of(node, keyChanged: keyChanged, firmware: radio.firmwareVersion);
+    final trustMark = switch (trust) {
+      NodeTrust.verified => (Icons.verified, l.trustVerified, scheme.primary),
+      NodeTrust.signed => (Icons.verified_user_outlined, l.trustSigned, scheme.primary),
+      NodeTrust.encrypted => (Icons.lock_outline, l.trustEncrypted, scheme.onSurfaceVariant),
+      // A changed key shows as the warning at the end of the row.
+      NodeTrust.keyMismatch || NodeTrust.none => null,
+    };
     final like = radio.lookalikeOf(node.num);
     final bars = BastionNodeGroups.bars(node.snr);
     final warning = keyChanged
@@ -1068,6 +1124,7 @@ class _NodeRow extends StatelessWidget {
       label: [
         node.displayName,
         if (favorite) l.nodesFavorite,
+        ?trustMark?.$2,
         ...details,
         if (signal != null) '${l.ndSignal}: $signal',
         ?warning,
@@ -1091,6 +1148,11 @@ class _NodeRow extends StatelessWidget {
                   if (favorite) Padding(
                     padding: const EdgeInsetsDirectional.only(start: 4),
                     child: Icon(Icons.star, size: 16, color: scheme.primary),
+                  ),
+                  if (trustMark case (final icon, _, final color)) Padding(
+                    key: ValueKey('node-${node.num}-trust-${trust.name}'),
+                    padding: const EdgeInsetsDirectional.only(start: 4),
+                    child: Icon(icon, size: 16, color: color),
                   ),
                   // Shape and words, not only colour, say the node is stale.
                   if (stale) Padding(
