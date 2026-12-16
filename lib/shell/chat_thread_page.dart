@@ -3,10 +3,19 @@ part of '../main.dart';
 /// One chat: a channel or a direct conversation, newest message at the
 /// bottom and the message box pinned under it.
 class ChatThreadPage extends StatefulWidget {
-  const ChatThreadPage({super.key, required this.radio, required this.conversation, this.initialText});
+  const ChatThreadPage({
+    super.key,
+    required this.radio,
+    required this.conversation,
+    this.initialText,
+    this.shareFile = shareTextFile,
+  });
 
   final MeshtasticRadioCoordinator radio;
   final BastionConversation conversation;
+
+  /// Hands the exported CSV to the share sheet; replaced in tests.
+  final ShareChecklistFile shareFile;
 
   /// Text to put in the message box, for example a forwarded message.
   final String? initialText;
@@ -129,6 +138,30 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       if (node.num == nodeNum) return node.displayName;
     }
     return '!${nodeNum.toRadixString(16).padLeft(8, '0')}';
+  }
+
+  /// Shares this conversation's messages, reactions included, as a CSV
+  /// with each message's hops, relay and signal.
+  Future<void> _exportChat() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final sentinel = SentinelService.instance;
+    final messages = [
+      for (final m in radio.messages)
+        if (conversation.includes(m) && !sentinelHides(sentinel, m)) m
+    ];
+    if (messages.isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(l.chatsExportEmpty)));
+      return;
+    }
+    try {
+      await widget.shareFile(
+        ChatExport.fileName(conversationTitle(l, radio, conversation), DateTime.now()),
+        'text/csv',
+        ChatExport.csv(messages, nodeName: _nodeName),
+      );
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l.clExportFailed)));
+    }
   }
 
   Future<void> _send([String? quickText]) async {
@@ -965,6 +998,12 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                     },
                   ),
                 ],
+                IconButton(
+                  key: const ValueKey('chat-export'),
+                  tooltip: l.chatsExport,
+                  icon: const Icon(Icons.ios_share),
+                  onPressed: () => unawaited(_exportChat()),
+                ),
               ],
             ),
             body: Column(children: [

@@ -14,7 +14,8 @@ import 'theme/nx_components.dart';
 /// Hands an exported file to the system share sheet; replaced in tests.
 typedef ShareChecklistFile = Future<void> Function(String fileName, String mimeType, String text);
 
-Future<void> _shareFile(String fileName, String mimeType, String text) async {
+/// Shares [text] as a file named [fileName] through the system share sheet.
+Future<void> shareTextFile(String fileName, String mimeType, String text) async {
   await SharePlus.instance.share(ShareParams(
     files: [XFile.fromData(Uint8List.fromList(utf8.encode(text)), mimeType: mimeType)],
     fileNameOverrides: [fileName],
@@ -30,7 +31,7 @@ String _when(BuildContext context, DateTime t) {
 
 /// Reusable checklists, runs in progress and completed records.
 class ChecklistsPage extends StatefulWidget {
-  const ChecklistsPage({super.key, required this.store, this.shareFile = _shareFile});
+  const ChecklistsPage({super.key, required this.store, this.shareFile = shareTextFile});
   final BastionChecklists store;
   final ShareChecklistFile shareFile;
 
@@ -260,7 +261,7 @@ class _ChecklistEditPageState extends State<ChecklistEditPage> {
 
 /// Works through one run, or shows a finished run as a record with export.
 class ChecklistRunPage extends StatefulWidget {
-  const ChecklistRunPage({super.key, required this.store, required this.runId, this.shareFile = _shareFile});
+  const ChecklistRunPage({super.key, required this.store, required this.runId, this.shareFile = shareTextFile});
   final BastionChecklists store;
   final String runId;
   final ShareChecklistFile shareFile;

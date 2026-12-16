@@ -159,6 +159,8 @@
   "chatsUnpin": "Désépingler",
   "chatsPin": "Épingler",
   "chatsCopyText": "Copier le texte",
+  "chatsExport": "Exporter la discussion (CSV)",
+  "chatsExportEmpty": "Aucun message à exporter pour l'instant.",
   "chatsCopied": "Message copié",
   "chatsReactionFailed": "Réaction non envoyée : {error}",
   "chatsSendFailed": "Message non envoyé : {error}",
