@@ -466,6 +466,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Attendez que sa radio réapparaisse dans Nœuds pour que votre radio apprenne sa clé, puis renvoyez.';
 
   @override
+  String get whyTipKeyChanged =>
+      'Les radios gardent l\'ancienne clé tant que ce nœud n\'est pas supprimé de leur liste. Supprimez-vous mutuellement sur les deux radios (l\'application Meshtastic le permet), attendez de réapparaître tous les deux, puis renvoyez.';
+
+  @override
   String get whyTipTheirKey =>
       'Sa radio ne connaît pas encore la vôtre. Envoyez un message sur le canal pour que votre radio soit entendue, puis réessayez.';
 
@@ -597,6 +601,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chatsCopyText => 'Copier le texte';
+
+  @override
+  String get chatsExport => 'Exporter la discussion (CSV)';
+
+  @override
+  String get chatsExportEmpty => 'Aucun message à exporter pour l\'instant.';
 
   @override
   String get chatsCopied => 'Message copié';
@@ -8669,7 +8679,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get deliveryWhyKeyMismatch =>
-      'Sa radio n\'a pas pu le déchiffrer ; l\'un de vous a peut-être une nouvelle clé. Demandez les infos de nœud sur les deux radios.';
+      'Sa radio n\'a pas pu le déchiffrer ; l\'un de vous a peut-être une nouvelle clé. Supprimez le nœud de l\'autre de la liste des deux radios, puis renvoyez.';
 
   @override
   String get deliveryWhyNoRoute =>

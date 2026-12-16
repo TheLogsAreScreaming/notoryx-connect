@@ -462,6 +462,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Wait until their radio shows up in Nodes again so your radio learns their key, then send again.';
 
   @override
+  String get whyTipKeyChanged =>
+      'Radios keep an old key until that node is removed from their list. Remove each other on both radios (the Meshtastic app can do this), wait until you both show up again, then send again.';
+
+  @override
   String get whyTipTheirKey =>
       'Their radio doesn\'t know yours yet. Send them a channel message so your radio is heard, then try again.';
 
@@ -591,6 +595,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatsCopyText => 'Copy text';
+
+  @override
+  String get chatsExport => 'Export chat (CSV)';
+
+  @override
+  String get chatsExportEmpty => 'No messages to export yet.';
 
   @override
   String get chatsCopied => 'Message copied';
@@ -8574,7 +8584,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deliveryWhyKeyMismatch =>
-      'Their radio couldn\'t decrypt it, so one of you may have a new key. Request node info on both radios.';
+      'Their radio couldn\'t decrypt it, so one of you may have a new key. Remove each other from both radios\' node lists, then send again.';
 
   @override
   String get deliveryWhyNoRoute =>

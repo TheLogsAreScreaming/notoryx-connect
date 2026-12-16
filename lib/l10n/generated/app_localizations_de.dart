@@ -467,6 +467,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Warte, bis ihr Funkgerät wieder unter Knoten erscheint, damit dein Funkgerät den Schlüssel lernt, und sende dann erneut.';
 
   @override
+  String get whyTipKeyChanged =>
+      'Funkgeräte behalten einen alten Schlüssel, bis der Knoten aus ihrer Liste entfernt wird. Entfernt euch gegenseitig auf beiden Geräten (das geht mit der Meshtastic-App), wartet, bis ihr beide wieder erscheint, und sende dann erneut.';
+
+  @override
   String get whyTipTheirKey =>
       'Ihr Funkgerät kennt deins noch nicht. Schick eine Kanalnachricht, damit dein Funkgerät gehört wird, und versuch es erneut.';
 
@@ -598,6 +602,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chatsCopyText => 'Text kopieren';
+
+  @override
+  String get chatsExport => 'Chat exportieren (CSV)';
+
+  @override
+  String get chatsExportEmpty => 'Noch keine Nachrichten zum Exportieren.';
 
   @override
   String get chatsCopied => 'Nachricht kopiert';
@@ -8667,7 +8677,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deliveryWhyKeyMismatch =>
-      'Ihr Funkgerät konnte sie nicht entschlüsseln; einer von euch hat vielleicht einen neuen Schlüssel. Fordert auf beiden Geräten Knoteninfo an.';
+      'Ihr Funkgerät konnte sie nicht entschlüsseln; einer von euch hat vielleicht einen neuen Schlüssel. Entfernt euch gegenseitig aus den Knotenlisten beider Funkgeräte und sende erneut.';
 
   @override
   String get deliveryWhyNoRoute =>

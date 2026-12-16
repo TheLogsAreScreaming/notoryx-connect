@@ -376,17 +376,23 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     return l.chatsCameThrough(hops, via);
   }
 
+  /// Whether [m] is a direct message to a node whose key the radio has.
+  bool _keyedDirect(BastionChatMessage m) =>
+      !m.isBroadcast && radio.allNodes.any((n) => n.num == m.to && n.publicKey != null);
+
   /// What this radio knows about why [m] didn't arrive, and what to try.
   Future<void> _whyNotDelivered(BastionChatMessage m) async {
     final node = radio.nodes.where((n) => n.num == m.to).firstOrNull;
     final code = m.failureCode;
-    final reason = code == null ? null : BastionSendFailure.fromCode(code);
+    final keyedDirect = _keyedDirect(m);
+    final reason = code == null ? null : BastionSendFailure.fromCode(code, keyedDirect: keyedDirect);
     final heard = node?.lastHeard;
     final hops = node?.hopsAway;
     final snr = node?.snr;
     final keyKnown = node?.publicKey != null;
     final tips = <String>[
-      if (reason == BastionSendFailure.noKey || reason == BastionSendFailure.keyMismatch || !keyKnown) l.whyTipKey,
+      if (reason == BastionSendFailure.keyMismatch) l.whyTipKeyChanged
+      else if (reason == BastionSendFailure.noKey || !keyKnown) l.whyTipKey,
       if (reason == BastionSendFailure.theyLackYourKey) l.whyTipTheirKey,
       if (heard == null || DateTime.now().difference(heard) > const Duration(hours: 2)) l.whyTipAway,
       if (hops != null && hops >= 3) l.whyTipFar,
@@ -396,7 +402,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     ];
     if (tips.isEmpty) tips.add(l.whyTipRetry);
     final rows = <(IconData, String)>[
-      if (code != null) (Icons.error_outline, _sendFailureLabel(context, code)),
+      if (code != null) (Icons.error_outline, _sendFailureLabel(context, code, keyedDirect: keyedDirect)),
       (Icons.schedule, heard == null ? l.whyNeverHeard : l.whyLastHeard(_ago(context, heard))),
       if (hops != null) (Icons.route, hops == 0 ? l.whyDirect : l.whyHops(hops)),
       if (snr != null) (Icons.signal_cellular_alt, l.whySnr(snr.toStringAsFixed(1))),
@@ -752,7 +758,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                                 : message.isBroadcast &&
                                         BastionSendFailure.fromCode(message.failureCode!) == BastionSendFailure.noReply
                                     ? l.deliveryWhyNoRelay
-                                    : _sendFailureLabel(context, message.failureCode!),
+                                    : _sendFailureLabel(context, message.failureCode!, keyedDirect: _keyedDirect(message)),
                             style: type.bodySmall?.copyWith(color: foreground)),
                       ),
                     if (failed && !message.isBroadcast && !radio.isFetchingKey(message.packetId))

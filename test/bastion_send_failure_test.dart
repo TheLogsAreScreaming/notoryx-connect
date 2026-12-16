@@ -26,6 +26,11 @@ void main() {
     }
   });
 
+  test('NO_CHANNEL on a message sent to a known key means a key changed', () {
+    expect(BastionSendFailure.fromCode(6, keyedDirect: true), BastionSendFailure.keyMismatch);
+    expect(BastionSendFailure.fromCode(5, keyedDirect: true), BastionSendFailure.noReply);
+  });
+
   test('codes from newer firmware read as unknown', () {
     expect(BastionSendFailure.fromCode(40), BastionSendFailure.unknown);
     expect(BastionSendFailure.fromCode(BastionSendFailure.disconnectedCode), BastionSendFailure.disconnected);

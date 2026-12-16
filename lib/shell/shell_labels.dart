@@ -45,11 +45,11 @@ String _deliveryLabel(BuildContext context, BastionDeliveryState state) {
   };
 }
 
-/// Why a direct message failed and what to do, from the firmware's routing
-/// error [code].
-String _sendFailureLabel(BuildContext context, int code) {
+/// Why a message failed and what to do, from the firmware's routing error
+/// [code]. [keyedDirect]: see [BastionSendFailure.fromCode].
+String _sendFailureLabel(BuildContext context, int code, {bool keyedDirect = false}) {
   final l = AppLocalizations.of(context);
-  return switch (BastionSendFailure.fromCode(code)) {
+  return switch (BastionSendFailure.fromCode(code, keyedDirect: keyedDirect)) {
     BastionSendFailure.noKey => l.deliveryWhyNoKey,
     BastionSendFailure.theyLackYourKey => l.deliveryWhyTheyLackYourKey,
     BastionSendFailure.keyMismatch => l.deliveryWhyKeyMismatch,
