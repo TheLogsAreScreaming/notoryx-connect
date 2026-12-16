@@ -1,4 +1,5 @@
 import 'bastion_local_names.dart';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -154,6 +155,14 @@ class BastionNodeVault {
   bool _positionsDirty = false;
   DateTime? _positionsSavedAt;
 
+  /// Seen-again updates (last heard, encounter count) are batched: busy
+  /// meshes report nodes many times a minute, and each save rewrites every
+  /// record. A newly met node is still saved at once.
+  static const saveEvery = Duration(seconds: 30);
+  bool _recordsDirty = false;
+  DateTime? _recordsSavedAt;
+  Timer? _catchUp;
+
   /// The radio whose encounters are shown; null before any radio connected.
   int? get radio => _radio;
 
@@ -248,6 +257,11 @@ class BastionNodeVault {
   /// radio identifying itself); [useRadio] then saves them to that radio.
   void detach() {
     if (_radio == null) return;
+    // Write out batched updates before forgetting them. The records are
+    // encoded before the first await, so clearing below is safe.
+    _catchUp?.cancel();
+    _catchUp = null;
+    if (_recordsDirty || _positionsDirty) unawaited(_saveRecords());
     _radio = null;
     _records.clear();
     _sorted = null;
@@ -382,8 +396,8 @@ class BastionNodeVault {
     );
   }
 
-  Future<void> observe(MeshtasticNode node) async {
-    final now = DateTime.now();
+  Future<void> observe(MeshtasticNode node, {DateTime? at}) async {
+    final now = at ?? DateTime.now();
     final old = _records[node.num];
     _records[node.num] = old == null
         ? BastionNodeRecord(
@@ -395,7 +409,23 @@ class BastionNodeVault {
             hardwareModel: node.hardwareModel, lastSeen: now,
             encounters: old.encounters + 1);
     _sorted = null;
-    if (_radio != null) await _saveRecords();
+    if (_radio == null) return;
+    _recordsDirty = true;
+    final last = _recordsSavedAt;
+    if (old != null && last != null && now.difference(last) < saveEvery) {
+      // Catch up once the window ends, even if the mesh goes quiet.
+      _catchUp ??= Timer(saveEvery - now.difference(last), () {
+        _catchUp = null;
+        if (!_recordsDirty) return;
+        _recordsSavedAt = DateTime.now();
+        unawaited(_saveRecords());
+      });
+      return;
+    }
+    _catchUp?.cancel();
+    _catchUp = null;
+    _recordsSavedAt = now;
+    await _saveRecords();
   }
 
   /// Copies the latest positions of known nodes, so they survive the radio's
@@ -440,11 +470,14 @@ class BastionNodeVault {
   Future<bool> _saveRecords() async {
     final radio = _radio;
     if (radio == null || _recordsBlocked) return false;
+    // Cleared before the write so an update during it is not lost.
+    _recordsDirty = false;
     try {
       await _store.setString(radioKey(radio), jsonEncode(
         _records.values.map((r) => r.copyWith(favorite: false, note: '').toJson()).toList()));
       return true;
     } catch (_) {
+      _recordsDirty = true;
       return false;
     }
   }
