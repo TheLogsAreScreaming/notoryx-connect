@@ -415,4 +415,44 @@ void main() {
     expect(find.text('Aide'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Aide activée')), findsOneWidget);
   });
+
+  test('messages remembered as handled stay bounded over a long session', () async {
+    final (engine, source, _) = await ready(const []);
+    for (var batch = 0; batch < 12; batch++) {
+      source.messages = [for (var i = 0; i < 1000; i++) incoming(batch * 1000 + i, 'x')];
+      source.update();
+      await settle();
+    }
+    expect(engine.seenMessageCount, AutomationEngine.seenLimit);
+  });
+
+  test('a message sets off a rule once even when history outgrows the limit', () async {
+    final (engine, source, calls) = await ready(const [
+      Automation(
+        id: 1,
+        name: 'Help',
+        cooldown: Duration(minutes: 1),
+        triggers: [MessageTrigger(contains: 'help')],
+        actions: [SendAction(destination: automationBroadcast, channel: 0, text: 'on my way')],
+      ),
+    ]);
+    final history = [
+      for (var i = 0; i < AutomationEngine.seenLimit + 2000; i++) incoming(i + 1, 'x', from: 8),
+    ];
+    source.messages = history;
+    source.update();
+    await settle();
+    source.messages = [...history, incoming(99999, 'help')];
+    source.update();
+    await settle();
+    expect(calls.sent, hasLength(1));
+
+    // Past the cooldown but still recent: only being remembered stops it.
+    now = now.add(const Duration(minutes: 5));
+    for (var i = 0; i < 12; i++) {
+      source.update();
+      await settle();
+    }
+    expect(calls.sent, hasLength(1));
+  });
 }
