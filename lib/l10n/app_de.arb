@@ -159,6 +159,8 @@
   "chatsUnpin": "Lösen",
   "chatsPin": "Anheften",
   "chatsCopyText": "Text kopieren",
+  "chatsExport": "Chat exportieren (CSV)",
+  "chatsExportEmpty": "Noch keine Nachrichten zum Exportieren.",
   "chatsCopied": "Nachricht kopiert",
   "chatsReactionFailed": "Reaktion nicht gesendet: {error}",
   "chatsSendFailed": "Nachricht nicht gesendet: {error}",

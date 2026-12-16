@@ -38,6 +38,7 @@ import 'nodedb_import_page.dart';
 import 'phone_backup_page.dart';
 import 'privacy_page.dart';
 import 'radio_backup_page.dart';
+import 'services/bastion_chat_export.dart';
 import 'services/bastion_chat_marks.dart';
 import 'services/bastion_conversations.dart';
 import 'services/meshtastic_node_database.dart' show MeshtasticNode;

@@ -393,6 +393,8 @@
   "chatsUnpin": "Unpin",
   "chatsPin": "Pin",
   "chatsCopyText": "Copy text",
+  "chatsExport": "Export chat (CSV)",
+  "chatsExportEmpty": "No messages to export yet.",
   "chatsCopied": "Message copied",
   "chatsReactionFailed": "Reaction not sent: {error}",
   "@chatsReactionFailed": {
