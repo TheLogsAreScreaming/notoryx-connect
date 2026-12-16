@@ -53,6 +53,9 @@ check:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    # Release builds must pass the same checks before anything is published.
+    - if: '$CI_COMMIT_BRANCH =~ /^release\//'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
   script:
     - flutter pub get
     - dart format --output=none lib test
@@ -62,6 +65,9 @@ check:
 android-release:
   <<: *flutter_base
   stage: build
+  # Never build or publish from code that failed format, analyze or tests.
+  needs:
+    - job: check
   rules:
     - if: '$CI_COMMIT_BRANCH =~ /^release\//'  
     - if: '$CI_PIPELINE_SOURCE == "web"'
