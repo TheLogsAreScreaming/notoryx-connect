@@ -520,6 +520,7 @@
     }
   },
   "chatsSend": "Send",
+  "chatsResend": "Resend",
   "chatsAirtime": "{used}/{max} · ≈{seconds} s on air",
   "@chatsAirtime": {
     "description": "Counter under the message box: bytes used, the limit, and the estimated transmit time.",
