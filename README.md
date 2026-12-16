@@ -35,11 +35,11 @@ NOTORYX Connect pairs your phone with a radio over Bluetooth, Wi-Fi or USB so yo
 
 > **New signing key from beta.57:** Android builds are now signed with a new key. If you have beta.56 or older, back up first (Settings > Your data), uninstall Connect, then install beta.57. Updates work normally after that.
 
-> **Status (4 December 2026):** the latest release is **v1.0.0-beta.60** (version 1.0.0, build 76). It is a test beta. Recent betas were checked on one phone (a Samsung Galaxy A15) with one radio (a Seeed T1000-E running Meshtastic firmware). Many features (USB, Wi-Fi, MQTT proxy, remote admin, offline map files, trail routing, SOS relay, Windows and macOS builds) have automated tests but have not yet been checked on a range of phones, radios and firmware versions. Don't rely on it as your only way to call for help. Please [report issues](../../issues).
+> **Status (16 December 2026):** the latest release is **v1.0.0-beta.61** (version 1.0.0, build 78). It is a test beta. Recent betas were checked on one phone (a Samsung Galaxy A15) with one radio (a Seeed T1000-E running Meshtastic firmware). Many features (USB, Wi-Fi, MQTT proxy, remote admin, offline map files, trail routing, SOS relay, Windows and macOS builds) have automated tests but have not yet been checked on a range of phones, radios and firmware versions. Don't rely on it as your only way to call for help. Please [report issues](../../issues).
 
 ## Download
 
-Get the latest beta from **[NOTORYX Connect releases](https://github.com/TheLogsAreScreaming/notoryx-connect-releases/releases)**. Betas are marked as pre-releases. Each release lists what changed and includes checksum files for checking your download.
+Get the latest beta from **[NOTORYX Connect releases](https://github.com/notoryxappdev/Notoryx-Connect-Releases/releases)**. Betas are marked as pre-releases. Each release lists what changed and includes checksum files for checking your download.
 
 | Platform | File | Notes |
 |---|---|---|
@@ -58,6 +58,8 @@ iOS is built in CI (unsigned) but isn't released. App Store distribution waits o
 4. For a steady background link, set the app's battery use to **Unrestricted** (**More → Settings → Background connection** shows how).
 
 Newer betas install over older ones and keep your data. Don't uninstall first.
+
+**Moving to a new phone:** from beta.61, Google backup and phone-to-phone transfer no longer copy the app's data. Make a backup in the app on the old phone (**More → Settings → Phone data backup / restore**) and restore it on the new one.
 
 **Upgrading from v0.1.3-beta.1 or earlier:** the app ID changed from `org.backcountrysignal.bastion` to `com.bastionmesh.connect`, so the new app installs separately instead of updating the old one. Make a backup in the old app (**More → Settings → Phone data backup / restore**), install the new app, restore the backup there, then uninstall the old app. You only do this once.
 
@@ -86,8 +88,10 @@ The app has five tabs: **Home**, **Chats**, **Nodes**, **Map** and **More**. **M
 
 ### Messaging
 - Channel and direct messages with delivery receipts that say whether the radio proved delivery, and hop count, signal and relay on each message.
-- Offline queue, **forward** and **send later**, a draft kept for each conversation, and an airtime estimate while you type.
+- Offline queue, **forward** and **send later**, **resend** for failed messages, a draft kept for each conversation, and an airtime estimate while you type.
 - Emoji reactions (tap a message), **swipe-to-reply** (right on incoming, left on outgoing) with a quoted preview bar, @mentions, pinned messages, unread markers and date dividers.
+- **Delete a chat:** remove one direct chat and its unsent messages from this phone.
+- **Key verification:** check another node's key with its owner using a 6-digit number (both radios need firmware that supports it).
 - **Signing indicator** on message bubbles: a lock for PKI-encrypted messages, a shield for signed-but-not-encrypted ones (firmware 2.8+).
 - Search across all saved messages. Chat history is kept in an on-phone database, separately for each radio, and can be **encrypted**.
 - Reply from the notification. **Ignore** or **mute** nodes, hide words you choose, and get a warning when a node's name looks like another's. An SOS reply from a trip contact is never missed.
@@ -99,6 +103,7 @@ The app has five tabs: **Home**, **Chats**, **Nodes**, **Map** and **More**. **M
 - **App-wide search** from every tab: nodes (by name or node ID), channels, messages, saved places and settings.
 - Nodes grouped by when they were heard, with distance, hops, battery and signal on each row, a **stale** badge for quiet nodes, and **import nodes** from a Meshtastic app node database export (imported nodes show in the list and the Home count).
 - Sensor readings from nodes that report them, with **Request sensors** on a node; **Battery watch** lists every node that reports its battery, the most worrying first.
+- **Sensor reports:** a node's door, gate or motion sensor shows as a phone notification (can be turned off) and in a list on that node's details. **Devices nearby:** a node with Paxcounter on shows how many Wi-Fi and Bluetooth devices it sees, with the busiest count of the last day.
 - **Live Traffic map** that animates heard packets hop by hop, **range rings** around your radio, and one shared pin for nodes at the same spot.
 - **NodeVault:** every node your radios have heard, with favorites, a favorites-only filter, a **node journal** (notes and tags), telemetry charts, signal history, neighbors and node-key change alerts.
 - **Traceroute** with SNR for each hop, shown on the map, plus a **network diagram** and **mesh health** (channel use and airtime).
@@ -173,7 +178,7 @@ The **NOTORYX Windows Build** workflow builds a 64-bit Windows app as a per-user
 
 ### Build validation and releases
 
-Pull requests and pushes run the **NOTORYX Android CI** workflow (Flutter analysis, tests, an ARM64 release APK build and a retained APK artifact) alongside the macOS, Windows and iOS builds. Signed candidates are built by the manual **NOTORYX Signed Release Candidate** workflow from main and published by hand to [notoryx-connect-releases](https://github.com/TheLogsAreScreaming/notoryx-connect-releases/releases). A build isn't production-ready until hardware testing, release signing, dependency and license review, privacy review and release QA are done. See [release readiness](docs/RELEASE-READINESS.md), the [device test checklist](docs/DEVICE-TEST-CHECKLIST.md) and [branch/PR triage](docs/BRANCH-AND-PR-TRIAGE.md).
+Pull requests and pushes run the **NOTORYX Android CI** workflow (Flutter analysis, tests, an ARM64 release APK build and a retained APK artifact) alongside the macOS, Windows and iOS builds. Signed candidates are built by the manual **NOTORYX Signed Release Candidate** workflow from main and published by hand to [notoryx-connect-releases](https://github.com/notoryxappdev/Notoryx-Connect-Releases/releases). A build isn't production-ready until hardware testing, release signing, dependency and license review, privacy review and release QA are done. See [release readiness](docs/RELEASE-READINESS.md), the [device test checklist](docs/DEVICE-TEST-CHECKLIST.md) and [branch/PR triage](docs/BRANCH-AND-PR-TRIAGE.md).
 
 ## App icon and artwork
 
