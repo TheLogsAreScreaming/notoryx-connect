@@ -314,7 +314,7 @@
   "whyKeyKnown": "Your radio has their key.",
   "whyKeyUnknown": "Your radio doesn't have their key yet.",
   "whyTipKey": "Wait until their radio shows up in Nodes again so your radio learns their key, then send again.",
-  "whyTipKeyChanged": "Radios keep an old key until that node is removed from their list. Remove each other on both radios (the Meshtastic app can do this), wait until you both show up again, then send again.",
+  "whyTipKeyChanged": "Radios keep an old key until that node is removed from their list. On the node's page, tap Remove from my radio, and ask the other person to remove you too. Wait until you both show up again, then send again.",
   "whyTipTheirKey": "Their radio doesn't know yours yet. Send them a channel message so your radio is heard, then try again.",
   "whyTipAway": "They haven't been heard lately. Their radio may be off or out of range; try again later.",
   "whyTipFar": "They are several relays away. Move higher or closer to a repeater.",
@@ -1686,6 +1686,35 @@
   "ndMuteSub": "Messages still show; no alerts or read-aloud",
   "ndIgnore": "Ignore this node",
   "ndIgnoreSub": "Hidden from nodes, map and chats; never notifies or gets bot replies. Undo here or in Settings.",
+  "ndRemoveFromRadio": "Remove from my radio",
+  "ndRemoveFromRadioSub": "Your radio forgets this node and its stored key, then learns its current key when it's heard again. Use this when messages fail because a key changed.",
+  "ndRemoveFromRadioOffline": "Connect to your radio to remove this node from it.",
+  "ndRemoveFromRadioQ": "Remove {name} from your radio?",
+  "@ndRemoveFromRadioQ": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ndRemoveFromRadioBody": "Your radio will forget {name} and the key it stored. {name} comes back the next time it's heard, with its current key. Your chats, notes and settings for this node stay in the app.",
+  "@ndRemoveFromRadioBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ndRemoveFromRadioConfirm": "Remove",
+  "ndRemovedFromRadio": "Removed from your radio. It comes back when it's heard again.",
+  "ndRemoveFromRadioFailed": "Couldn't remove it: {reason}",
+  "@ndRemoveFromRadioFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "ndAddNote": "Tap to add a note",
   "ndDirectMessages": "Direct messages",
   "ndNoDirect": "No direct messages with this node yet.",

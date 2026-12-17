@@ -92,6 +92,7 @@ The app has five tabs: **Home**, **Chats**, **Nodes**, **Map** and **More**. **M
 - Emoji reactions (tap a message), **swipe-to-reply** (right on incoming, left on outgoing) with a quoted preview bar, @mentions, pinned messages, unread markers and date dividers.
 - **Delete a chat:** remove one direct chat and its unsent messages from this phone.
 - **Export a chat:** save or share any chat as a CSV file. The file isn't encrypted.
+- **Remove from my radio:** on a node's page, make your radio forget that node and its old key. Use it when direct messages fail because the other radio's key changed. Chats and notes stay.
 - **Key verification:** check another node's key with its owner using a 6-digit number (both radios need firmware that supports it).
 - **Signing indicator** on message bubbles: a lock for PKI-encrypted messages, a shield for signed-but-not-encrypted ones (firmware 2.8+).
 - Search across all saved messages. Chat history is kept in an on-phone database, separately for each radio, and can be **encrypted**.

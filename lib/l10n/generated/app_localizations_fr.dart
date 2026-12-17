@@ -467,7 +467,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get whyTipKeyChanged =>
-      'Les radios gardent l\'ancienne clé tant que ce nœud n\'est pas supprimé de leur liste. Supprimez-vous mutuellement sur les deux radios (l\'application Meshtastic le permet), attendez de réapparaître tous les deux, puis renvoyez.';
+      'Les radios gardent l\'ancienne clé tant que ce nœud n\'est pas supprimé de leur liste. Sur la page du nœud, touchez Retirer de ma radio et demandez à l\'autre personne de vous retirer aussi. Attendez de réapparaître tous les deux, puis renvoyez.';
 
   @override
   String get whyTipTheirKey =>
@@ -2382,6 +2382,39 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get ndIgnoreSub =>
       'Masqué des nœuds, de la carte et des discussions ; ne déclenche jamais de notification ni de réponse du bot. Annulez ici ou dans Réglages.';
+
+  @override
+  String get ndRemoveFromRadio => 'Retirer de ma radio';
+
+  @override
+  String get ndRemoveFromRadioSub =>
+      'Votre radio oublie ce nœud et sa clé enregistrée, puis apprend sa clé actuelle dès qu\'il est de nouveau entendu. Utilisez-le quand les messages échouent parce qu\'une clé a changé.';
+
+  @override
+  String get ndRemoveFromRadioOffline =>
+      'Connectez votre radio pour en retirer ce nœud.';
+
+  @override
+  String ndRemoveFromRadioQ(String name) {
+    return 'Retirer $name de votre radio ?';
+  }
+
+  @override
+  String ndRemoveFromRadioBody(String name) {
+    return 'Votre radio oubliera $name et la clé enregistrée. $name reviendra dès qu\'il sera de nouveau entendu, avec sa clé actuelle. Vos discussions, notes et réglages pour ce nœud restent dans l\'application.';
+  }
+
+  @override
+  String get ndRemoveFromRadioConfirm => 'Retirer';
+
+  @override
+  String get ndRemovedFromRadio =>
+      'Retiré de votre radio. Il reviendra dès qu\'il sera de nouveau entendu.';
+
+  @override
+  String ndRemoveFromRadioFailed(String reason) {
+    return 'Impossible de le retirer : $reason';
+  }
 
   @override
   String get ndAddNote => 'Touchez pour ajouter une note';

@@ -468,7 +468,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get whyTipKeyChanged =>
-      'Funkgeräte behalten einen alten Schlüssel, bis der Knoten aus ihrer Liste entfernt wird. Entfernt euch gegenseitig auf beiden Geräten (das geht mit der Meshtastic-App), wartet, bis ihr beide wieder erscheint, und sende dann erneut.';
+      'Funkgeräte behalten einen alten Schlüssel, bis der Knoten aus ihrer Liste entfernt wird. Tippen Sie auf der Seite des Knotens auf „Von meinem Funkgerät entfernen“ und bitten Sie die andere Person, Sie ebenfalls zu entfernen. Warten Sie, bis Sie beide wieder erscheinen, und senden Sie dann erneut.';
 
   @override
   String get whyTipTheirKey =>
@@ -2378,6 +2378,39 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get ndIgnoreSub =>
       'In Knoten, Karte und Chats ausgeblendet; löst nie Benachrichtigungen oder Bot-Antworten aus. Rückgängig hier oder in den Einstellungen.';
+
+  @override
+  String get ndRemoveFromRadio => 'Von meinem Funkgerät entfernen';
+
+  @override
+  String get ndRemoveFromRadioSub =>
+      'Ihr Funkgerät vergisst diesen Knoten und seinen gespeicherten Schlüssel und lernt den aktuellen Schlüssel, sobald er wieder gehört wird. Nutzen Sie das, wenn Nachrichten wegen eines geänderten Schlüssels scheitern.';
+
+  @override
+  String get ndRemoveFromRadioOffline =>
+      'Verbinden Sie Ihr Funkgerät, um diesen Knoten davon zu entfernen.';
+
+  @override
+  String ndRemoveFromRadioQ(String name) {
+    return '$name von Ihrem Funkgerät entfernen?';
+  }
+
+  @override
+  String ndRemoveFromRadioBody(String name) {
+    return 'Ihr Funkgerät vergisst $name und den gespeicherten Schlüssel. $name erscheint wieder, sobald er gehört wird, mit seinem aktuellen Schlüssel. Ihre Chats, Notizen und Einstellungen für diesen Knoten bleiben in der App.';
+  }
+
+  @override
+  String get ndRemoveFromRadioConfirm => 'Entfernen';
+
+  @override
+  String get ndRemovedFromRadio =>
+      'Von Ihrem Funkgerät entfernt. Er erscheint wieder, sobald er gehört wird.';
+
+  @override
+  String ndRemoveFromRadioFailed(String reason) {
+    return 'Entfernen fehlgeschlagen: $reason';
+  }
 
   @override
   String get ndAddNote => 'Tippen, um eine Notiz hinzuzufügen';

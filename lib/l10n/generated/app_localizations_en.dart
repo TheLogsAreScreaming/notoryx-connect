@@ -463,7 +463,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get whyTipKeyChanged =>
-      'Radios keep an old key until that node is removed from their list. Remove each other on both radios (the Meshtastic app can do this), wait until you both show up again, then send again.';
+      'Radios keep an old key until that node is removed from their list. On the node\'s page, tap Remove from my radio, and ask the other person to remove you too. Wait until you both show up again, then send again.';
 
   @override
   String get whyTipTheirKey =>
@@ -2350,6 +2350,39 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ndIgnoreSub =>
       'Hidden from nodes, map and chats; never notifies or gets bot replies. Undo here or in Settings.';
+
+  @override
+  String get ndRemoveFromRadio => 'Remove from my radio';
+
+  @override
+  String get ndRemoveFromRadioSub =>
+      'Your radio forgets this node and its stored key, then learns its current key when it\'s heard again. Use this when messages fail because a key changed.';
+
+  @override
+  String get ndRemoveFromRadioOffline =>
+      'Connect to your radio to remove this node from it.';
+
+  @override
+  String ndRemoveFromRadioQ(String name) {
+    return 'Remove $name from your radio?';
+  }
+
+  @override
+  String ndRemoveFromRadioBody(String name) {
+    return 'Your radio will forget $name and the key it stored. $name comes back the next time it\'s heard, with its current key. Your chats, notes and settings for this node stay in the app.';
+  }
+
+  @override
+  String get ndRemoveFromRadioConfirm => 'Remove';
+
+  @override
+  String get ndRemovedFromRadio =>
+      'Removed from your radio. It comes back when it\'s heard again.';
+
+  @override
+  String ndRemoveFromRadioFailed(String reason) {
+    return 'Couldn\'t remove it: $reason';
+  }
 
   @override
   String get ndAddNote => 'Tap to add a note';

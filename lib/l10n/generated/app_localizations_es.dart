@@ -465,7 +465,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get whyTipKeyChanged =>
-      'Las radios guardan la clave antigua hasta que se elimina ese nodo de su lista. Eliminaos mutuamente en ambas radios (se puede hacer con la app Meshtastic), esperad a que ambos volváis a aparecer y envía de nuevo.';
+      'Las radios guardan la clave antigua hasta que se elimina ese nodo de su lista. En la página del nodo, toca Quitar de mi radio y pide a la otra persona que te quite también. Esperad a que ambos volváis a aparecer y envía de nuevo.';
 
   @override
   String get whyTipTheirKey =>
@@ -2369,6 +2369,39 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get ndIgnoreSub =>
       'Oculto en nodos, mapa y chats; nunca avisa ni recibe respuestas del bot. Deshazlo aquí o en Ajustes.';
+
+  @override
+  String get ndRemoveFromRadio => 'Quitar de mi radio';
+
+  @override
+  String get ndRemoveFromRadioSub =>
+      'Tu radio olvida este nodo y su clave guardada, y aprende su clave actual cuando lo vuelva a oír. Úsalo cuando los mensajes fallan porque cambió una clave.';
+
+  @override
+  String get ndRemoveFromRadioOffline =>
+      'Conecta tu radio para quitar este nodo de ella.';
+
+  @override
+  String ndRemoveFromRadioQ(String name) {
+    return '¿Quitar $name de tu radio?';
+  }
+
+  @override
+  String ndRemoveFromRadioBody(String name) {
+    return 'Tu radio olvidará $name y la clave que guardó. $name volverá la próxima vez que se oiga, con su clave actual. Tus chats, notas y ajustes de este nodo se quedan en la app.';
+  }
+
+  @override
+  String get ndRemoveFromRadioConfirm => 'Quitar';
+
+  @override
+  String get ndRemovedFromRadio =>
+      'Quitado de tu radio. Volverá cuando se oiga de nuevo.';
+
+  @override
+  String ndRemoveFromRadioFailed(String reason) {
+    return 'No se pudo quitar: $reason';
+  }
 
   @override
   String get ndAddNote => 'Toca para añadir una nota';

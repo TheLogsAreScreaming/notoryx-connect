@@ -23,6 +23,7 @@ import 'telemetry_chart.dart';
 import 'theme/notoryx_theme.dart';
 import 'theme/nx_components.dart';
 import 'remote_admin_page.dart';
+import 'remove_node_tile.dart';
 import 'traceroute_page.dart';
 import 'sentinel_page.dart';
 import 'theme/notoryx_tokens.dart';
@@ -433,6 +434,13 @@ class _NodeDetailPageState extends State<NodeDetailPage> {
                   value: _radio.filters.isIgnored(widget.nodeNum),
                   onChanged: (v) => _radio.setNodeIgnored(widget.nodeNum, v),
                 ),
+                if (!isSelf)
+                  RemoveNodeTile(
+                    name: node?.displayName ?? record?.displayName ?? _hexId,
+                    onRemove: _radio.canAdminister
+                        ? () => _radio.removeNodeFromRadio(widget.nodeNum)
+                        : null,
+                  ),
               ]),
             ),
             Card(
