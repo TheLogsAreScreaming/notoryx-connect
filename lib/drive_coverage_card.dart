@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'l10n/generated/app_localizations.dart';
 import 'services/bastion_coverage_share.dart';
@@ -11,7 +12,8 @@ import 'theme/notoryx_tokens.dart';
 
 /// Sharing drives with the public coverage map: the switch that turns
 /// sharing on (after saying what is sent), uploading the drive on screen
-/// or every unsent drive, always uploading, the mapper name and erasing.
+/// or every unsent drive, always uploading, the mapper name, the
+/// leaderboard, a link to the drive on screen, and erasing.
 class DriveCoverageCard extends StatefulWidget {
   const DriveCoverageCard({super.key, this.trip, this.upload});
 
@@ -27,6 +29,7 @@ class DriveCoverageCard extends StatefulWidget {
 
 class _DriveCoverageCardState extends State<DriveCoverageCard> {
   final _name = TextEditingController();
+  final _handle = TextEditingController();
   String? _message;
 
   BastionCoverageUpload get upload =>
@@ -37,7 +40,11 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
   void initState() {
     super.initState();
     _name.text = upload.mapperName;
+    _handle.text = upload.boardHandle;
+    _handle.addListener(_handleChanged);
   }
+
+  void _handleChanged() => setState(() {});
 
   @override
   void didUpdateWidget(DriveCoverageCard old) {
@@ -48,6 +55,9 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
   @override
   void dispose() {
     _name.dispose();
+    _handle
+      ..removeListener(_handleChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -106,11 +116,208 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
   }
 
   String _said(CoverageUploadResult result) => switch (result.problem) {
-    null => l.drvCovUploaded(result.stored),
+    null =>
+      result.tests > 0
+          ? '${l.drvCovUploaded(result.stored)} ${l.drvCovTestsKept(result.tests)}'
+          : l.drvCovUploaded(result.stored),
     CoverageUploadProblem.offline => l.drvCovOffline,
     CoverageUploadProblem.refused => l.drvCovRefused,
     _ => l.drvCovNothing,
   };
+
+  /// What to say after a leaderboard or link request, when it failed.
+  String _failed(CoverageRequestOutcome outcome) => switch (outcome) {
+    CoverageRequestOutcome.handleTaken => l.drvCovBoardTaken,
+    CoverageRequestOutcome.handleLooksLikeNode => l.drvCovBoardNodeId,
+    CoverageRequestOutcome.notUploaded => l.drvCovLinkNeedsUpload,
+    CoverageRequestOutcome.tooMany => l.drvCovTooMany,
+    CoverageRequestOutcome.offline => l.drvCovOffline,
+    CoverageRequestOutcome.sharingOff => l.drvCovSwitchOff,
+    CoverageRequestOutcome.ok ||
+    CoverageRequestOutcome.refused => l.drvCovRefused,
+  };
+
+  Future<void> _board(bool join) async {
+    final outcome = join
+        ? await upload.joinBoard(_handle.text)
+        : await upload.leaveBoard();
+    if (!mounted) return;
+    setState(() {
+      if (outcome == CoverageRequestOutcome.ok) {
+        _handle.text = upload.boardHandle;
+        _message = join ? l.drvCovBoardJoined : l.drvCovBoardLeft;
+      } else {
+        _message = _failed(outcome);
+      }
+    });
+  }
+
+  Future<void> _makeLink(DriveTrip trip) async {
+    final outcome = await upload.createLink(trip.id);
+    if (!mounted) return;
+    setState(
+      () => _message = outcome == CoverageRequestOutcome.ok
+          ? l.drvCovLinkMade
+          : _failed(outcome),
+    );
+  }
+
+  Future<void> _copyDriveLink(CoverageDriveLink link) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final copied = l.drvCovLinkCopiedDrive;
+    await Clipboard.setData(ClipboardData(text: link.url));
+    messenger.showSnackBar(SnackBar(content: Text(copied)));
+  }
+
+  Future<void> _shareDriveLink(DriveTrip trip, CoverageDriveLink link) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(uri: Uri.parse(link.url), subject: trip.name),
+      );
+    } catch (_) {
+      // No share sheet here; copying still works.
+      await _copyDriveLink(link);
+    }
+  }
+
+  Future<void> _revokeLink(DriveTrip trip) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final l = AppLocalizations.of(context);
+        return AlertDialog(
+          title: Text(l.drvCovLinkRevokeQ),
+          content: Text(l.drvCovLinkRevokeBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+            ),
+            FilledButton(
+              key: const ValueKey('coverage-link-revoke-confirm'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.drvCovLinkRevoke),
+            ),
+          ],
+        );
+      },
+    );
+    if (sure != true) return;
+    final outcome = await upload.revokeLink(trip.id);
+    if (!mounted) return;
+    setState(
+      () => _message = outcome == CoverageRequestOutcome.ok
+          ? l.drvCovLinkRevoked
+          : _failed(outcome),
+    );
+  }
+
+  /// The link to [trip]: a button to make one, or the link with copy,
+  /// share and take down.
+  Widget _linkSection(DriveTrip trip, {required bool on}) {
+    final link = upload.linkOf(trip.id);
+    final busy = upload.busy;
+    if (link == null) {
+      return Column(
+        key: const ValueKey('coverage-drive-link'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              key: const ValueKey('coverage-link-make'),
+              onPressed: busy || !on ? null : () => unawaited(_makeLink(trip)),
+              icon: const Icon(Icons.add_link),
+              label: Text(l.drvCovLinkMake),
+            ),
+          ),
+          Text(l.drvCovLinkHelp, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      );
+    }
+    return Column(
+      key: const ValueKey('coverage-drive-link'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SelectableText(link.url, key: const ValueKey('coverage-link-url')),
+        Wrap(
+          spacing: NxSpace.xs,
+          runSpacing: NxSpace.xs,
+          children: [
+            TextButton.icon(
+              key: const ValueKey('coverage-link-copy'),
+              onPressed: () => unawaited(_copyDriveLink(link)),
+              icon: const Icon(Icons.copy),
+              label: Text(l.drvCovLinkCopy),
+            ),
+            TextButton.icon(
+              key: const ValueKey('coverage-link-share'),
+              onPressed: () => unawaited(_shareDriveLink(trip, link)),
+              icon: const Icon(Icons.share),
+              label: Text(l.drvCovLinkShare),
+            ),
+            // Always offered, so a link can be taken down after sharing
+            // is switched off.
+            TextButton.icon(
+              key: const ValueKey('coverage-link-revoke'),
+              onPressed: busy ? null : () => unawaited(_revokeLink(trip)),
+              icon: const Icon(Icons.link_off),
+              label: Text(l.drvCovLinkRevoke),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Joining the leaderboard under a handle of its own, off by default.
+  /// Shown while sharing is off only to someone still listed, so they can
+  /// leave.
+  List<Widget> _boardSection() {
+    final joined = upload.boardJoined;
+    final busy = upload.busy;
+    final clean = BastionCoverageUpload.cleanHandle(_handle.text);
+    return [
+      SwitchListTile(
+        key: const ValueKey('coverage-board'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(l.drvCovBoard),
+        subtitle: Text(
+          joined
+              ? l.drvCovBoardOn(
+                  upload.boardHandle.isEmpty
+                      ? l.drvCovBoardUnnamed
+                      : upload.boardHandle,
+                )
+              : l.drvCovBoardOff,
+        ),
+        value: joined,
+        onChanged: busy ? null : (v) => unawaited(_board(v)),
+      ),
+      TextField(
+        key: const ValueKey('coverage-board-handle'),
+        controller: _handle,
+        maxLength: BastionCoverageUpload.boardHandleLength,
+        decoration: InputDecoration(
+          labelText: l.drvCovBoardHandle,
+          helperText: l.drvCovBoardHandleHelp,
+          helperMaxLines: 4,
+        ),
+      ),
+      if (joined && clean != upload.boardHandle)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const ValueKey('coverage-board-save'),
+            onPressed: busy || !upload.enabled
+                ? null
+                : () => unawaited(_board(true)),
+            icon: const Icon(Icons.save_outlined),
+            label: Text(l.drvCovBoardSave),
+          ),
+        ),
+    ];
+  }
 
   Future<void> _send(DriveTrip trip) async {
     await upload.setMapperName(_name.text);
@@ -181,6 +388,14 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
       final draft = on && trip != null ? _draft(trip) : null;
       final sent = trip == null ? null : upload.uploadOf(trip.id);
       final unsent = on ? upload.unsentTrips.length : 0;
+      // A link is offered once the drive went up; drives sent before
+      // drive ids existed are told to upload again.
+      final showLink =
+          trip != null &&
+          sent != null &&
+          (on
+              ? sent.stored > 0 || upload.tripIdOf(trip.id) != null
+              : upload.linkOf(trip.id) != null);
       final auto = upload.lastAuto;
       final message =
           _message ?? (on && auto != null ? _said(auto.result) : null);
@@ -215,11 +430,19 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
                     Text(l.drvCovUnavailable)
                   else if (draft.isEmpty)
                     Text(l.drvCovNothing)
-                  else
+                  else ...[
                     Text(l.drvCovReady(draft.cells)),
+                    if (draft.testCount > 0)
+                      Text(l.drvCovTestsReady(draft.testCount)),
+                  ],
                   if (draft != null && draft.trimmed + draft.notDirect > 0)
                     Text(
                       l.drvCovLeftOut(draft.trimmed, draft.notDirect),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  if (draft != null && draft.testsTrimmed > 0)
+                    Text(
+                      l.drvCovTestsLeftOut(draft.testsTrimmed),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   const SizedBox(height: NxSpace.xs),
@@ -242,6 +465,11 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
                         ),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
+                    ),
+                  if (showLink)
+                    Padding(
+                      padding: const EdgeInsets.only(top: NxSpace.xs),
+                      child: _linkSection(trip, on: on),
                     ),
                 ],
                 if (unsent > 0)
@@ -319,6 +547,14 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
                   ),
                 ),
               ],
+              if (on || upload.boardJoined) ..._boardSection(),
+              // With sharing off, a live link still shows so it can be
+              // taken down.
+              if (!on && trip != null && showLink)
+                Padding(
+                  padding: const EdgeInsets.only(top: NxSpace.xs),
+                  child: _linkSection(trip, on: on),
+                ),
               if (message != null)
                 Padding(
                   padding: const EdgeInsets.only(top: NxSpace.xs),
