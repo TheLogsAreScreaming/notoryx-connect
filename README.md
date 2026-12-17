@@ -35,7 +35,7 @@ NOTORYX Connect pairs your phone with a radio over Bluetooth, Wi-Fi or USB so yo
 
 > **New signing key from beta.57:** Android builds are now signed with a new key. If you have beta.56 or older, back up first (Settings > Your data), uninstall Connect, then install beta.57. Updates work normally after that.
 
-> **Status (16 December 2026):** the latest release is **v1.0.0-beta.61** (version 1.0.0, build 78). It is a test beta. Recent betas were checked on one phone (a Samsung Galaxy A15) with one radio (a Seeed T1000-E running Meshtastic firmware). Many features (USB, Wi-Fi, MQTT proxy, remote admin, offline map files, trail routing, SOS relay, Windows and macOS builds) have automated tests but have not yet been checked on a range of phones, radios and firmware versions. Don't rely on it as your only way to call for help. Please [report issues](../../issues).
+> **Status (16 December 2026):** the latest release is **v1.0.0-beta.61** (version 1.0.0, build 79). It is a test beta. Recent betas were checked on one phone (a Samsung Galaxy A15) with one radio (a Seeed T1000-E running Meshtastic firmware). Many features (USB, Wi-Fi, MQTT proxy, remote admin, offline map files, trail routing, SOS relay, Windows and macOS builds) have automated tests but have not yet been checked on a range of phones, radios and firmware versions. Don't rely on it as your only way to call for help. Please [report issues](../../issues).
 
 ## Download
 
@@ -91,6 +91,7 @@ The app has five tabs: **Home**, **Chats**, **Nodes**, **Map** and **More**. **M
 - Offline queue, **forward** and **send later**, **resend** for failed messages, a draft kept for each conversation, and an airtime estimate while you type.
 - Emoji reactions (tap a message), **swipe-to-reply** (right on incoming, left on outgoing) with a quoted preview bar, @mentions, pinned messages, unread markers and date dividers.
 - **Delete a chat:** remove one direct chat and its unsent messages from this phone.
+- **Export a chat:** save or share any chat as a CSV file. The file isn't encrypted.
 - **Key verification:** check another node's key with its owner using a 6-digit number (both radios need firmware that supports it).
 - **Signing indicator** on message bubbles: a lock for PKI-encrypted messages, a shield for signed-but-not-encrypted ones (firmware 2.8+).
 - Search across all saved messages. Chat history is kept in an on-phone database, separately for each radio, and can be **encrypted**.

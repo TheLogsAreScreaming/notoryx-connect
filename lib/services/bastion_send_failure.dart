@@ -46,7 +46,13 @@ enum BastionSendFailure {
   static const disconnectedCode = -1;
 
   /// The cause for [code]; [unknown] for codes this build doesn't know.
-  static BastionSendFailure fromCode(int code) => switch (code) {
+  ///
+  /// [keyedDirect] is a direct message to a node whose key the radio has, so
+  /// it was sent encrypted to that key and not on a channel. A radio that
+  /// can't decrypt one answers NO_CHANNEL (firmware ReliableRouter.cpp), which
+  /// then means a key changed.
+  static BastionSendFailure fromCode(int code, {bool keyedDirect = false}) => switch (code) {
+        6 when keyedDirect => keyMismatch, // NO_CHANNEL
         1 => noRoute, // NO_ROUTE
         2 => rejected, // GOT_NAK
         3 || 5 || 8 => noReply, // TIMEOUT, MAX_RETRANSMIT, NO_RESPONSE

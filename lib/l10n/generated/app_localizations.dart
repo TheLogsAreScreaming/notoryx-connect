@@ -828,6 +828,12 @@ abstract class AppLocalizations {
   /// **'Wait until their radio shows up in Nodes again so your radio learns their key, then send again.'**
   String get whyTipKey;
 
+  /// No description provided for @whyTipKeyChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Radios keep an old key until that node is removed from their list. Remove each other on both radios (the Meshtastic app can do this), wait until you both show up again, then send again.'**
+  String get whyTipKeyChanged;
+
   /// No description provided for @whyTipTheirKey.
   ///
   /// In en, this message translates to:
@@ -1013,6 +1019,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy text'**
   String get chatsCopyText;
+
+  /// No description provided for @chatsExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export chat (CSV)'**
+  String get chatsExport;
+
+  /// No description provided for @chatsExportEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages to export yet.'**
+  String get chatsExportEmpty;
 
   /// No description provided for @chatsCopied.
   ///
@@ -14026,7 +14044,7 @@ abstract class AppLocalizations {
   /// No description provided for @deliveryWhyKeyMismatch.
   ///
   /// In en, this message translates to:
-  /// **'Their radio couldn\'t decrypt it, so one of you may have a new key. Request node info on both radios.'**
+  /// **'Their radio couldn\'t decrypt it, so one of you may have a new key. Remove each other from both radios\' node lists, then send again.'**
   String get deliveryWhyKeyMismatch;
 
   /// No description provided for @deliveryWhyNoRoute.
