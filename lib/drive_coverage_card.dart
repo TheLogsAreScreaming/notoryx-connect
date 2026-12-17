@@ -256,6 +256,45 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
                       label: Text(l.drvCovUploadAll(unsent)),
                     ),
                   ),
+                if (upload.waitingToRetry case final waiting
+                    when waiting.isNotEmpty)
+                  Padding(
+                    key: const ValueKey('coverage-retry'),
+                    padding: const EdgeInsets.only(top: NxSpace.xs),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            l.drvCovRetryWaiting(
+                              waiting.length,
+                              upload.retryAt == null
+                                  ? '—'
+                                  : MaterialLocalizations.of(
+                                      context,
+                                    ).formatTimeOfDay(
+                                      TimeOfDay.fromDateTime(
+                                        upload.retryAt!.toLocal(),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton.icon(
+                              key: const ValueKey('coverage-retry-now'),
+                              onPressed: upload.busy
+                                  ? null
+                                  : () => unawaited(upload.retryNow()),
+                              icon: const Icon(Icons.refresh),
+                              label: Text(l.drvCovRetryNow),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 SwitchListTile(
                   key: const ValueKey('coverage-auto'),
                   contentPadding: EdgeInsets.zero,
@@ -285,7 +324,10 @@ class _DriveCoverageCardState extends State<DriveCoverageCard> {
                   padding: const EdgeInsets.only(top: NxSpace.xs),
                   child: Semantics(
                     liveRegion: true,
-                    child: Text(message, key: const ValueKey('coverage-message')),
+                    child: Text(
+                      message,
+                      key: const ValueKey('coverage-message'),
+                    ),
                   ),
                 ),
               const SizedBox(height: NxSpace.xs),

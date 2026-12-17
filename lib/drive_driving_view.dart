@@ -164,6 +164,7 @@ class _DrivingViewState extends State<DrivingView> {
             _stat(context, l.drvStatReadings, '${s.readings}'),
             _stat(context, l.drvStatNodes, '${s.nodes}'),
             _stat(context, l.drvStatNew, '${s.newNodes}'),
+            _stat(context, l.drvStatNewGround, '${s.newSquares}'),
             _stat(
               context,
               l.drvStatBestSnr,

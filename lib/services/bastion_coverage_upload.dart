@@ -11,6 +11,7 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:h3_flutter/h3_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -98,10 +99,13 @@ class MemoryCoverageKeyVault implements CoverageKeyVault {
 class H3CoverageCells {
   H3? _h3;
 
-  String cellOf(double latitude, double longitude) => (_h3 ??=
-          const H3Factory().load())
-      .geoToCell(GeoCoord(lat: latitude, lon: longitude), coverageResolution)
-      .toRadixString(16);
+  String cellOf(double latitude, double longitude) =>
+      (_h3 ??= const H3Factory().load())
+          .geoToCell(
+            GeoCoord(lat: latitude, lon: longitude),
+            coverageResolution,
+          )
+          .toRadixString(16);
 }
 
 /// Why nothing was sent, or how an upload went wrong.
@@ -171,6 +175,9 @@ class CoverageBatchResult {
   final int stored;
 }
 
+/// Starts a one-shot timer. Swapped out in tests.
+typedef CoverageTimer = Timer Function(Duration delay, void Function() run);
+
 /// A drive that ended and was sent on its own.
 typedef CoverageAutoUpload = ({int trip, CoverageUploadResult result});
 
@@ -206,7 +213,9 @@ class BastionCoverageUpload extends ChangeNotifier {
     DateTime Function()? clock,
     Random? random,
     Uri? server,
+    CoverageTimer? timer,
   }) : _log = log,
+       _timer = timer ?? Timer.new,
        _vault = vault ?? const SecureCoverageKeyVault(),
        _transport = transport ?? _ioTransport,
        _cellOf = cellOf ?? H3CoverageCells().cellOf,
@@ -220,6 +229,17 @@ class BastionCoverageUpload extends ChangeNotifier {
   static const mapperNameKey = 'bastion.coverage.mapper_name';
   static const uploadsKey = 'bastion.coverage.uploads';
   static const autoUploadKey = 'bastion.coverage.auto_upload';
+  static const retryKey = 'bastion.coverage.retry';
+
+  /// Waits between tries for drives that couldn't be sent because the map
+  /// couldn't be reached. The last one repeats.
+  static const retryDelays = [
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+    Duration(minutes: 15),
+    Duration(minutes: 30),
+    Duration(hours: 1),
+  ];
 
   /// The map keeps at most this many characters of a mapper name.
   static const mapperNameLength = 32;
@@ -231,6 +251,7 @@ class BastionCoverageUpload extends ChangeNotifier {
   final DateTime Function() _clock;
   final Random _random;
   final Uri _server;
+  final CoverageTimer _timer;
 
   BastionDriveLog get _drives => _log ?? BastionDriveLog.instance;
 
@@ -240,6 +261,22 @@ class BastionCoverageUpload extends ChangeNotifier {
   final _uploads = <int, CoverageUploadRecord>{};
   SimpleKeyPair? _keys;
   bool _busy = false;
+  final _retry = <int>{};
+  Timer? _retryTimer;
+  int _attempt = 0;
+  bool _retrying = false;
+  DateTime? _retryAt;
+  AppLifecycleListener? _lifecycle;
+
+  /// Drives that couldn't be sent because the map couldn't be reached.
+  /// They go by themselves once it can be, without asking again.
+  List<int> get waitingToRetry => [
+    for (final t in _drives.trips)
+      if (_retry.contains(t.id)) t.id,
+  ];
+
+  /// When the next try is due, or null when nothing waits.
+  DateTime? get retryAt => _retryAt;
 
   /// Whether the user switched sharing on. Off until they do.
   bool get enabled => _enabled;
@@ -283,18 +320,109 @@ class BastionCoverageUpload extends ChangeNotifier {
   int? _open;
   bool _watching = false;
 
-  /// Starts noticing when a drive ends, to send it or ask about it.
-  void watchDrives() {
+  /// Starts noticing when a drive ends, to send it or ask about it, and
+  /// tries waiting drives again when the app comes back to the front.
+  void watchDrives({bool lifecycle = true}) {
     if (_watching) return;
     _watching = true;
     _open = _drives.current?.id;
     _drives.addListener(_onDrives);
+    if (lifecycle) {
+      _lifecycle = AppLifecycleListener(
+        onResume: () {
+          if (_retry.isNotEmpty) unawaited(retryNow());
+        },
+      );
+    }
   }
 
   @override
   void dispose() {
     if (_watching) _drives.removeListener(_onDrives);
+    _lifecycle?.dispose();
+    _retryTimer?.cancel();
     super.dispose();
+  }
+
+  /// Remembers [trip] to send again later, and sets the next try.
+  Future<void> _queueRetry(int trip) async {
+    if (!_retry.add(trip)) {
+      _scheduleRetry();
+      return;
+    }
+    await _saveRetry();
+    _scheduleRetry();
+    notifyListeners();
+  }
+
+  Future<void> _dropRetry(int trip) async {
+    if (!_retry.remove(trip)) return;
+    await _saveRetry();
+    if (_retry.isEmpty) {
+      _retryTimer?.cancel();
+      _retryTimer = null;
+      _retryAt = null;
+      _attempt = 0;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _saveRetry() => SharedPreferencesAsync().setString(
+    retryKey,
+    jsonEncode((_retry.toList()..sort())),
+  );
+
+  void _scheduleRetry() {
+    _retryTimer?.cancel();
+    if (_retry.isEmpty || !_enabled) {
+      _retryTimer = null;
+      _retryAt = null;
+      return;
+    }
+    final delay = retryDelays[_attempt.clamp(0, retryDelays.length - 1)];
+    _attempt++;
+    _retryAt = _clock().add(delay);
+    _retryTimer = _timer(delay, () => unawaited(retryNow()));
+  }
+
+  /// Tries every waiting drive now, oldest first. Stops at the first one
+  /// the map can't be reached for, and sets the next try. A drive the map
+  /// refuses is dropped from the list: trying again won't help.
+  Future<void> retryNow() async {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    if (!_enabled) return;
+    if (_busy) {
+      // Another send is running; come back later rather than overlap it.
+      _scheduleRetry();
+      return;
+    }
+    for (final trip in waitingToRetry) {
+      final CoverageUploadResult result;
+      _retrying = true;
+      try {
+        result = await uploadTrip(trip);
+      } catch (_) {
+        await _dropRetry(trip);
+        continue;
+      } finally {
+        _retrying = false;
+      }
+      if (result.problem == CoverageUploadProblem.offline) {
+        _scheduleRetry();
+        notifyListeners();
+        return;
+      }
+      if (result.problem == null) {
+        _lastAuto = (trip: trip, result: result);
+      }
+      await _dropRetry(trip);
+    }
+    // Drives that no longer exist are forgotten too.
+    final gone = _retry.difference(waitingToRetry.toSet());
+    for (final trip in gone) {
+      await _dropRetry(trip);
+    }
   }
 
   void _onDrives() {
@@ -319,7 +447,8 @@ class BastionCoverageUpload extends ChangeNotifier {
 
   Future<void> _sendEnded(int trip) async {
     try {
-      _lastAuto = (trip: trip, result: await uploadTrip(trip));
+      final result = await uploadTrip(trip);
+      _lastAuto = (trip: trip, result: result);
     } catch (_) {
       _lastAuto = (
         trip: trip,
@@ -349,6 +478,15 @@ class BastionCoverageUpload extends ChangeNotifier {
     } on FormatException {
       // A damaged list only loses the "sent" marks.
     }
+    _retry.clear();
+    try {
+      final waiting = jsonDecode(await prefs.getString(retryKey) ?? '[]');
+      if (waiting is List) _retry.addAll(waiting.whereType<int>());
+    } on FormatException {
+      // A damaged list only loses the drives waiting to go again.
+    }
+    _attempt = 0;
+    _scheduleRetry();
     notifyListeners();
   }
 
@@ -356,6 +494,8 @@ class BastionCoverageUpload extends ChangeNotifier {
     _enabled = on;
     if (!on) _pending = null;
     await SharedPreferencesAsync().setBool(enabledKey, on);
+    _attempt = 0;
+    _scheduleRetry();
     notifyListeners();
   }
 
@@ -366,7 +506,9 @@ class BastionCoverageUpload extends ChangeNotifier {
   }
 
   Future<void> setMapperName(String name) async {
-    final clean = name.replaceAll(RegExp(r'[\u0000-\u001f\u007f<>]'), '').trim();
+    final clean = name
+        .replaceAll(RegExp(r'[\u0000-\u001f\u007f<>]'), '')
+        .trim();
     _mapperName = String.fromCharCodes(clean.runes.take(mapperNameLength));
     await SharedPreferencesAsync().setString(mapperNameKey, _mapperName);
     notifyListeners();
@@ -374,7 +516,9 @@ class BastionCoverageUpload extends ChangeNotifier {
 
   Future<void> _saveUploads() => SharedPreferencesAsync().setString(
     uploadsKey,
-    jsonEncode({for (final e in _uploads.entries) '${e.key}': e.value.toJson()}),
+    jsonEncode({
+      for (final e in _uploads.entries) '${e.key}': e.value.toJson(),
+    }),
   );
 
   /// The phone's coverage key, made on first use. It is used only for
@@ -442,6 +586,8 @@ class BastionCoverageUpload extends ChangeNotifier {
         try {
           res = await _transport(_endpoint('/v1/reports'), request);
         } on Exception {
+          // Asked for, so it goes by itself once the map can be reached.
+          if (!_retrying) await _queueRetry(trip);
           return CoverageUploadResult(
             problem: CoverageUploadProblem.offline,
             stored: stored,
@@ -470,6 +616,16 @@ class BastionCoverageUpload extends ChangeNotifier {
       }
       _uploads[trip] = CoverageUploadRecord(time: _clock(), stored: stored);
       await _saveUploads();
+      if (_retry.contains(trip)) {
+        _retry.remove(trip);
+        await _saveRetry();
+        if (_retry.isEmpty) {
+          _retryTimer?.cancel();
+          _retryTimer = null;
+          _retryAt = null;
+          _attempt = 0;
+        }
+      }
       return CoverageUploadResult(
         stored: stored,
         rejected: rejected,
@@ -535,6 +691,9 @@ class BastionCoverageUpload extends ChangeNotifier {
       final erased = _decode(res.body)['erased'];
       _uploads.clear();
       await _saveUploads();
+      _retry.clear();
+      await _saveRetry();
+      _scheduleRetry();
       return erased is int ? erased : 0;
     } finally {
       _busy = false;

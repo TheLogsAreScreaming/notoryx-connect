@@ -152,6 +152,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining("Couldn't reach the map"), findsOneWidget);
     expect(find.textContaining('Last uploaded'), findsNothing);
+    // The drive waits to go again by itself.
+    expect(find.byKey(const ValueKey('coverage-retry')), findsOneWidget);
+    expect(u.waitingToRetry, [trip.id]);
+    expect(find.textContaining('Waiting to upload: 1'), findsOneWidget);
+    u.dispose();
   });
 
   testWidgets('a drive with nothing to send has its upload button off', (tester) async {

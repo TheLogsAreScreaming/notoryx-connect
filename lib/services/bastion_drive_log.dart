@@ -259,6 +259,101 @@ class DrivePoint {
   );
 }
 
+/// What kind of test a [DriveTest] was.
+enum DriveTestKind {
+  /// A small broadcast that a nearby node must pass on: proves this radio
+  /// reached the mesh from that spot.
+  transmit,
+
+  /// A direct packet to one node that must answer.
+  check,
+}
+
+/// How a [DriveTest] ended.
+enum DriveTestOutcome {
+  /// Heard: a node passed the broadcast on, or the node answered straight
+  /// back.
+  heard,
+
+  /// The node answered, but through another node.
+  relayed,
+
+  /// Nothing came back.
+  notHeard,
+}
+
+/// One test sent during a drive, at the phone's position.
+@immutable
+class DriveTest {
+  const DriveTest({
+    required this.trip,
+    required this.time,
+    required this.latitude,
+    required this.longitude,
+    required this.kind,
+    required this.outcome,
+    this.node,
+    this.snr,
+  });
+
+  final int trip;
+  final DateTime time;
+  final double latitude;
+  final double longitude;
+  final DriveTestKind kind;
+  final DriveTestOutcome outcome;
+
+  /// The node a check went to; null for a transmit test.
+  final int? node;
+
+  /// Signal of the answer, when there was one.
+  final double? snr;
+
+  /// Whether something heard this test.
+  bool get reached => outcome != DriveTestOutcome.notHeard;
+
+  Map<String, Object?> toRow() => {
+    'trip': trip,
+    'ts': time.toUtc().toIso8601String(),
+    'lat': latitude,
+    'lon': longitude,
+    'kind': kind.name,
+    'outcome': outcome.name,
+    'node': node,
+    'snr': snr,
+  };
+
+  /// Reads a row or a drive file entry. Throws [FormatException] when a
+  /// field is missing or unknown.
+  static DriveTest fromRow(Map<String, Object?> r) {
+    final kind = DriveTestKind.values.asNameMap()[r['kind']];
+    final outcome = DriveTestOutcome.values.asNameMap()[r['outcome']];
+    final time = r['ts'] is String
+        ? DateTime.tryParse(r['ts']! as String)
+        : null;
+    final lat = r['lat'], lon = r['lon'], trip = r['trip'];
+    if (kind == null ||
+        outcome == null ||
+        time == null ||
+        lat is! num ||
+        lon is! num ||
+        trip is! int)
+      throw const FormatException('A test result is damaged.');
+    final snr = r['snr'];
+    final node = r['node'];
+    return DriveTest(
+      trip: trip,
+      time: time.toUtc(),
+      latitude: lat.toDouble(),
+      longitude: lon.toDouble(),
+      kind: kind,
+      outcome: outcome,
+      node: node is int ? node : null,
+      snr: snr is num && snr.isFinite ? snr.toDouble() : null,
+    );
+  }
+}
+
 /// When to say a node was heard for the first time.
 enum NewNodeAlert {
   /// Never (the default).
@@ -292,6 +387,7 @@ class DriveSummary {
     required this.directNodes,
     required this.newNodes,
     required this.squares,
+    this.newSquares = 0,
     this.bestSnr,
   });
 
@@ -312,6 +408,10 @@ class DriveSummary {
 
   /// 300 m squares with a direct reading.
   final int squares;
+
+  /// 300 m squares with a direct reading on this drive and on no earlier
+  /// one: new ground.
+  final int newSquares;
   final double? bestSnr;
 }
 
@@ -332,6 +432,8 @@ abstract interface class DriveLogStore {
   Future<void> addPoint(DrivePoint point);
   Future<void> addPoints(List<DrivePoint> points);
   Future<void> renameTrip(int id, String name);
+  Future<List<DriveTest>> tests();
+  Future<void> addTests(List<DriveTest> tests);
 }
 
 /// Kept in memory only: tests, and phones where the database won't open.
@@ -339,6 +441,7 @@ class MemoryDriveLogStore implements DriveLogStore {
   final _trips = <DriveTrip>[];
   final _samples = <DriveSample>[];
   final _points = <DrivePoint>[];
+  final _tests = <DriveTest>[];
   var _next = 1;
 
   @override
@@ -380,7 +483,13 @@ class MemoryDriveLogStore implements DriveLogStore {
     _trips.removeWhere((t) => t.id == id);
     _samples.removeWhere((s) => s.trip == id);
     _points.removeWhere((p) => p.trip == id);
+    _tests.removeWhere((t) => t.trip == id);
   }
+
+  @override
+  Future<List<DriveTest>> tests() async => List.of(_tests);
+  @override
+  Future<void> addTests(List<DriveTest> tests) async => _tests.addAll(tests);
 
   @override
   Future<List<DrivePoint>> points() async => List.of(_points);
@@ -405,7 +514,7 @@ class SqliteDriveLogStore implements DriveLogStore {
   /// The open database, for the soundness check on open.
   Database get database => _db;
 
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
 
   static Future<SqliteDriveLogStore> open(
     DatabaseFactory factory,
@@ -430,6 +539,7 @@ class SqliteDriveLogStore implements DriveLogStore {
           );
           await db.execute('CREATE INDEX samples_trip ON samples (trip, ts)');
           await _createPoints(db);
+          await _createTests(db);
         },
         onUpgrade: (db, from, _) async {
           if (from < 2) await _createPoints(db);
@@ -443,6 +553,7 @@ class SqliteDriveLogStore implements DriveLogStore {
               await db.execute('ALTER TABLE trips ADD COLUMN $column');
             }
           }
+          if (from < 4) await _createTests(db);
         },
       ),
     );
@@ -456,6 +567,16 @@ class SqliteDriveLogStore implements DriveLogStore {
       'lat REAL NOT NULL, lon REAL NOT NULL)',
     );
     await db.execute('CREATE INDEX points_trip ON points (trip, ts)');
+  }
+
+  static Future<void> _createTests(Database db) async {
+    await db.execute(
+      'CREATE TABLE tests (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+      'trip INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE, ts TEXT NOT NULL, '
+      'lat REAL NOT NULL, lon REAL NOT NULL, kind TEXT NOT NULL, outcome TEXT NOT NULL, '
+      'node INTEGER, snr REAL)',
+    );
+    await db.execute('CREATE INDEX tests_trip ON tests (trip, ts)');
   }
 
   Future<void> close() => _db.close();
@@ -502,6 +623,7 @@ class SqliteDriveLogStore implements DriveLogStore {
   Future<void> deleteTrip(int id) => _db.transaction((txn) async {
     await txn.delete('samples', where: 'trip = ?', whereArgs: [id]);
     await txn.delete('points', where: 'trip = ?', whereArgs: [id]);
+    await txn.delete('tests', where: 'trip = ?', whereArgs: [id]);
     await txn.delete('trips', where: 'id = ?', whereArgs: [id]);
   });
   @override
@@ -524,6 +646,19 @@ class SqliteDriveLogStore implements DriveLogStore {
   @override
   Future<void> renameTrip(int id, String name) =>
       _db.update('trips', {'name': name}, where: 'id = ?', whereArgs: [id]);
+  @override
+  Future<List<DriveTest>> tests() async => [
+    for (final r in await _db.query('tests', orderBy: 'id'))
+      DriveTest.fromRow(r),
+  ];
+  @override
+  Future<void> addTests(List<DriveTest> tests) => _db.transaction((txn) async {
+    final batch = txn.batch();
+    for (final t in tests) {
+      batch.insert('tests', t.toRow());
+    }
+    await batch.commit(noResult: true);
+  });
 }
 
 /// Drive recording: every RF packet the radio hears while a drive runs is
@@ -572,6 +707,7 @@ class BastionDriveLog extends ChangeNotifier {
   final _trips = <DriveTrip>[];
   final _samples = <DriveSample>[];
   final _points = <DrivePoint>[];
+  final _tests = <DriveTest>[];
   final _lastLogged = <(int, int, int), DateTime>{};
   final _tripNodes = <int>{};
   final _earlierNodes = <int>{};
@@ -604,6 +740,48 @@ class BastionDriveLog extends ChangeNotifier {
   /// Trail points of [trip].
   Iterable<DrivePoint> pointsOf(int trip) =>
       _points.where((p) => p.trip == trip);
+
+  /// Every saved test, oldest first.
+  List<DriveTest> get tests => List.unmodifiable(_tests);
+
+  /// Tests of [trip], or of every trip.
+  Iterable<DriveTest> testsOf({int? trip}) =>
+      trip == null ? _tests : _tests.where((t) => t.trip == trip);
+
+  /// Saves a test sent from the open drive. Does nothing when no drive is
+  /// open. A test that can't be saved is dropped: it is not worth
+  /// stopping the drive for.
+  Future<bool> recordTest({
+    required DateTime time,
+    required double latitude,
+    required double longitude,
+    required DriveTestKind kind,
+    required DriveTestOutcome outcome,
+    int? node,
+    double? snr,
+  }) async {
+    final trip = current;
+    if (trip == null || error != null) return false;
+    final test = DriveTest(
+      trip: trip.id,
+      time: time.toUtc(),
+      latitude: latitude,
+      longitude: longitude,
+      kind: kind,
+      outcome: outcome,
+      node: node,
+      snr: snr,
+    );
+    try {
+      await _store.addTests([test]);
+    } catch (e) {
+      debugPrint('Drive test not saved: $e');
+      return false;
+    }
+    _tests.add(test);
+    notifyListeners();
+    return true;
+  }
 
   /// When to say a node was heard for the first time.
   NewNodeAlert get newNodeAlert => _alert;
@@ -654,6 +832,7 @@ class BastionDriveLog extends ChangeNotifier {
     _trips.clear();
     _samples.clear();
     _points.clear();
+    _tests.clear();
     _lastLogged.clear();
     _tripNodes.clear();
     _earlierNodes.clear();
@@ -704,6 +883,9 @@ class BastionDriveLog extends ChangeNotifier {
       _points
         ..clear()
         ..addAll(await _store.points());
+      _tests
+        ..clear()
+        ..addAll(await _store.tests());
       _alert =
           NewNodeAlert.values.asNameMap()[await SharedPreferencesAsync()
               .getString(_alertPref)] ??
@@ -903,6 +1085,7 @@ class BastionDriveLog extends ChangeNotifier {
     _trips.removeWhere((t) => t.id == id);
     _samples.removeWhere((s) => s.trip == id);
     _points.removeWhere((p) => p.trip == id);
+    _tests.removeWhere((t) => t.trip == id);
     notifyListeners();
   }
 
@@ -925,6 +1108,7 @@ class BastionDriveLog extends ChangeNotifier {
     DateTime? ended,
     required List<DrivePoint> points,
     required List<DriveSample> samples,
+    List<DriveTest> tests = const [],
     DriveRadioSettings? settings,
   }) async {
     if (error != null) throw StateError(error!);
@@ -948,10 +1132,14 @@ class BastionDriveLog extends ChangeNotifier {
           longitude: p.longitude,
         ),
     ];
+    final checks = [
+      for (final t in tests) DriveTest.fromRow({...t.toRow(), 'trip': id}),
+    ];
     try {
       await _store.endTrip(id, end.toUtc());
       await _store.addSamples(moved);
       await _store.addPoints(trail);
+      if (checks.isNotEmpty) await _store.addTests(checks);
     } catch (_) {
       await _store.deleteTrip(id);
       rethrow;
@@ -966,6 +1154,7 @@ class BastionDriveLog extends ChangeNotifier {
     _trips.add(trip);
     _samples.addAll(moved);
     _points.addAll(trail);
+    _tests.addAll(checks);
     await _enforceLimits();
     notifyListeners();
     return trip;
@@ -1051,6 +1240,16 @@ class BastionDriveLog extends ChangeNotifier {
         if (s.hops != HopClass.relayed && s.snr != null)
           squareOf(s.latitude, s.longitude, 300),
     };
+    final earlier = t == null
+        ? const <(int, int)>{}
+        : {
+            for (final s in _samples)
+              if (s.trip != trip &&
+                  s.time.isBefore(t.started) &&
+                  s.hops != HopClass.relayed &&
+                  s.snr != null)
+                squareOf(s.latitude, s.longitude, 300),
+          };
     final snrs = [
       for (final s in samples)
         if (s.snr case final v?) v,
@@ -1068,6 +1267,7 @@ class BastionDriveLog extends ChangeNotifier {
       }.length,
       newNodes: nodes.difference(before).length,
       squares: squares.length,
+      newSquares: squares.difference(earlier).length,
       bestSnr: snrs.isEmpty ? null : snrs.reduce(math.max),
     );
   }
@@ -1170,6 +1370,7 @@ class BastionDriveLog extends ChangeNotifier {
       _trips.remove(oldest);
       _samples.removeWhere((s) => s.trip == oldest.id);
       _points.removeWhere((p) => p.trip == oldest.id);
+      _tests.removeWhere((t) => t.trip == oldest.id);
     }
   }
 
