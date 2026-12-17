@@ -24,12 +24,16 @@ class DriveExport {
     required this.trip,
     required this.points,
     required this.samples,
+    this.tests = const [],
     this.trimmedMeters = 0,
   });
 
   final DriveTrip trip;
   final List<DrivePoint> points;
   final List<DriveSample> samples;
+
+  /// Transmit tests and checks sent on the drive.
+  final List<DriveTest> tests;
 
   /// How far around the start and end was left out, 0 for none.
   final double trimmedMeters;
@@ -45,8 +49,14 @@ class DriveExport {
     trip = log.trips.where((t) => t.id == trip.id).firstOrNull ?? trip;
     final points = log.pointsOf(trip.id).toList();
     final samples = log.samplesOf(trip: trip.id).toList();
+    final tests = log.testsOf(trip: trip.id).toList();
     if (trimMeters <= 0)
-      return DriveExport(trip: trip, points: points, samples: samples);
+      return DriveExport(
+        trip: trip,
+        points: points,
+        samples: samples,
+        tests: tests,
+      );
     final ends = [
       if (points.isNotEmpty)
         ...[points.first, points.last].map((p) => (p.latitude, p.longitude))
@@ -65,6 +75,10 @@ class DriveExport {
       samples: [
         for (final s in samples)
           if (!near(s.latitude, s.longitude)) s,
+      ],
+      tests: [
+        for (final t in tests)
+          if (!near(t.latitude, t.longitude)) t,
       ],
       trimmedMeters: trimMeters,
     );
@@ -247,6 +261,22 @@ class DriveExport {
             'band': c.band.name,
           },
         },
+      for (final t in tests)
+        {
+          'type': 'Feature',
+          'geometry': {
+            'type': 'Point',
+            'coordinates': [t.longitude, t.latitude],
+          },
+          'properties': {
+            'kind': 'test',
+            'time': t.time.toUtc().toIso8601String(),
+            'test': t.kind.name,
+            'outcome': t.outcome.name,
+            if (t.node case final n?) 'node': nodeId(n),
+            if (t.snr case final snr?) 'snr': snr,
+          },
+        },
       if (points.length >= 2)
         {
           'type': 'Feature',
@@ -290,6 +320,14 @@ class DriveExport {
                 if (e.key != 'trip' && e.value != null) e.key: e.value,
             },
         ],
+        if (tests.isNotEmpty)
+          'tests': [
+            for (final t in tests)
+              {
+                for (final e in t.toRow().entries)
+                  if (e.key != 'trip' && e.value != null) e.key: e.value,
+              },
+          ],
       });
 
   static String nodeId(int num) => '!${num.toRadixString(16).padLeft(8, '0')}';
@@ -320,6 +358,7 @@ class DriveFile {
     this.ended,
     required this.points,
     required this.samples,
+    this.tests = const [],
     this.settings,
   });
 
@@ -336,6 +375,9 @@ class DriveFile {
   /// Trip id 0: the real id is given when the drive is saved.
   final List<DrivePoint> points;
   final List<DriveSample> samples;
+
+  /// Transmit tests and checks. Files from before they were kept have none.
+  final List<DriveTest> tests;
 
   /// Reads a drive file. Throws [FormatException] for anything that isn't
   /// a valid drive file this app understands, including one from a newer
@@ -399,12 +441,25 @@ class DriveFile {
         throw const FormatException('A reading is damaged.');
       samples.add(sample);
     }
+    final rawTests = json['tests'] ?? const [];
+    if (rawTests is! List || rawTests.length > BastionDriveLog.maxSamples)
+      throw const FormatException('The drive file is damaged.');
+    final tests = <DriveTest>[];
+    for (final t in rawTests) {
+      if (t is! Map) throw const FormatException('A test result is damaged.');
+      final test = DriveTest.fromRow(
+        Map<String, Object?>.from(t)..['trip'] = 0,
+      );
+      _checkPosition(test.latitude, test.longitude);
+      tests.add(test);
+    }
     return DriveFile(
       name: name.trim(),
       started: started,
       ended: ended,
       points: points,
       samples: samples,
+      tests: tests,
       settings: DriveRadioSettings.fromJson(trip['settings']),
     );
   }

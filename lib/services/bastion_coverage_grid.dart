@@ -39,11 +39,12 @@ class CoverageCell {
   CoverageBand get band => meanSnr >= BastionCoverageGrid.strongSnr
       ? CoverageBand.strong
       : meanSnr >= BastionCoverageGrid.fairSnr
-          ? CoverageBand.fair
-          : CoverageBand.weak;
+      ? CoverageBand.fair
+      : CoverageBand.weak;
 
   /// 0 to 1: how many readings back this square up.
-  double get density => (readings / BastionCoverageGrid.fullDensity).clamp(0.0, 1.0);
+  double get density =>
+      (readings / BastionCoverageGrid.fullDensity).clamp(0.0, 1.0);
 }
 
 /// Groups drive samples into squares of a fixed size in metres.
@@ -72,7 +73,11 @@ abstract final class BastionCoverageGrid {
       final snr = s.snr;
       if (snr == null || !snr.isFinite || !classes.contains(s.hops)) continue;
       if (trips != null && !trips.contains(s.trip)) continue;
-      final key = BastionDriveLog.squareOf(s.latitude, s.longitude, size.meters);
+      final key = BastionDriveLog.squareOf(
+        s.latitude,
+        s.longitude,
+        size.meters,
+      );
       final (count, total) = sums[key] ?? (0, 0.0);
       sums[key] = (count + 1, total + snr);
       final seen = newest[key];
@@ -81,7 +86,11 @@ abstract final class BastionCoverageGrid {
     return [
       for (final e in sums.entries)
         () {
-          final b = BastionDriveLog.squareBounds(e.key.$1, e.key.$2, size.meters);
+          final b = BastionDriveLog.squareBounds(
+            e.key.$1,
+            e.key.$2,
+            size.meters,
+          );
           return CoverageCell(
             south: b.south,
             north: b.north,
@@ -90,6 +99,83 @@ abstract final class BastionCoverageGrid {
             readings: e.value.$1,
             meanSnr: e.value.$2 / e.value.$1,
             latest: newest[e.key],
+          );
+        }(),
+    ];
+  }
+}
+
+/// One square where transmit tests or checks were sent.
+class TestCell {
+  const TestCell({
+    required this.south,
+    required this.west,
+    required this.north,
+    required this.east,
+    required this.reached,
+    required this.missed,
+    required this.latestReached,
+    required this.latest,
+  });
+  final double south;
+  final double west;
+  final double north;
+  final double east;
+
+  /// Tests something heard.
+  final int reached;
+
+  /// Tests nothing heard.
+  final int missed;
+
+  /// Whether the newest test here was heard. The newest result decides,
+  /// so a spot that improves (or gets worse) shows it.
+  final bool latestReached;
+  final DateTime latest;
+
+  double get centreLatitude => (south + north) / 2;
+  double get centreLongitude => (west + east) / 2;
+}
+
+/// Groups test results into squares.
+abstract final class BastionTestGrid {
+  /// Builds squares from [tests], only those trips when [trips] is given.
+  static List<TestCell> build(
+    Iterable<DriveTest> tests, {
+    CoverageSquare size = CoverageSquare.m300,
+    Set<int>? trips,
+  }) {
+    final groups = <(int, int), List<DriveTest>>{};
+    for (final t in tests) {
+      if (trips != null && !trips.contains(t.trip)) continue;
+      groups
+          .putIfAbsent(
+            BastionDriveLog.squareOf(t.latitude, t.longitude, size.meters),
+            () => [],
+          )
+          .add(t);
+    }
+    return [
+      for (final e in groups.entries)
+        () {
+          final b = BastionDriveLog.squareBounds(
+            e.key.$1,
+            e.key.$2,
+            size.meters,
+          );
+          final newest = e.value.reduce(
+            (a, b) => b.time.isAfter(a.time) ? b : a,
+          );
+          final reached = e.value.where((t) => t.reached).length;
+          return TestCell(
+            south: b.south,
+            north: b.north,
+            west: b.west,
+            east: b.east,
+            reached: reached,
+            missed: e.value.length - reached,
+            latestReached: newest.reached,
+            latest: newest.time,
           );
         }(),
     ];

@@ -32,6 +32,7 @@ import 'bastion_message_alerts.dart';
 import 'bastion_phone_position.dart';
 import 'bastion_field_alerts.dart';
 import 'bastion_drive_check.dart';
+import 'bastion_drive_tx_test.dart';
 import 'bastion_drive_log.dart';
 import 'bastion_filters.dart';
 import 'bastion_settings_evidence.dart';
@@ -899,6 +900,14 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       await session.send(frame);
     };
 
+  /// The optional transmit test during drives (off by default).
+  late final BastionDriveTxTest txTest = BastionDriveTxTest(log: BastionDriveLog.instance)
+    ..send = (frame) async {
+      final session = _session;
+      if (session == null || !isReady) throw StateError('Radio must be connected and ready.');
+      await session.send(frame);
+    };
+
   /// The phone's latest position while a drive records.
   PhoneFix? get coverageFix => _coverageFix;
   bool get recordingCoverage => BastionDriveLog.instance.recording;
@@ -915,6 +924,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     final log = BastionDriveLog.instance;
     if (!log.recording) return;
     driveCheck.reset();
+    txTest.reset();
     log.pause();
     notifyListeners();
     unawaited(
@@ -992,6 +1002,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _coverageLocation = null;
     _coverageFix = null;
     driveCheck.reset();
+    txTest.reset();
     coverageProblem = null;
     if (!enabled) {
       await BastionDriveLog.instance.stop();
@@ -1020,6 +1031,15 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
             unawaited(BastionDriveLog.instance.addFix(fix).then((_) {}, onError: (Object _) {}));
             unawaited(
               driveCheck
+                  .onFix(
+                    fix,
+                    now: DateTime.now(),
+                    channelUtilization: _deviceTelemetry[_localNodeNum]?.channelUtilization,
+                  )
+                  .then((_) {}, onError: (Object _) {}),
+            );
+            unawaited(
+              txTest
                   .onFix(
                     fix,
                     now: DateTime.now(),
@@ -1919,11 +1939,16 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         (_) => unawaited(_handleLinkLoss()),
       );
       _meshToolsSubscription = session.incomingEnvelopes.listen((bytes) {
-        if (recordingCoverage) {
+        // A one-off check can wait with no drive recording, so its answer
+        // must reach it either way.
+        if (recordingCoverage || driveCheck.waiting || txTest.waiting) {
           try {
             final envelope = pb.FromRadio.fromBuffer(bytes);
             if (envelope.hasPacket()) {
               driveCheck.onPacket(envelope.packet);
+              txTest.onPacket(envelope.packet);
+            }
+            if (envelope.hasPacket() && recordingCoverage) {
               unawaited(
                 BastionDriveLog.instance
                     .observe(envelope.packet, _coverageFix, DateTime.now())
@@ -3410,6 +3435,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     if (alerts is BastionLocalMessageAlerts) alerts.stopListeningForReplies();
     _disposed = true;
     driveCheck.dispose();
+    txTest.dispose();
     _lifecycle.dispose();
     unawaited(_bluetoothSubscription.cancel());
     _userDisconnected = true;

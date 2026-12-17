@@ -11,12 +11,16 @@ import 'package:share_plus/share_plus.dart';
 import 'drive_coverage_card.dart';
 import 'drive_driving_view.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'services/bastion_coverage_gaps.dart';
 import 'services/bastion_coverage_grid.dart';
 import 'services/bastion_coverage_upload.dart';
 import 'services/bastion_drive_check.dart';
 import 'services/bastion_drive_export.dart';
 import 'services/bastion_drive_log.dart';
+import 'services/bastion_drive_tx_test.dart';
+import 'services/bastion_geo.dart';
 import 'services/bastion_preferences.dart';
+import 'services/bastion_relay_stats.dart';
 import 'services/bastion_units.dart';
 import 'services/meshtastic_radio_coordinator.dart';
 import 'theme/notoryx_theme.dart';
@@ -33,7 +37,7 @@ typedef DrivePick = Future<String?> Function();
 
 /// Start and stop drives, watch coverage build up on a map, and look back
 /// at saved drives. Listening only: nothing is sent unless the optional
-/// check is turned on.
+/// transmit test or check is turned on.
 class DrivePage extends StatefulWidget {
   const DrivePage({
     super.key,
@@ -105,6 +109,8 @@ class _DrivePageState extends State<DrivePage> {
   Timer? _clock;
   CoverageSquare _size = CoverageSquare.m300;
   bool _relayed = false;
+  bool _showTests = true;
+  bool _showGaps = false;
   bool _follow = true;
   bool _busy = false;
   bool _mapReady = false;
@@ -319,6 +325,7 @@ class _DrivePageState extends State<DrivePage> {
           widget.radio,
           log,
           widget.radio.driveCheck,
+          widget.radio.txTest,
           BastionPreferences.instance,
         ]),
         builder: (context, _) {
@@ -350,8 +357,12 @@ class _DrivePageState extends State<DrivePage> {
                 _counters(context, shown, units),
                 if (shown.running) ...[
                   const SizedBox(height: NxSpace.sm),
+                  _txCard(context),
+                  const SizedBox(height: NxSpace.sm),
                   _checkCard(context),
                 ],
+                const SizedBox(height: NxSpace.sm),
+                _relayCard(context, shown),
                 if (!shown.running) ...[
                   const SizedBox(height: NxSpace.sm),
                   _exportCard(context, shown),
@@ -526,6 +537,12 @@ class _DrivePageState extends State<DrivePage> {
         if (_relayed) HopClass.relayed,
       },
     );
+    final tested = BastionTestGrid.build(
+      log.testsOf(trip: trip.id),
+      size: _size,
+    );
+    final reachedColour = status.strong(NxTone.success, theme.colorScheme);
+    final missedColour = status.strong(NxTone.danger, theme.colorScheme);
     final opacity = log.squareOpacity;
     final trail = [
       for (final p in log.pointsOf(trip.id)) LatLng(p.latitude, p.longitude),
@@ -536,6 +553,16 @@ class _DrivePageState extends State<DrivePage> {
             for (final s in log.samplesOf(trip: trip.id))
               LatLng(s.latitude, s.longitude),
           ];
+    // Worked out from every saved drive, around the latest position.
+    final gaps = _showGaps && spots.isNotEmpty
+        ? BastionCoverageGaps.find(
+            samples: log.samples,
+            tests: log.tests,
+            latitude: spots.last.latitude,
+            longitude: spots.last.longitude,
+            now: DateTime.now().toUtc(),
+          )
+        : const <CoverageGap>[];
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -559,93 +586,18 @@ class _DrivePageState extends State<DrivePage> {
               child: Text(l.drvMapEmpty),
             )
           else
-            SizedBox(
-              height: 300,
-              child: FlutterMap(
-                key: ValueKey('drive-map-${trip.id}'),
-                mapController: _map,
-                options: MapOptions(
-                  initialCenter: spots.last,
-                  initialZoom: 15,
-                  interactionOptions: const InteractionOptions(
-                    flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                  ),
-                  onMapReady: () => _mapReady = true,
-                ),
-                children: [
-                  if (widget.tiles)
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.bastionmesh.connect',
-                      tileBuilder: theme.brightness == Brightness.dark
-                          ? darkModeTileBuilder
-                          : null,
-                    ),
-                  PolygonLayer(
-                    polygons: [
-                      for (final c in cells)
-                        Polygon(
-                          points: [
-                            LatLng(c.south, c.west),
-                            LatLng(c.north, c.west),
-                            LatLng(c.north, c.east),
-                            LatLng(c.south, c.east),
-                          ],
-                          color: colour(c.band).withValues(
-                            alpha: (0.2 + 0.4 * c.density) * opacity,
-                          ),
-                          borderColor: colour(
-                            c.band,
-                          ).withValues(alpha: opacity),
-                          borderStrokeWidth: 1,
-                          label: c.meanSnr.toStringAsFixed(0),
-                          labelStyle: TextStyle(
-                            color: theme.colorScheme.onSurface,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (trail.length >= 2)
-                    PolylineLayer(
-                      polylines: [
-                        Polyline(
-                          points: trail,
-                          color: theme.colorScheme.primary,
-                          strokeWidth: 3,
-                        ),
-                      ],
-                    ),
-                  MarkerLayer(
-                    markers: [
-                      if (trip.running)
-                        for (final r in widget.radio.driveCheck.results)
-                          Marker(
-                            point: LatLng(r.latitude, r.longitude),
-                            width: 20,
-                            height: 20,
-                            child: Icon(
-                              _checkIcon(r.outcome),
-                              size: 20,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                      Marker(
-                        point: spots.last,
-                        width: 18,
-                        height: 18,
-                        child: Icon(
-                          Icons.navigation,
-                          size: 18,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            _mapView(
+              context,
+              trip,
+              cells: cells,
+              tested: tested,
+              gaps: gaps,
+              trail: trail,
+              spots: spots,
+              colour: colour,
+              reachedColour: reachedColour,
+              missedColour: missedColour,
+              opacity: opacity,
             ),
           if (spots.isNotEmpty)
             Padding(
@@ -720,6 +672,67 @@ class _DrivePageState extends State<DrivePage> {
               ],
             ),
           ),
+          if (tested.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: NxSpace.md),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  l.drvTestsSummary(
+                    tested.where((t) => t.latestReached).length,
+                    tested.where((t) => !t.latestReached).length,
+                  ),
+                  key: const ValueKey('drive-tests-summary'),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              NxSpace.md,
+              NxSpace.xs,
+              NxSpace.md,
+              0,
+            ),
+            child: Wrap(
+              spacing: NxSpace.xs,
+              runSpacing: NxSpace.xs,
+              children: [
+                FilterChip(
+                  key: const ValueKey('drive-show-tests'),
+                  label: Text(l.drvShowTests),
+                  selected: _showTests,
+                  onSelected: (v) => setState(() => _showTests = v),
+                ),
+                FilterChip(
+                  key: const ValueKey('drive-show-gaps'),
+                  label: Text(l.drvShowGaps),
+                  selected: _showGaps,
+                  onSelected: (v) => setState(() => _showGaps = v),
+                ),
+              ],
+            ),
+          ),
+          if (_showTests && tested.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: NxSpace.md),
+              child: Text(l.drvShowTestsSub, style: theme.textTheme.bodySmall),
+            ),
+          if (_showGaps)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: NxSpace.md),
+              child: Text(l.drvShowGapsSub, style: theme.textTheme.bodySmall),
+            ),
+          if (_showGaps && spots.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: NxSpace.md),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _gapText(gaps),
+                  key: const ValueKey('drive-gaps-text'),
+                ),
+              ),
+            ),
           SwitchListTile(
             key: const ValueKey('drive-show-relayed'),
             title: Text(l.drvShowRelayed),
@@ -743,6 +756,140 @@ class _DrivePageState extends State<DrivePage> {
     );
   }
 
+  /// The map itself: coverage squares, test squares, gaps, the trail and
+  /// the latest position.
+  Widget _mapView(
+    BuildContext context,
+    DriveTrip trip, {
+    required List<CoverageCell> cells,
+    required List<TestCell> tested,
+    required List<CoverageGap> gaps,
+    required List<LatLng> trail,
+    required List<LatLng> spots,
+    required Color Function(CoverageBand) colour,
+    required Color reachedColour,
+    required Color missedColour,
+    required double opacity,
+  }) {
+    final theme = Theme.of(context);
+    List<LatLng> box(double s, double w, double n, double e) => [
+      LatLng(s, w),
+      LatLng(n, w),
+      LatLng(n, e),
+      LatLng(s, e),
+    ];
+    return SizedBox(
+      height: 300,
+      child: FlutterMap(
+        key: ValueKey('drive-map-${trip.id}'),
+        mapController: _map,
+        options: MapOptions(
+          initialCenter: spots.last,
+          initialZoom: 15,
+          interactionOptions: const InteractionOptions(
+            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+          ),
+          onMapReady: () => _mapReady = true,
+        ),
+        children: [
+          if (widget.tiles)
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.bastionmesh.connect',
+              tileBuilder: theme.brightness == Brightness.dark
+                  ? darkModeTileBuilder
+                  : null,
+            ),
+          PolygonLayer(
+            polygons: [
+              for (final c in cells)
+                Polygon(
+                  points: box(c.south, c.west, c.north, c.east),
+                  color: colour(
+                    c.band,
+                  ).withValues(alpha: (0.2 + 0.4 * c.density) * opacity),
+                  borderColor: colour(c.band).withValues(alpha: opacity),
+                  borderStrokeWidth: 1,
+                  label: c.meanSnr.toStringAsFixed(0),
+                  labelStyle: TextStyle(
+                    color: theme.colorScheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+            ],
+          ),
+          if (gaps.isNotEmpty)
+            PolygonLayer(
+              key: const ValueKey('drive-gaps'),
+              polygons: [
+                for (final g in gaps)
+                  Polygon(
+                    points: box(g.south, g.west, g.north, g.east),
+                    borderColor: theme.colorScheme.onSurfaceVariant,
+                    borderStrokeWidth: 2,
+                    pattern: const StrokePattern.dotted(),
+                  ),
+              ],
+            ),
+          if (_showTests && tested.isNotEmpty)
+            PolygonLayer(
+              key: const ValueKey('drive-tests'),
+              polygons: [
+                // Solid when heard, dashed when not: the line style says
+                // it as well as the colour does.
+                for (final t in tested)
+                  Polygon(
+                    points: box(t.south, t.west, t.north, t.east),
+                    borderColor: t.latestReached ? reachedColour : missedColour,
+                    borderStrokeWidth: 3,
+                    pattern: t.latestReached
+                        ? const StrokePattern.solid()
+                        : StrokePattern.dashed(segments: const [8, 6]),
+                  ),
+              ],
+            ),
+          if (trail.length >= 2)
+            PolylineLayer(
+              polylines: [
+                Polyline(
+                  points: trail,
+                  color: theme.colorScheme.primary,
+                  strokeWidth: 3,
+                ),
+              ],
+            ),
+          MarkerLayer(
+            markers: [
+              if (_showTests)
+                for (final t in tested)
+                  Marker(
+                    point: LatLng(t.centreLatitude, t.centreLongitude),
+                    width: 20,
+                    height: 20,
+                    child: Icon(
+                      t.latestReached ? Icons.check_circle : Icons.cancel,
+                      size: 20,
+                      color: t.latestReached ? reachedColour : missedColour,
+                    ),
+                  ),
+              Marker(
+                point: spots.last,
+                width: 18,
+                height: 18,
+                child: Icon(
+                  Icons.navigation,
+                  size: 18,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _counters(BuildContext context, DriveTrip trip, BastionUnits units) {
     final s = log.summary(trip.id);
     return Card(
@@ -761,6 +908,10 @@ class _DrivePageState extends State<DrivePage> {
             ),
             Text(l.drvNodes(s.nodes, s.directNodes, s.newNodes)),
             Text(l.drvSquares(s.squares, s.bestSnr?.toStringAsFixed(1) ?? '—')),
+            Text(
+              l.drvNewGround(s.newSquares),
+              key: const ValueKey('drive-new-ground'),
+            ),
             Text(
               _settingsText(trip.settings),
               key: const ValueKey('drive-settings'),
@@ -866,6 +1017,161 @@ class _DrivePageState extends State<DrivePage> {
             PopupMenuItem(value: 'delete', child: Text(l.drvDelete)),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The gaps in words: how many, and where the nearest one is.
+  String _gapText(List<CoverageGap> gaps) {
+    if (gaps.isEmpty) return l.drvGapNone;
+    final units = BastionPreferences.instance.units;
+    final near = gaps.first;
+    return '${l.drvGapsCount(gaps.where((g) => g.kind == CoverageGapKind.unmapped).length, gaps.where((g) => g.kind == CoverageGapKind.stale).length)}\n'
+        '${l.drvGapNearest(BastionUnitFormat.distance(near.meters, units), BastionGeo.compassPoint(near.bearing))}';
+  }
+
+  /// The optional transmit test: off by default, explained before it's
+  /// turned on.
+  Widget _txCard(BuildContext context) {
+    final tx = widget.radio.txTest;
+    final results = tx.results;
+    final heard = results.where((t) => t.reached).length;
+    final slots = [
+      for (final c in widget.radio.channelMetadata)
+        if (c.role != 0) c,
+    ];
+    return Card(
+      key: const ValueKey('drive-tx'),
+      child: Padding(
+        padding: const EdgeInsets.all(NxSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SwitchListTile(
+              key: const ValueKey('drive-tx-switch'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.drvTx),
+              subtitle: Text(l.drvTxSub),
+              value: tx.enabled,
+              onChanged: (v) => tx.setEnabled(v),
+            ),
+            if (tx.enabled) ...[
+              if (slots.length > 1)
+                DropdownButtonFormField<int>(
+                  key: const ValueKey('drive-tx-channel'),
+                  initialValue: slots.any((c) => c.index == tx.channel)
+                      ? tx.channel
+                      : null,
+                  decoration: InputDecoration(labelText: l.drvTxChannel),
+                  items: [
+                    for (final c in slots)
+                      DropdownMenuItem(
+                        value: c.index,
+                        child: Text(
+                          c.name.isEmpty
+                              ? l.auChannelN(c.index)
+                              : '${l.auChannelN(c.index)} · ${c.name}',
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) tx.setChannel(v);
+                  },
+                ),
+              const SizedBox(height: NxSpace.xs),
+              SegmentedButton<TxTestMode>(
+                key: const ValueKey('drive-tx-mode'),
+                segments: [
+                  ButtonSegment(
+                    value: TxTestMode.newGround,
+                    label: Text(l.drvTxModeNew),
+                  ),
+                  ButtonSegment(
+                    value: TxTestMode.retest,
+                    label: Text(l.drvTxModeRetest),
+                  ),
+                ],
+                selected: {tx.mode},
+                onSelectionChanged: (v) => tx.setMode(v.first),
+              ),
+              Text(
+                l.drvTxModeSub,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: NxSpace.xs),
+              Semantics(
+                liveRegion: true,
+                child: Text(switch (tx.pause) {
+                  _ when tx.waiting => l.drvTxWaiting,
+                  TxTestPause.busyChannel => l.drvCheckBusy(
+                    BastionDriveTxTest.maxChannelUtilization.round(),
+                  ),
+                  TxTestPause.roughFix => l.drvTxRough,
+                  _ => l.drvTxReady,
+                }, key: const ValueKey('drive-tx-status')),
+              ),
+            ],
+            if (results.isNotEmpty)
+              Text(
+                l.drvTxResults(heard, results.length - heard),
+                key: const ValueKey('drive-tx-results'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Which nodes passed packets on to this radio on [trip].
+  Widget _relayCard(BuildContext context, DriveTrip trip) {
+    final radio = widget.radio;
+    final stats = BastionRelayStats.build(
+      log.samplesOf(trip: trip.id),
+      knownNodes: [for (final n in radio.nodes) n.num],
+    );
+    String who(RelayStat r) {
+      final names = [for (final n in r.candidates) radio.nodeName(n)];
+      if (names.isEmpty) {
+        return l.drvRelayUnknown(r.relayByte.toRadixString(16).padLeft(2, '0'));
+      }
+      return names.length == 1
+          ? names.single
+          : l.drvRelayOneOf(names.join(', '));
+    }
+
+    return Card(
+      key: const ValueKey('drive-relays'),
+      child: ExpansionTile(
+        title: Text(l.drvRelayTitle),
+        childrenPadding: const EdgeInsets.fromLTRB(
+          NxSpace.md,
+          0,
+          NxSpace.md,
+          NxSpace.md,
+        ),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.drvRelaySub, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: NxSpace.xs),
+          if (stats.isEmpty)
+            Text(l.drvRelayEmpty)
+          else
+            for (final r in stats)
+              ListTile(
+                key: ValueKey('drive-relay-${r.relayByte}'),
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  r.certain ? Icons.cell_tower : Icons.help_outline,
+                ),
+                title: Text(who(r)),
+                subtitle: Text(
+                  l.drvRelayLine(
+                    r.packets,
+                    r.meanSnr?.toStringAsFixed(1) ?? '—',
+                  ),
+                ),
+              ),
+        ],
       ),
     );
   }
@@ -1082,7 +1388,9 @@ class _DrivePageState extends State<DrivePage> {
       trip,
       trimMeters: _trim ? DriveExport.defaultTrimMeters : 0,
     );
-    if (export.samples.isEmpty && export.points.isEmpty) {
+    if (export.samples.isEmpty &&
+        export.points.isEmpty &&
+        export.tests.isEmpty) {
       messenger.showSnackBar(SnackBar(content: Text(l.drvExportEmpty)));
       return;
     }
@@ -1122,6 +1430,7 @@ class _DrivePageState extends State<DrivePage> {
         ended: file.ended,
         points: file.points,
         samples: file.samples,
+        tests: file.tests,
         settings: file.settings,
       );
       if (mounted) setState(() => _shown = trip.id);

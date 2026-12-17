@@ -348,6 +348,26 @@ class BastionDriveCheck extends ChangeNotifier {
     } else {
       _results.add(result);
     }
+    // Kept with the drive, so a spot nobody answered shows on its map.
+    if (log.recording) {
+      unawaited(
+        log
+            .recordTest(
+              time: w.time,
+              latitude: w.lat,
+              longitude: w.lon,
+              kind: DriveTestKind.check,
+              outcome: switch (outcome) {
+                DriveCheckOutcome.twoWay => DriveTestOutcome.heard,
+                DriveCheckOutcome.answeredRelayed => DriveTestOutcome.relayed,
+                DriveCheckOutcome.noAnswer => DriveTestOutcome.notHeard,
+              },
+              node: w.node,
+              snr: snr,
+            )
+            .then((_) {}, onError: (Object _) {}),
+      );
+    }
     notifyListeners();
   }
 
