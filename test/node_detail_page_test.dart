@@ -33,6 +33,9 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     expect(find.text('No direct messages with this node yet.'), findsOneWidget);
     expect(find.text('Ignore this node'), findsOneWidget);
+    // Removing from the radio needs a connected radio.
+    expect(find.text('Connect to your radio to remove this node from it.'), findsOneWidget);
+    expect(tester.widget<ListTile>(find.byKey(const ValueKey('node-remove-from-radio'))).enabled, isFalse);
   });
 
   test('node requests refuse to send without a ready radio', () async {
@@ -40,6 +43,8 @@ void main() {
     final radio = MeshtasticRadioCoordinator();
     await expectLater(radio.requestPosition(7), throwsStateError);
     await expectLater(radio.requestTelemetry(7), throwsStateError);
+    expect(await radio.removeNodeFromRadio(7),
+        'Connect to your own radio with admin access to remove nodes.');
     radio.dispose();
   });
 }

@@ -97,4 +97,23 @@ void main() {
     expect(writes.every((m) => m.sessionPasskey.isNotEmpty), isTrue);
     await admin.dispose();
   });
+
+  test('admin session sends remove_by_nodenum for one node', () async {
+    final radio = FakeAdminRadio();
+    final admin = MeshtasticAdminSession(
+      incoming: radio.incoming.stream,
+      send: radio.send,
+      localNodeNum: localNode,
+      timeout: const Duration(seconds: 2),
+    );
+    await admin.removeNode(0x1234abcd);
+    final writes = radio.received
+        .where((m) => m.whichPayloadVariant() != AdminMessage_PayloadVariant.getOwnerRequest)
+        .toList();
+    expect(writes, hasLength(1));
+    expect(writes.single.whichPayloadVariant(), AdminMessage_PayloadVariant.removeByNodenum);
+    expect(writes.single.removeByNodenum, 0x1234abcd);
+    expect(writes.single.sessionPasskey, isNotEmpty);
+    await admin.dispose();
+  });
 }

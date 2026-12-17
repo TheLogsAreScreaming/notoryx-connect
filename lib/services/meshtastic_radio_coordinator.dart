@@ -1532,6 +1532,32 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     return (removed: removed, problem: problem);
   }
 
+  /// Asks the radio to forget [num]: its NodeDB entry and the key stored
+  /// with it, so the radio takes the node's current key the next time it is
+  /// heard (the firmware drops NodeInfo with a different key while it still
+  /// holds the old one). Chats, notes and the app's own key memory stay.
+  /// Returns why it didn't happen, or null when the radio removed it.
+  Future<String?> removeNodeFromRadio(int num) async {
+    final admin = _admin;
+    final nodeDatabase = _nodeDatabase;
+    if (admin == null ||
+        nodeDatabase == null ||
+        !canAdminister ||
+        num == _localNodeNum) {
+      return BastionText.l.svcNodesPruneUnavailable;
+    }
+    try {
+      await admin.removeNode(num);
+    } on MeshtasticAdminException catch (error) {
+      return error.plainReason;
+    } catch (error) {
+      return '$error';
+    }
+    nodeDatabase.remove(num);
+    notifyListeners();
+    return null;
+  }
+
   /// Why the last favourite or ignore change didn't reach the radio, or
   /// null. The app's own list changed either way.
   String? radioListProblem;
