@@ -13,6 +13,8 @@ import 'services/meshtastic_connection_controller.dart';
 import 'services/meshtastic_radio_coordinator.dart';
 import 'theme/notoryx_tokens.dart';
 
+import 'duress_pin_card.dart';
+
 /// What the app stores and sends, and controls to delete phone data.
 class PrivacyPage extends StatefulWidget {
   const PrivacyPage({super.key, required this.radio});
@@ -129,6 +131,8 @@ class _PrivacyPageState extends State<PrivacyPage> {
           value: BastionAppLock.instance.enabled,
           onChanged: _busy || !_lockAvailable ? null : _setLock,
         )),
+        if (BastionAppLock.instance.enabled)
+          DuressPinCard(lock: BastionAppLock.instance, radio: widget.radio),
         Card(child: SwitchListTile(
           key: const ValueKey('chat-encryption-switch'),
           secondary: const Icon(Icons.enhanced_encryption_outlined),

@@ -63,6 +63,7 @@ import 'bastion_node_keys.dart';
 import 'bastion_telemetry_history.dart';
 import 'bastion_trails.dart';
 import 'bastion_trip.dart';
+import 'bastion_link_watchdog.dart';
 import 'bastion_preferences.dart';
 import 'bastion_speech.dart';
 import 'bastion_owner_codec.dart';
@@ -127,6 +128,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     unawaited(_beacons.load().then((_) => notifyListeners()));
     unawaited(sensors.load());
     trip.addListener(notifyListeners);
+    trip.addListener(_syncSosNotice);
     BastionPreferences.instance.addListener(_applyRetention);
     unawaited(trip.load());
     unawaited(pax.load());
@@ -562,6 +564,78 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   StreamSubscription<Uint8List>? _meshToolsSubscription;
   StreamSubscription<Uint8List>? _waypointSubscription;
   StreamSubscription<Uint8List>? _trafficSubscription;
+  StreamSubscription<Uint8List>? _watchdogSubscription;
+
+  /// Notices a link that is up but has gone quiet.
+  final BastionLinkWatchdog _watchdog = BastionLinkWatchdog();
+  Timer? _watchdogTimer;
+  bool _linkSilent = false;
+
+  /// The radio is connected but nothing has come in from it for a while:
+  /// it may have hung, or the link stopped passing data without dropping.
+  bool get linkSilent => _linkSilent && connection.isReady;
+
+  /// How long nothing has come in from the radio, while [linkSilent].
+  Duration? get linkQuietFor => linkSilent ? _watchdog.quietFor(DateTime.now()) : null;
+
+  void _startWatchdog() {
+    _watchdog.start(DateTime.now());
+    _linkSilent = false;
+    _watchdogTimer?.cancel();
+    _watchdogTimer = Timer.periodic(BastionLinkWatchdog.checkEvery, (_) => checkLinkSilence());
+  }
+
+  void _stopWatchdog() {
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
+    _watchdog.stop();
+    if (_linkSilent) {
+      _linkSilent = false;
+      notifyListeners();
+    }
+  }
+
+  /// Checks for inbound silence; asks the radio for an answer once the
+  /// link has been quiet a while. Runs every 30 seconds while connected.
+  @visibleForTesting
+  void checkLinkSilence([DateTime? at]) {
+    final now = at ?? DateTime.now();
+    if (!_watchdog.watching && connection.isReady) _watchdog.start(now);
+    if (_watchdog.takeProbe(now)) {
+      // The radio always answers its own device info request; the answer
+      // resets the watchdog. A failed request only means no answer.
+      final admin = _admin;
+      if (admin != null) unawaited(admin.getMetadata().then((_) {}, onError: (_) {}));
+    }
+    final silent = _watchdog.silentAt(now);
+    if (silent != _linkSilent) {
+      _linkSilent = silent;
+      if (silent) connectionLog.add('link silent: nothing from the radio for ${_watchdog.quietFor(now)?.inMinutes} min');
+      notifyListeners();
+    }
+  }
+
+  /// Records inbound traffic for the watchdog, for tests.
+  @visibleForTesting
+  void heardFromRadioForTest(DateTime at) => _watchdog.heard(at);
+
+  /// Drops a silent link and connects again.
+  Future<void> reconnectSilentLink() async {
+    final device = _lastDevice;
+    if (device == null || _busy || _userDisconnected) return;
+    connectionLog.add('reconnect after silence');
+    _stopWatchdog();
+    await _shutdownSession(resetConnection: false);
+    await _recoverLink(device);
+  }
+
+  /// Shows an active SOS on the background service notification, so it is
+  /// clear the app must stay running. A silent SOS never shows.
+  void _syncSosNotice() {
+    if (_background case final BastionForegroundService service) {
+      service.sosActive = trip.sos.shown;
+    }
+  }
 
   /// Packets heard on this radio, for the live Traffic map.
   final BastionTrafficLog traffic = BastionTrafficLog();
@@ -1124,10 +1198,12 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   /// The connected radio's history, without messages from ignored nodes and,
   /// unless shown, incoming messages that contain a filtered word. Until the
   /// radio identifies itself, the last radio's history plus anything new.
-  List<BastionChatMessage> get messages => [
-    for (final m in _allMessages)
-      if (!_hidden(m, includeWords: !filters.showFiltered)) m,
-  ];
+  List<BastionChatMessage> get messages {
+    return [
+      for (final m in _allMessages)
+        if (!_hidden(m, includeWords: !filters.showFiltered) && !trip.isQuiet(m)) m,
+    ];
+  }
 
   /// Incoming messages currently hidden only by word filters.
   int get filteredMessageCount => filters.words.isEmpty
@@ -2018,6 +2094,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
         }
       });
 
+      _watchdogSubscription = session.incomingEnvelopes.listen(
+        (_) => _watchdog.heard(DateTime.now()),
+      );
       _trafficSubscription = session.incomingEnvelopes.listen((bytes) {
         final local = _localNodeNum;
         if (local == null) return;
@@ -2264,6 +2343,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       }
       unawaited(_reconcileRadioLists());
       unawaited(_startSharing());
+      _startWatchdog();
       if (nodeNum != null && nodeNum != 0) {
         _startFieldAlerts(nodeNum);
         unawaited(_resumeDrive(nodeNum));
@@ -3413,6 +3493,9 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _waypointSubscription = null;
     await _trafficSubscription?.cancel();
     _trafficSubscription = null;
+    await _watchdogSubscription?.cancel();
+    _watchdogSubscription = null;
+    _stopWatchdog();
     await _meshToolsSubscription?.cancel();
     _meshToolsSubscription = null;
     await _sharer?.stop();
@@ -3457,6 +3540,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
 
   @override
   void dispose() {
+    _watchdogTimer?.cancel();
     final alerts = _alerts;
     if (alerts is BastionLocalMessageAlerts) alerts.stopListeningForReplies();
     _disposed = true;
@@ -3471,6 +3555,7 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     _archive.removeListener(notifyListeners);
     trip
       ..removeListener(notifyListeners)
+      ..removeListener(_syncSosNotice)
       ..dispose();
     BastionPreferences.instance.removeListener(_applyRetention);
     unawaited(_shutdownSession(resetConnection: true));

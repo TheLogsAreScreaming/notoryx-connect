@@ -113,7 +113,7 @@ void main() {
     expect(trip.problem, contains('queue full'));
   });
 
-  test('SOS repeats every 5 minutes up to the limit', () async {
+  test('SOS keeps repeating with no limit, further apart over time', () async {
     await trip.updatePlan(trip.plan.copyWith(members: [alice], sosChannel: 2));
     await trip.startSos();
     expect(radio.sent.map((s) => (s.destination, s.channel)), [(alice, 0), (0xffffffff, 2)]);
@@ -122,13 +122,81 @@ void main() {
     now = now.add(const Duration(minutes: 4));
     await trip.tick();
     expect(trip.sos.sends, 1);
-    for (var i = 0; i < 20; i++) {
-      now = now.add(sosRepeatInterval);
+    // Ten hours of ticks every 30 seconds.
+    final gaps = <Duration>[];
+    var last = now.subtract(const Duration(minutes: 4));
+    for (var i = 0; i < 1200; i++) {
+      now = now.add(const Duration(seconds: 30));
+      final before = trip.sos.sends;
       await trip.tick();
+      if (trip.sos.sends > before) {
+        gaps.add(now.difference(last));
+        last = now;
+      }
     }
-    expect(trip.sos.sends, sosMaxSends);
-    expect(trip.sos.nextSendAt, isNull);
     expect(trip.sos.active, isTrue);
+    expect(trip.sos.nextSendAt, isNotNull);
+    // 6 in the first half hour, 6 in the next hour, 6 in the next two
+    // hours, then every 30 minutes: far more than the old 12, far fewer
+    // than every 5 minutes (120).
+    expect(trip.sos.sends, inInclusiveRange(30, 32));
+    expect(gaps.first, sosRepeatInterval);
+    expect(gaps.last, sosMaxGap);
+    for (var i = 1; i < gaps.length; i++) {
+      expect(gaps[i] >= gaps[i - 1], isTrue, reason: 'gaps never shrink');
+    }
+  });
+
+  test('busy channel backoff still stretches the growing gaps', () async {
+    await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+    radio.channelUtilization = 45;
+    await trip.startSos();
+    await trip.tick();
+    expect(trip.sos.intervalScale, 3);
+    expect(trip.sos.nextSendAt, trip.sos.lastSentAt!.add(sosRepeatInterval * 3));
+    expect(sosBaseGap(0), sosRepeatInterval);
+    expect(sosBaseGap(6), sosRepeatInterval * 2);
+    expect(sosBaseGap(12), sosRepeatInterval * 4);
+    expect(sosBaseGap(100), sosMaxGap);
+  });
+
+  test('SOS resumes after a restart and sends once a radio is ready', () async {
+    await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+    await trip.startSos();
+
+    radio.isReady = false;
+    now = now.add(const Duration(minutes: 20));
+    final again = BastionTripController(radio: radio, clock: () => now);
+    addTearDown(again.dispose);
+    await again.load();
+    expect(again.sos.active, isTrue);
+    expect(again.sos.shown, isTrue);
+    expect(again.sos.sends, 1);
+    await again.tick();
+    expect(again.sos.sends, 1, reason: 'no radio yet');
+    radio.isReady = true;
+    await again.tick();
+    expect(again.sos.sends, 2);
+    expect(radio.sent.last.text, startsWith('[NOTORYX SOS] Need help'));
+  });
+
+  test('a reply after a restart still acknowledges the resumed SOS', () async {
+    await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+    await trip.startSos();
+    final again = BastionTripController(radio: radio, clock: () => now);
+    addTearDown(again.dispose);
+    await again.load();
+    radio.messages.add(BastionChatMessage(packetId: 9, from: alice, to: me, channel: 0, text: 'Coming',
+        timestamp: now.add(const Duration(minutes: 1)), direction: BastionMessageDirection.incoming,
+        deliveryState: BastionDeliveryState.received));
+    now = now.add(const Duration(minutes: 2));
+    await again.tick();
+    expect(again.sos.acknowledgedBy, 'Alice');
+    final third = BastionTripController(radio: radio, clock: () => now);
+    addTearDown(third.dispose);
+    await third.load();
+    expect(third.sos.acknowledgedBy, 'Alice');
+    expect(third.sos.nextSendAt, isNull);
   });
 
   test('a reply from a trip contact acknowledges the SOS and stops repeats', () async {
@@ -201,7 +269,7 @@ void main() {
     expect(radio.alerts, isEmpty);
   });
 
-  test('plan and check-ins persist; SOS does not', () async {
+  test('plan, check-ins and the active SOS persist', () async {
     await trip.updatePlan(trip.plan.copyWith(name: 'Ridge loop', members: [alice], reminderMinutes: 60));
     await trip.startTrip();
     await trip.checkIn('At camp');
@@ -215,7 +283,12 @@ void main() {
     expect(again.plan.active, isTrue);
     expect(again.plan.startedAt, now);
     expect(again.lastCheckIn!.label, 'At camp');
-    expect(again.sos.active, isFalse);
+    expect(again.sos.active, isTrue);
+    await again.stopSos();
+    final third = BastionTripController(radio: radio, clock: () => now);
+    addTearDown(third.dispose);
+    await third.load();
+    expect(third.sos.active, isFalse);
   });
 
   test('a trip has at most six contacts', () {
@@ -233,11 +306,150 @@ void main() {
     test('the interval follows the scale and the repeat count is kept', () {
       final at = DateTime.utc(2026, 11, 8, 12);
       final state = SosState(active: true, startedAt: at).sent(at).withIntervalScale(2);
+      expect(SosState.fromJson(state.toJson()).toJson(), state.toJson());
       expect(state.dueAt(at.add(sosRepeatInterval)), isFalse);
       expect(state.dueAt(at.add(sosRepeatInterval * 2)), isTrue);
       expect(state.nextSendAt, at.add(sosRepeatInterval * 2));
       expect(state.sent(at).intervalScale, 2);
       expect(state.sent(at).sends, 2);
+    });
+  });
+
+  group('status buttons', () {
+    test('Need help and Pick me up are offered and go out as plain check-ins', () async {
+      expect(checkInLabels, containsAllInOrder(["I'm OK", 'At camp', 'Delayed', 'Heading back', 'Need help', 'Pick me up']));
+      await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+      await trip.checkIn('Need help');
+      expect(radio.sent.single.text, startsWith('[NOTORYX Check-in] Need help | '));
+      expect(checkInLabelOf(radio.sent.single.text), 'Need help');
+      expect(checkInLabelOf('hello'), isNull);
+    });
+  });
+
+  group('are you OK sweep', () {
+    BastionChatMessage from(int node, String text, {int id = 1, int minutes = 1}) => BastionChatMessage(
+        packetId: id, from: node, to: me, channel: 0, text: text,
+        timestamp: now.add(Duration(minutes: minutes)), direction: BastionMessageDirection.incoming,
+        deliveryState: BastionDeliveryState.received);
+
+    test('asks every contact and shows who answered with what', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice, bob]));
+      await trip.startSweep();
+      expect(radio.sent.map((s) => s.destination), [alice, bob]);
+      expect(isOkRequest(radio.sent.first.text), isTrue);
+      expect(checkInLabelOf(radio.sent.first.text), isNull, reason: 'a question is not a check-in');
+      expect(trip.sweepAnswers, {alice: null, bob: null});
+
+      radio.messages.add(from(alice, checkInText('Need help', now), id: 2));
+      expect(trip.sweepAnswers, {alice: 'Need help', bob: null});
+      radio.messages.add(from(bob, 'all good here', id: 3, minutes: 2));
+      expect(trip.sweepAnswers, {alice: 'Need help', bob: 'all good here'});
+
+      final again = BastionTripController(radio: radio, clock: () => now);
+      addTearDown(again.dispose);
+      await again.load();
+      expect(again.sweep!.members, [alice, bob]);
+      await again.clearSweep();
+      expect(again.sweepAnswers, isEmpty);
+    });
+
+    test('messages from before the question do not count', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+      radio.messages.add(from(alice, checkInText("I'm OK", now), id: 2, minutes: -5));
+      await trip.startSweep();
+      expect(trip.sweepAnswers, {alice: null});
+    });
+
+    test('an incoming question can be answered with one tap', () async {
+      radio.messages.add(from(bob, okRequestText(now), id: 5));
+      expect(trip.okRequest?.from, bob);
+      await trip.answerOkRequest("I'm OK");
+      expect(radio.sent.single.destination, bob);
+      expect(checkInLabelOf(radio.sent.single.text), "I'm OK");
+      expect(trip.okRequest, isNull);
+    });
+
+    test('a question is dismissed, answered or old enough drops off', () async {
+      radio.messages.add(from(bob, okRequestText(now), id: 5));
+      trip.dismissOkRequest();
+      expect(trip.okRequest, isNull);
+      radio.messages.add(from(alice, okRequestText(now), id: 6, minutes: 2));
+      expect(trip.okRequest?.from, alice);
+      now = now.add(okRequestShownFor + const Duration(minutes: 5));
+      expect(trip.okRequest, isNull);
+    });
+
+    test('a question from a contact does not acknowledge an SOS', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+      await trip.startSos();
+      radio.messages.add(from(alice, okRequestText(now), id: 7));
+      now = now.add(const Duration(minutes: 2));
+      await trip.tick();
+      expect(trip.sos.acknowledgedBy, isNull);
+    });
+  });
+
+  group('silent SOS (duress)', () {
+    test('sends like an SOS but is not shown and stays out of the chats', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice], sosChannel: 1));
+      await trip.startSilentSos();
+      expect(trip.sos.active, isTrue);
+      expect(trip.sos.shown, isFalse);
+      expect(radio.sent.map((s) => s.text.startsWith('[NOTORYX SOS] Need help')), [true, true]);
+      for (final m in radio.messages) {
+        expect(trip.isQuiet(m), isTrue);
+      }
+      expect(trip.problem, isNull);
+    });
+
+    test('survives a restart and is acknowledged without a notification', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+      await trip.startSilentSos();
+      final again = BastionTripController(radio: radio, clock: () => now);
+      addTearDown(again.dispose);
+      await again.load();
+      expect(again.sos.silent, isTrue);
+      expect(again.isQuiet(radio.messages.single), isTrue);
+      radio.messages.add(BastionChatMessage(packetId: 9, from: alice, to: me, channel: 0, text: 'ok',
+          timestamp: now.add(const Duration(minutes: 1)), direction: BastionMessageDirection.incoming,
+          deliveryState: BastionDeliveryState.received));
+      now = now.add(const Duration(minutes: 2));
+      await again.tick();
+      expect(again.sos.acknowledgedBy, 'Alice');
+      expect(radio.alerts, isEmpty);
+    });
+
+    test('waits for a radio instead of failing', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+      radio.isReady = false;
+      await trip.startSilentSos();
+      expect(radio.sent, isEmpty);
+      expect(trip.sos.active, isTrue);
+      radio.isReady = true;
+      await trip.tick();
+      expect(radio.sent, hasLength(1));
+    });
+
+    test('does nothing without anyone to alert', () async {
+      await trip.startSilentSos();
+      expect(trip.sos.active, isFalse);
+    });
+
+    test('a visible SOS takes over a silent one', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+      await trip.startSilentSos();
+      await trip.startSos();
+      expect(trip.sos.shown, isTrue);
+      expect(trip.isQuiet(radio.messages.last), isFalse);
+    });
+
+    test('a quiet alert message goes once, with position, hidden', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice, bob]));
+      await trip.sendQuietAlert('Help quietly');
+      expect(radio.sent.map((s) => s.destination), [alice, bob]);
+      expect(radio.sent.first.text, startsWith('Help quietly | Pos 35.12345,-83.50000'));
+      expect(radio.messages.every(trip.isQuiet), isTrue);
+      expect(trip.sos.active, isFalse);
     });
   });
 }

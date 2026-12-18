@@ -375,6 +375,11 @@ class _BastionShellState extends State<BastionShell> {
     unawaited(_links.start());
     // Pick up the radio from last time, e.g. after Android closed the app.
     unawaited(_realRadio.reconnectAtLaunch());
+    // The duress PIN alerts through the real radio only, never the demo.
+    BastionAppLock.instance.onDuress = (action, message) => switch (action) {
+      DuressAction.sos => _realRadio.trip.startSilentSos(),
+      DuressAction.message => _realRadio.trip.sendQuietAlert(message),
+    };
     // Automations act on the real radio only, never the demo.
     final automations = BastionAutomations.instance = AutomationEngine(
       hooks: coordinatorAutomationHooks(_realRadio),

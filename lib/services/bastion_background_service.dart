@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
+import '../l10n/bastion_text.dart';
+
 /// Keeps the app process, and with it the BLE link, alive in the background.
 ///
 /// Android kills or throttles background apps; a foreground service with a
@@ -48,6 +50,40 @@ class BastionHeartbeatWatch {
 
 class BastionForegroundService implements BastionBackgroundKeeper {
   bool _initialized = false;
+  bool _sosActive = false;
+
+  /// Shows an active SOS on the notification while the service runs, so it
+  /// is clear the app keeps working on it. Never set for a silent SOS.
+  set sosActive(bool value) {
+    if (value == _sosActive) return;
+    _sosActive = value;
+    if (!_supported) return;
+    unawaited(() async {
+      try {
+        if (await FlutterForegroundTask.isRunningService) {
+          await FlutterForegroundTask.updateService(
+            notificationTitle: _title,
+            notificationText: _text,
+          );
+        }
+      } catch (error) {
+        debugPrint('Bastion background service update error: $error');
+      }
+    }());
+  }
+
+  String _radioName = '';
+  bool _reconnecting = false;
+
+  String get _title => _sosActive
+      ? BastionText.l.bgSosTitle
+      : _reconnecting
+          ? 'Reconnecting to $_radioName…'
+          : 'Connected to $_radioName';
+
+  String get _text => _sosActive
+      ? BastionText.l.bgSosBody
+      : 'NOTORYX Connect keeps the radio link open in the background.';
   Timer? _heartbeat;
 
   void _startHeartbeat() {
@@ -100,10 +136,10 @@ class BastionForegroundService implements BastionBackgroundKeeper {
     required bool reconnecting,
   }) async {
     if (!_supported) return;
-    final title = reconnecting
-        ? 'Reconnecting to $radioName…'
-        : 'Connected to $radioName';
-    const text = 'NOTORYX Connect keeps the radio link open in the background.';
+    _radioName = radioName;
+    _reconnecting = reconnecting;
+    final title = _title;
+    final text = _text;
     try {
       if (await FlutterForegroundTask.isRunningService) {
         await FlutterForegroundTask.updateService(
