@@ -6,6 +6,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
@@ -32,6 +33,23 @@ const coverageCellsPerReport = 500;
 const coverageUploadFormat = 'notoryx-coverage-hex/1';
 const coverageSignedFormat = 'notoryx-coverage-signed/1';
 const coverageEraseFormat = 'notoryx-coverage-erase/1';
+const coverageBoardFormat = 'notoryx-coverage-board/1';
+const coverageShareFormat = 'notoryx-coverage-share/1';
+
+/// The most transmit test entries sent in one request; the map's limit.
+const coverageTestsPerReport = 1000;
+
+/// The map takes at most this many tests in one entry.
+const coverageTestsPerEntry = 1000;
+
+/// What the map takes as a drive id.
+final coverageTripIdPattern = RegExp(r'^[A-Za-z0-9_-]{16,43}$');
+
+/// A new random drive id: 16 random bytes, URL safe base64 without
+/// padding (22 characters). It says nothing about the drive or the phone.
+String newCoverageTripId(Random random) => base64Url
+    .encode(List.generate(16, (_) => random.nextInt(256)))
+    .replaceAll('=', '');
 
 /// Tells the map which mesh a report is from, so the networks stay apart.
 const coverageNetwork = 'meshtastic';
@@ -86,6 +104,30 @@ class CoverageHexSample {
 
 double _round2(double v) => (v * 100).roundToDouble() / 100;
 
+/// Transmit tests sent from one hexagon during one bucket.
+class CoverageTestSample {
+  CoverageTestSample({required this.cell, required this.bucket});
+
+  final String cell;
+  final DateTime bucket;
+
+  /// Tests a nearby node passed on.
+  int reached = 0;
+
+  /// Tests nobody passed on.
+  int missed = 0;
+
+  int get total => reached + missed;
+
+  /// The entry as it is sent.
+  Map<String, Object?> toJson() => {
+    'cell': cell,
+    'time': bucket.toIso8601String(),
+    'reached': reached,
+    'missed': missed,
+  };
+}
+
 /// What a drive comes to once it is cut down for the map.
 @immutable
 class CoverageDraft {
@@ -95,10 +137,19 @@ class CoverageDraft {
     this.notDirect = 0,
     this.noSignal = 0,
     this.tooOld = 0,
+    this.tests = const [],
+    this.testsTrimmed = 0,
   });
 
   /// The hexagon readings that may be sent, oldest first.
   final List<CoverageHexSample> samples;
+
+  /// Transmit test counts that may be sent, oldest first.
+  final List<CoverageTestSample> tests;
+
+  /// Transmit tests left out because they sit at the start or end of the
+  /// drive.
+  final int testsTrimmed;
 
   /// Readings left out because they sit at the start or end of the drive.
   final int trimmed;
@@ -113,10 +164,13 @@ class CoverageDraft {
   /// Readings left out because the map no longer takes them.
   final int tooOld;
 
-  bool get isEmpty => samples.isEmpty;
+  bool get isEmpty => samples.isEmpty && tests.isEmpty;
 
   /// Separate hexagons in [samples].
   int get cells => samples.map((s) => s.cell).toSet().length;
+
+  /// Transmit tests in [tests].
+  int get testCount => tests.fold(0, (n, t) => n + t.total);
 }
 
 /// The hexagons at each end of a path: the first and last [trim] distinct
@@ -146,21 +200,29 @@ Set<String> coverageHeldCells(
 /// Builds what may be sent for one drive.
 ///
 /// Only packets heard straight from the sender count. [points] is where
-/// the phone went; with [samples] it gives the path whose ends are
-/// trimmed. A reading without both SNR and RSSI is left out.
+/// the phone went; with [samples] and [tests] it gives the path whose ends
+/// are trimmed. A reading without both SNR and RSSI is left out. Only
+/// transmit tests are counted from [tests], and the trimmed ends hold
+/// them back too, so home can't show on the tests layer either.
 CoverageDraft buildCoverageDraft({
   required Iterable<DriveSample> samples,
   required Iterable<DrivePoint> points,
   required CoverageCellOf cellOf,
   required DateTime now,
+  Iterable<DriveTest> tests = const [],
   int trim = coverageTrimCells,
 }) {
   final readings = samples.toList()..sort((a, b) => a.time.compareTo(b.time));
+  final sent = [
+    for (final t in tests)
+      if (t.kind == DriveTestKind.transmit) t,
+  ]..sort((a, b) => a.time.compareTo(b.time));
 
   // The drive's path through the grid, in time order.
   final visits = <(DateTime, String)>[
     for (final p in points) (p.time, cellOf(p.latitude, p.longitude)),
     for (final s in readings) (s.time, cellOf(s.latitude, s.longitude)),
+    for (final t in sent) (t.time, cellOf(t.latitude, t.longitude)),
   ]..sort((a, b) => a.$1.compareTo(b.$1));
   final held = coverageHeldCells(visits.map((v) => v.$2), trim: trim);
 
@@ -206,12 +268,42 @@ CoverageDraft buildCoverageDraft({
       final t = a.bucket.compareTo(b.bucket);
       return t != 0 ? t : a.cell.compareTo(b.cell);
     });
+
+  final testsByKey = <String, CoverageTestSample>{};
+  var testsTrimmed = 0;
+  for (final t in sent) {
+    final bucket = coverageBucketStart(t.time);
+    // The map no longer takes it.
+    if (bucket.isBefore(oldest)) continue;
+    final cell = cellOf(t.latitude, t.longitude);
+    if (held.contains(cell)) {
+      testsTrimmed++;
+      continue;
+    }
+    final entry = testsByKey.putIfAbsent(
+      '$cell@${bucket.toIso8601String()}',
+      () => CoverageTestSample(cell: cell, bucket: bucket),
+    );
+    if (entry.total >= coverageTestsPerEntry) continue;
+    if (t.reached) {
+      entry.reached++;
+    } else {
+      entry.missed++;
+    }
+  }
+  final testsOut = testsByKey.values.toList()
+    ..sort((a, b) {
+      final t = a.bucket.compareTo(b.bucket);
+      return t != 0 ? t : a.cell.compareTo(b.cell);
+    });
   return CoverageDraft(
     samples: out,
     trimmed: trimmed,
     notDirect: notDirect,
     noSignal: noSignal,
     tooOld: tooOld,
+    tests: testsOut,
+    testsTrimmed: testsTrimmed,
   );
 }
 
@@ -252,6 +344,7 @@ class SignedCoverageRequest {
     required this.key,
     required this.signature,
     this.cells = 0,
+    this.tests = 0,
   });
 
   final String body;
@@ -265,6 +358,9 @@ class SignedCoverageRequest {
   /// Observations in [body].
   final int cells;
 
+  /// Transmit test entries in [body].
+  final int tests;
+
   Map<String, String> get headers => {
     'X-Notoryx-Key': key,
     'X-Notoryx-Signature': signature,
@@ -276,6 +372,7 @@ Future<SignedCoverageRequest> _signBody(
   SimpleKeyPair keys,
   String key, {
   int cells = 0,
+  int tests = 0,
 }) async {
   final body = jsonEncode(json);
   final sig = await Ed25519().sign(utf8.encode(body), keyPair: keys);
@@ -284,30 +381,47 @@ Future<SignedCoverageRequest> _signBody(
     key: key,
     signature: base64Encode(sig.bytes),
     cells: cells,
+    tests: tests,
   );
 }
 
-/// Signs [samples] as one or more reports of at most [perReport]
-/// observations. Every observation is signed, and so is each whole
-/// report, so nothing can be added or changed on the way.
+/// Signs [samples] and [tests] as one or more reports of at most
+/// [perReport] observations and [testsPerReport] test entries. Every
+/// observation is signed, and so is each whole report, so nothing can be
+/// added or changed on the way. [trip], the drive's random id, goes in
+/// every report of the drive.
 Future<List<SignedCoverageRequest>> signCoverageReports(
   List<CoverageHexSample> samples,
   SimpleKeyPair keys, {
   required DateTime created,
   String? mapperName,
+  String? trip,
+  List<CoverageTestSample> tests = const [],
   int perReport = coverageCellsPerReport,
+  int testsPerReport = coverageTestsPerReport,
 }) async {
+  if (trip != null && !coverageTripIdPattern.hasMatch(trip)) {
+    throw ArgumentError.value(trip, 'trip', 'not a coverage drive id');
+  }
   final algo = Ed25519();
   final key = base64Encode((await keys.extractPublicKey()).bytes);
   final name = mapperName?.trim();
   final out = <SignedCoverageRequest>[];
-  for (var i = 0; i < samples.length; i += perReport) {
+  final reports = max(
+    (samples.length / perReport).ceil(),
+    (tests.length / testsPerReport).ceil(),
+  );
+  for (var r = 0; r < reports; r++) {
     final cells = <Map<String, Object?>>[];
-    for (final s in samples.skip(i).take(perReport)) {
+    for (final s in samples.skip(r * perReport).take(perReport)) {
       final c = s.toCell();
       final sig = await algo.sign(coverageSigningInput(c), keyPair: keys);
       cells.add({...c, 'sig': base64Encode(sig.bytes)});
     }
+    final chunk = [
+      for (final t in tests.skip(r * testsPerReport).take(testsPerReport))
+        t.toJson(),
+    ];
     out.add(
       await _signBody(
         {
@@ -317,11 +431,14 @@ Future<List<SignedCoverageRequest>> signCoverageReports(
           'key': key,
           'created': created.toUtc().toIso8601String(),
           if (name != null && name.isNotEmpty) 'mapper': name,
+          'trip': ?trip,
           'cells': cells,
+          if (chunk.isNotEmpty) 'tests': chunk,
         },
         keys,
         key,
         cells: cells.length,
+        tests: chunk.length,
       ),
     );
   }
@@ -339,6 +456,57 @@ Future<SignedCoverageRequest> signCoverageErase(
       'format': coverageEraseFormat,
       'key': key,
       'time': now.toUtc().toIso8601String(),
+    },
+    keys,
+    key,
+  );
+}
+
+/// A signed request to join the leaderboard under [handle] (null for
+/// "Unnamed mapper"), or to leave it when [join] is false.
+Future<SignedCoverageRequest> signCoverageBoard(
+  SimpleKeyPair keys, {
+  required DateTime now,
+  required bool join,
+  String? handle,
+}) async {
+  final key = base64Encode((await keys.extractPublicKey()).bytes);
+  final name = handle?.trim();
+  return _signBody(
+    {
+      'format': coverageBoardFormat,
+      'key': key,
+      'time': now.toUtc().toIso8601String(),
+      'join': join,
+      if (join) 'handle': name == null || name.isEmpty ? null : name,
+    },
+    keys,
+    key,
+  );
+}
+
+/// What a drive link request asks for.
+enum CoverageShareAction { create, revoke }
+
+/// A signed request to make a link to the drive [trip] uploaded by this
+/// key, or to take that link down.
+Future<SignedCoverageRequest> signCoverageShare(
+  SimpleKeyPair keys, {
+  required DateTime now,
+  required String trip,
+  required CoverageShareAction action,
+}) async {
+  if (!coverageTripIdPattern.hasMatch(trip)) {
+    throw ArgumentError.value(trip, 'trip', 'not a coverage drive id');
+  }
+  final key = base64Encode((await keys.extractPublicKey()).bytes);
+  return _signBody(
+    {
+      'format': coverageShareFormat,
+      'key': key,
+      'time': now.toUtc().toIso8601String(),
+      'trip': trip,
+      'action': action.name,
     },
     keys,
     key,

@@ -24,8 +24,10 @@ const coverageMapUrl = 'https://coverage.meshmayhem.org';
 
 /// One HTTP exchange with the map. Swapped out in tests.
 typedef CoverageResponse = ({int status, String body});
-typedef CoverageTransport =
-    Future<CoverageResponse> Function(Uri url, SignedCoverageRequest request);
+typedef CoverageTransport = Future<CoverageResponse> Function(
+  Uri url,
+  SignedCoverageRequest request,
+);
 
 Future<CoverageResponse> _ioTransport(
   Uri url,
@@ -139,6 +141,8 @@ class CoverageUploadResult {
     this.rejected = 0,
     this.draft,
     this.status,
+    this.tests = 0,
+    this.testsRejected = 0,
   });
 
   /// Null when every report was taken.
@@ -156,7 +160,81 @@ class CoverageUploadResult {
   /// The map's HTTP status when it refused.
   final int? status;
 
+  /// Transmit test entries the map kept.
+  final int tests;
+
+  /// Transmit test entries the map turned down.
+  final int testsRejected;
+
   bool get ok => problem == null;
+}
+
+/// How joining or leaving the leaderboard, or making or taking down a
+/// drive link, went.
+enum CoverageRequestOutcome {
+  /// Done.
+  ok,
+
+  /// Sharing is switched off.
+  sharingOff,
+
+  /// The leaderboard handle is already taken by someone else.
+  handleTaken,
+
+  /// The handle looks like a node ID, which the map won't show.
+  handleLooksLikeNode,
+
+  /// The map has no drive with this id from this phone. Upload it first.
+  notUploaded,
+
+  /// Too many requests: try again in a minute.
+  tooMany,
+
+  /// The map couldn't be reached.
+  offline,
+
+  /// The map refused the request or answered with an error.
+  refused,
+}
+
+/// A public link to one uploaded drive.
+@immutable
+class CoverageDriveLink {
+  const CoverageDriveLink({required this.token, required this.url});
+  final String token;
+  final String url;
+}
+
+/// What the phone keeps about one drive for the map: its random drive id,
+/// and the link to it while there is one.
+@immutable
+class CoverageDriveRecord {
+  const CoverageDriveRecord({required this.trip, this.link});
+
+  /// The random id sent with every report of the drive.
+  final String trip;
+
+  /// The public link to the drive, or null when there is none.
+  final CoverageDriveLink? link;
+
+  Map<String, Object?> toJson() => {
+    'trip': trip,
+    if (link != null) 'token': link!.token,
+    if (link != null) 'url': link!.url,
+  };
+
+  static CoverageDriveRecord? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final trip = json['trip'];
+    if (trip is! String || !coverageTripIdPattern.hasMatch(trip)) return null;
+    final token = json['token'], url = json['url'];
+    return CoverageDriveRecord(
+      trip: trip,
+      link: token is String && url is String
+          ? CoverageDriveLink(token: token, url: url)
+          : null,
+    );
+  }
 }
 
 /// How sending every unsent drive went.
@@ -230,6 +308,20 @@ class BastionCoverageUpload extends ChangeNotifier {
   static const uploadsKey = 'bastion.coverage.uploads';
   static const autoUploadKey = 'bastion.coverage.auto_upload';
   static const retryKey = 'bastion.coverage.retry';
+  static const drivesKey = 'bastion.coverage.drives';
+  static const boardJoinedKey = 'bastion.coverage.board_joined';
+  static const boardHandleKey = 'bastion.coverage.board_handle';
+
+  /// The map keeps at most this many characters of a leaderboard handle.
+  static const boardHandleLength = 24;
+
+  /// What the map refuses as a handle because it looks like a node ID.
+  static final _nodeIdLike = RegExp(r'^!?(?:[0-9a-f]{8}|(?:0x)?[0-9a-f]{8,})$');
+
+  /// Whether the map would refuse [handle] because it looks like a node
+  /// ID, such as `!a1b2c3d4`.
+  static bool looksLikeNodeId(String handle) =>
+      _nodeIdLike.hasMatch(handle.trim().toLowerCase());
 
   /// Waits between tries for drives that couldn't be sent because the map
   /// couldn't be reached. The last one repeats.
@@ -259,6 +351,9 @@ class BastionCoverageUpload extends ChangeNotifier {
   bool _autoUpload = false;
   String _mapperName = '';
   final _uploads = <int, CoverageUploadRecord>{};
+  final _driveRecords = <int, CoverageDriveRecord>{};
+  bool _boardJoined = false;
+  String _boardHandle = '';
   SimpleKeyPair? _keys;
   bool _busy = false;
   final _retry = <int>{};
@@ -294,6 +389,20 @@ class BastionCoverageUpload extends ChangeNotifier {
 
   /// When [trip] was last sent, or null if it never was.
   CoverageUploadRecord? uploadOf(int trip) => _uploads[trip];
+
+  /// The random id [trip] is sent under, or null before its first upload.
+  String? tripIdOf(int trip) => _driveRecords[trip]?.trip;
+
+  /// The public link to [trip], or null when there is none.
+  CoverageDriveLink? linkOf(int trip) => _driveRecords[trip]?.link;
+
+  /// Whether this phone is listed on the leaderboard. Off until the user
+  /// joins.
+  bool get boardJoined => _boardJoined;
+
+  /// The handle shown on the leaderboard. Empty means "Unnamed mapper".
+  /// Separate from [mapperName].
+  String get boardHandle => _boardHandle;
 
   /// Finished drives never sent, oldest first.
   List<int> get unsentTrips => [
@@ -465,6 +574,22 @@ class BastionCoverageUpload extends ChangeNotifier {
     _enabled = await prefs.getBool(enabledKey) ?? false;
     _autoUpload = await prefs.getBool(autoUploadKey) ?? false;
     _mapperName = await prefs.getString(mapperNameKey) ?? '';
+    _boardJoined = await prefs.getBool(boardJoinedKey) ?? false;
+    _boardHandle = await prefs.getString(boardHandleKey) ?? '';
+    _driveRecords.clear();
+    try {
+      final saved = jsonDecode(await prefs.getString(drivesKey) ?? '{}');
+      if (saved is Map) {
+        for (final e in saved.entries) {
+          final id = int.tryParse('${e.key}');
+          final record = CoverageDriveRecord.fromJson(e.value);
+          if (id != null && record != null) _driveRecords[id] = record;
+        }
+      }
+    } on FormatException {
+      // A damaged list only loses drive ids and links; links can be made
+      // again after the drive is uploaded again.
+    }
     _uploads.clear();
     try {
       final saved = jsonDecode(await prefs.getString(uploadsKey) ?? '{}');
@@ -521,6 +646,32 @@ class BastionCoverageUpload extends ChangeNotifier {
     }),
   );
 
+  Future<void> _saveDrives() => SharedPreferencesAsync().setString(
+    drivesKey,
+    jsonEncode({
+      for (final e in _driveRecords.entries) '${e.key}': e.value.toJson(),
+    }),
+  );
+
+  /// The random id [trip] is sent under, made and saved the first time,
+  /// so every report of the drive, and every resend, carries the same id.
+  Future<String> _tripId(int trip) async {
+    final existing = _driveRecords[trip];
+    if (existing != null) return existing.trip;
+    final id = newCoverageTripId(_random);
+    _driveRecords[trip] = CoverageDriveRecord(trip: id);
+    await _saveDrives();
+    return id;
+  }
+
+  /// Cleans a leaderboard handle the way the map does, and shortens it.
+  static String cleanHandle(String handle) {
+    final clean = handle
+        .replaceAll(RegExp(r'[\u0000-\u001f\u007f<>]'), '')
+        .trim();
+    return String.fromCharCodes(clean.runes.take(boardHandleLength));
+  }
+
   /// The phone's coverage key, made on first use. It is used only for
   /// coverage and is not the radio's identity, so reports can't be tied
   /// to the radio.
@@ -539,6 +690,7 @@ class BastionCoverageUpload extends ChangeNotifier {
   CoverageDraft draftOf(int trip) => buildCoverageDraft(
     samples: _drives.samplesOf(trip: trip),
     points: _drives.pointsOf(trip),
+    tests: _drives.testsOf(trip: trip),
     cellOf: _cellOf,
     now: _clock(),
   );
@@ -573,13 +725,15 @@ class BastionCoverageUpload extends ChangeNotifier {
     }
     _busy = true;
     notifyListeners();
-    var stored = 0, rejected = 0;
+    var stored = 0, rejected = 0, tests = 0, testsRejected = 0;
     try {
       final requests = await signCoverageReports(
         draft.samples,
         await _coverageKeys(),
         created: _clock(),
         mapperName: _mapperName,
+        trip: await _tripId(trip),
+        tests: draft.tests,
       );
       for (final request in requests) {
         final CoverageResponse res;
@@ -613,6 +767,10 @@ class BastionCoverageUpload extends ChangeNotifier {
             if (n is int) rejected += n;
           }
         }
+        final kept = answer['tests'];
+        tests += kept is int ? kept : 0;
+        final turnedDown = answer['testsRejected'];
+        testsRejected += turnedDown is int ? turnedDown : 0;
       }
       _uploads[trip] = CoverageUploadRecord(time: _clock(), stored: stored);
       await _saveUploads();
@@ -630,6 +788,8 @@ class BastionCoverageUpload extends ChangeNotifier {
         stored: stored,
         rejected: rejected,
         draft: draft,
+        tests: tests,
+        testsRejected: testsRejected,
       );
     } finally {
       _busy = false;
@@ -694,11 +854,156 @@ class BastionCoverageUpload extends ChangeNotifier {
       _retry.clear();
       await _saveRetry();
       _scheduleRetry();
+      // The map removed links and the leaderboard entry too. The drive
+      // ids are kept, so a drive sent again keeps its id.
+      for (final e in _driveRecords.entries.toList()) {
+        _driveRecords[e.key] = CoverageDriveRecord(trip: e.value.trip);
+      }
+      await _saveDrives();
+      _boardJoined = false;
+      await SharedPreferencesAsync().setBool(boardJoinedKey, false);
       return erased is int ? erased : 0;
     } finally {
       _busy = false;
       notifyListeners();
     }
+  }
+
+  /// Sends one signed request that isn't an upload, and turns the
+  /// common failures into an outcome, with the map's status and answer.
+  Future<(CoverageRequestOutcome, int?, Map<String, Object?>)> _control(
+    String path,
+    SignedCoverageRequest request,
+  ) async {
+    final CoverageResponse res;
+    try {
+      res = await _transport(_endpoint(path), request);
+    } on Exception {
+      return (CoverageRequestOutcome.offline, null, const <String, Object?>{});
+    }
+    final outcome = switch (res.status) {
+      200 => CoverageRequestOutcome.ok,
+      429 => CoverageRequestOutcome.tooMany,
+      _ => CoverageRequestOutcome.refused,
+    };
+    return (outcome, res.status, _decode(res.body));
+  }
+
+  Future<T> _whileBusy<T>(Future<T> Function() run) async {
+    _busy = true;
+    notifyListeners();
+    try {
+      return await run();
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Lists this phone on the leaderboard under [handle], or as "Unnamed
+  /// mapper" when it is empty. Also used to change the handle. Needs
+  /// sharing on. The handle is kept apart from the mapper name.
+  Future<CoverageRequestOutcome> joinBoard(String handle) async {
+    if (!_enabled) return CoverageRequestOutcome.sharingOff;
+    final clean = cleanHandle(handle);
+    if (looksLikeNodeId(clean)) {
+      return CoverageRequestOutcome.handleLooksLikeNode;
+    }
+    return _whileBusy(() async {
+      final request = await signCoverageBoard(
+        await _coverageKeys(),
+        now: _clock(),
+        join: true,
+        handle: clean,
+      );
+      final (outcome, status, answer) = await _control('/v1/board', request);
+      if (status == 409) return CoverageRequestOutcome.handleTaken;
+      if (status == 400 && '${answer['error']}'.contains('node ID')) {
+        return CoverageRequestOutcome.handleLooksLikeNode;
+      }
+      if (outcome != CoverageRequestOutcome.ok) return outcome;
+      _boardJoined = true;
+      _boardHandle = clean;
+      final prefs = SharedPreferencesAsync();
+      await prefs.setBool(boardJoinedKey, true);
+      await prefs.setString(boardHandleKey, clean);
+      return CoverageRequestOutcome.ok;
+    });
+  }
+
+  /// Takes this phone off the leaderboard. Works with sharing off.
+  Future<CoverageRequestOutcome> leaveBoard() => _whileBusy(() async {
+    final request = await signCoverageBoard(
+      await _coverageKeys(),
+      now: _clock(),
+      join: false,
+    );
+    final (outcome, _, _) = await _control('/v1/board', request);
+    if (outcome != CoverageRequestOutcome.ok) return outcome;
+    _boardJoined = false;
+    await SharedPreferencesAsync().setBool(boardJoinedKey, false);
+    return CoverageRequestOutcome.ok;
+  });
+
+  /// Makes a public link to [trip], which must have been uploaded with
+  /// its drive id. Asking again gives the same link until it is taken
+  /// down. Needs sharing on.
+  Future<CoverageRequestOutcome> createLink(int trip) async {
+    if (!_enabled) return CoverageRequestOutcome.sharingOff;
+    final record = _driveRecords[trip];
+    if (record == null || _uploads[trip] == null) {
+      return CoverageRequestOutcome.notUploaded;
+    }
+    return _whileBusy(() async {
+      final request = await signCoverageShare(
+        await _coverageKeys(),
+        now: _clock(),
+        trip: record.trip,
+        action: CoverageShareAction.create,
+      );
+      final (outcome, status, answer) = await _control('/v1/share', request);
+      if (status == 404) {
+        return CoverageRequestOutcome.notUploaded;
+      }
+      if (outcome != CoverageRequestOutcome.ok) return outcome;
+      final token = answer['token'], url = answer['url'];
+      if (token is! String || url is! String || !_isMapLink(url)) {
+        return CoverageRequestOutcome.refused;
+      }
+      _driveRecords[trip] = CoverageDriveRecord(
+        trip: record.trip,
+        link: CoverageDriveLink(token: token, url: url),
+      );
+      await _saveDrives();
+      return CoverageRequestOutcome.ok;
+    });
+  }
+
+  /// Takes down the link to [trip]. Works with sharing off, so a link can
+  /// always be removed. The link stops working within about a minute.
+  Future<CoverageRequestOutcome> revokeLink(int trip) async {
+    final record = _driveRecords[trip];
+    if (record == null) return CoverageRequestOutcome.notUploaded;
+    return _whileBusy(() async {
+      final request = await signCoverageShare(
+        await _coverageKeys(),
+        now: _clock(),
+        trip: record.trip,
+        action: CoverageShareAction.revoke,
+      );
+      final (outcome, _, _) = await _control('/v1/share', request);
+      if (outcome != CoverageRequestOutcome.ok) return outcome;
+      // Revoked, or the map had no link: either way there is none now.
+      _driveRecords[trip] = CoverageDriveRecord(trip: record.trip);
+      await _saveDrives();
+      return CoverageRequestOutcome.ok;
+    });
+  }
+
+  /// A link the map handed back must point at the map itself.
+  bool _isMapLink(String url) {
+    final u = Uri.tryParse(url);
+    return u != null && u.scheme == 'https' && u.host == _server.host;
   }
 
   static Map<String, Object?> _decode(String body) {
