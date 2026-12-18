@@ -49,8 +49,25 @@ class HomePage extends StatelessWidget {
       final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(
           color: Theme.of(context).colorScheme.onSurfaceVariant);
       return ListView(padding: NxSpace.page.safeBottom(context), children: [
-        if (trip.sos.active) ...[_SosBanner(trip: trip), const SizedBox(height: NxSpace.sm)],
+        if (trip.sos.shown) ...[_SosBanner(trip: trip), const SizedBox(height: NxSpace.sm)],
+        if (trip.okRequest case final request?) ...[
+          _OkRequestBanner(radio: radio, request: request),
+          const SizedBox(height: NxSpace.sm),
+        ],
         _ConsoleCard(radio: radio, onConnect: onConnect, onTryDemo: onTryDemo),
+        if (radio.linkSilent)
+          NxBanner(
+            key: const ValueKey('home-link-silent'),
+            tone: NxTone.warning,
+            icon: Icons.portable_wifi_off,
+            title: l.homeLinkSilentTitle,
+            message: l.homeLinkSilentBody(radio.linkQuietFor?.inMinutes ?? 0),
+            action: FilledButton(
+              key: const ValueKey('home-link-reconnect'),
+              onPressed: radio.reconnectSilentLink,
+              child: Text(l.homeLinkReconnect),
+            ),
+          ),
         if (radio.isReady)
           if (BastionFirmware.advice(radio.firmwareVersion) case final advice?)
             NxBanner(
@@ -141,6 +158,7 @@ class HomePage extends StatelessWidget {
         _TripCard(radio: radio),
         NxSectionLabel(l.homeCheckIn),
         _CheckInButtons(radio: radio),
+        _OkSweepCard(radio: radio),
         NxSectionLabel(l.homeEmergency),
         _SosButton(trip: trip),
         const SizedBox(height: NxSpace.xs),
@@ -189,7 +207,7 @@ class _ConsoleCard extends StatelessWidget {
     // NOTORYX Core's instrument face: live numbers in one glass panel.
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       NxGlassLabel(ready
-          ? '${l.homeConnected} · ${node == null ? l.homeYourRadio : node.longName ?? node.shortName ?? l.homeYourRadio}'
+          ? '${radio.linkSilent ? l.homeConnectedSilent : l.homeConnected} · ${node == null ? l.homeYourRadio : node.longName ?? node.shortName ?? l.homeYourRadio}'
           : l.homeNotConnected),
       NxGlassPanel(
         key: const ValueKey('home-readouts'),
@@ -314,7 +332,21 @@ class _CheckInButtonsState extends State<_CheckInButtons> {
       const SizedBox(height: NxSpace.xs),
       Wrap(spacing: NxSpace.xs, runSpacing: NxSpace.xs, children: [
         for (final label in checkInLabels.skip(1))
-          OutlinedButton(onPressed: enabled ? () => _checkIn(label) : null, child: Text(label)),
+          urgentCheckInLabels.contains(label)
+              ? OutlinedButton.icon(
+                  key: ValueKey('checkin-$label'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                    side: BorderSide(color: Theme.of(context).colorScheme.error),
+                  ),
+                  onPressed: enabled ? () => _checkIn(label) : null,
+                  icon: const Icon(Icons.priority_high, size: 18),
+                  label: Text(label),
+                )
+              : OutlinedButton(
+                  key: ValueKey('checkin-$label'),
+                  onPressed: enabled ? () => _checkIn(label) : null,
+                  child: Text(label)),
       ]),
       const SizedBox(height: NxSpace.xs),
       if (blocked != null)
@@ -410,7 +442,7 @@ class _SosButtonState extends State<_SosButton> with SingleTickerProviderStateMi
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final enabled = widget.trip.sosBlocked == null && !widget.trip.sos.active;
+    final enabled = widget.trip.sosBlocked == null && !widget.trip.sos.shown;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Semantics(
         button: true,
@@ -419,6 +451,7 @@ class _SosButtonState extends State<_SosButton> with SingleTickerProviderStateMi
         onTap: enabled ? _confirm : null,
         excludeSemantics: true,
         child: GestureDetector(
+          key: const ValueKey('home-sos-hold'),
           onTapDown: enabled ? (_) => _hold.forward() : null,
           onTapUp: (_) => _hold.reverse(),
           onTapCancel: () => _hold.reverse(),
@@ -466,8 +499,8 @@ class _SosBanner extends StatelessWidget {
     final detail = sos.acknowledgedBy != null
         ? l.homeSosReplied(sos.acknowledgedBy!)
         : next != null
-            ? l.homeSosNext(sos.sends, sosMaxSends, _time(next)) + (sos.intervalScale > 1 ? l.homeSosBusy : '')
-            : l.homeSosDone(sosMaxSends);
+            ? l.homeSosNextOpen(sos.sends, _time(next)) + (sos.intervalScale > 1 ? l.homeSosBusy : '')
+            : l.homeSosWaiting;
     return Semantics(liveRegion: true, child: Card(
       color: scheme.errorContainer,
       child: Padding(
@@ -488,6 +521,148 @@ class _SosBanner extends StatelessWidget {
         ]),
       ),
     ));
+  }
+}
+
+/// Someone asked this radio "Are you OK?": answer with one tap.
+class _OkRequestBanner extends StatefulWidget {
+  const _OkRequestBanner({required this.radio, required this.request});
+  final MeshtasticRadioCoordinator radio;
+  final OkRequest request;
+  @override
+  State<_OkRequestBanner> createState() => _OkRequestBannerState();
+}
+
+class _OkRequestBannerState extends State<_OkRequestBanner> {
+  bool _sending = false;
+  String? _error;
+
+  Future<void> _answer(String label) async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await widget.radio.trip.answerOkRequest(label);
+    } catch (e) {
+      if (mounted) setState(() => _error = e is StateError ? e.message : '$e');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final ready = widget.radio.isReady && !_sending;
+    return NxBanner(
+      key: const ValueKey('home-ok-request'),
+      tone: NxTone.info,
+      icon: Icons.help_outline,
+      title: l.okReqTitle(widget.radio.nodeName(widget.request.from)),
+      message: _error ?? l.okReqBody,
+      action: Wrap(spacing: NxSpace.xs, runSpacing: NxSpace.xs, children: [
+        FilledButton(
+          key: const ValueKey('ok-request-ok'),
+          onPressed: ready ? () => _answer(checkInLabels.first) : null,
+          child: Text(checkInLabels.first),
+        ),
+        OutlinedButton(
+          key: const ValueKey('ok-request-help'),
+          onPressed: ready ? () => _answer('Need help') : null,
+          child: const Text('Need help'),
+        ),
+        TextButton(onPressed: widget.radio.trip.dismissOkRequest, child: Text(l.okReqDismiss)),
+      ]),
+    );
+  }
+}
+
+/// "Are you OK?" for the whole team: one tap asks every trip contact, then
+/// shows who answered, with what, and who hasn't.
+class _OkSweepCard extends StatefulWidget {
+  const _OkSweepCard({required this.radio});
+  final MeshtasticRadioCoordinator radio;
+  @override
+  State<_OkSweepCard> createState() => _OkSweepCardState();
+}
+
+class _OkSweepCardState extends State<_OkSweepCard> {
+  bool _sending = false;
+  String? _error;
+
+  Future<void> _ask() async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await widget.radio.trip.startSweep();
+    } catch (e) {
+      if (mounted) setState(() => _error = e is StateError ? e.message : '$e');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final trip = widget.radio.trip;
+    final sweep = trip.sweep;
+    final answers = trip.sweepAnswers;
+    final answered = answers.values.where((a) => a != null).length;
+    return Padding(
+      padding: const EdgeInsets.only(top: NxSpace.sm),
+      child: Card(key: const ValueKey('home-ok-sweep'), child: Padding(
+        padding: const EdgeInsets.all(NxSpace.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          OutlinedButton.icon(
+            key: const ValueKey('ok-sweep-send'),
+            onPressed: trip.sweepBlocked == null && !_sending ? _ask : null,
+            icon: const Icon(Icons.groups_outlined),
+            label: Text(l.okSweepSend),
+          ),
+          if (sweep == null)
+            Padding(
+              padding: const EdgeInsets.only(top: NxSpace.xs),
+              child: Text(l.okSweepHint, style: Theme.of(context).textTheme.bodySmall),
+            )
+          else ...[
+            const SizedBox(height: NxSpace.xs),
+            Row(children: [
+              Expanded(child: Text(
+                '${l.okSweepAskedAt(_time(sweep.at))} • ${l.okSweepAnswered(answered, answers.length)}',
+                style: Theme.of(context).textTheme.titleSmall)),
+              TextButton(onPressed: trip.clearSweep, child: Text(l.okSweepClear)),
+            ]),
+            for (final e in answers.entries)
+              ListTile(
+                key: ValueKey('ok-sweep-${e.key}'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  e.value == null
+                      ? Icons.hourglass_empty
+                      : urgentCheckInLabels.contains(e.value)
+                          ? Icons.priority_high
+                          : Icons.check_circle_outline,
+                  color: e.value == null
+                      ? scheme.onSurfaceVariant
+                      : urgentCheckInLabels.contains(e.value)
+                          ? scheme.error
+                          : scheme.primary,
+                ),
+                title: Text(widget.radio.nodeName(e.key)),
+                subtitle: Text(e.value ?? l.okSweepNoAnswer),
+              ),
+          ],
+          if (_error != null)
+            Text(_error!, style: TextStyle(color: scheme.error)),
+        ]),
+      )),
+    );
   }
 }
 

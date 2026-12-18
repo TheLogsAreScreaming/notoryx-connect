@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'bastion_chat_message.dart';
@@ -227,7 +228,12 @@ class BastionDemoRadio extends MeshtasticRadioCoordinator {
   @override
   List<MeshtasticNode> get allNodes => List.unmodifiable(_demoNodes);
   @override
-  List<BastionChatMessage> get messages => List.unmodifiable(_demoMessages);
+  List<BastionChatMessage> get messages {
+    return List.unmodifiable([
+      for (final m in _demoMessages)
+        if (!trip.isQuiet(m)) m,
+    ]);
+  }
   @override
   List<BastionChatMessage> get allMessages => List.unmodifiable(_demoMessages);
   @override
@@ -418,13 +424,25 @@ class BastionDemoRadio extends MeshtasticRadioCoordinator {
     return id;
   }
 
+  /// A direct message from a demo node arrives now.
+  @visibleForTesting
+  void receiveForTest(int from, String text) {
+    _demoMessages.add(BastionChatMessage(
+      packetId: _nextPacket++, from: from, to: localNum, channel: 0, text: text, timestamp: _clock(),
+      direction: BastionMessageDirection.incoming, deliveryState: BastionDeliveryState.received,
+    ));
+    notifyListeners();
+  }
+
   @override
   Future<void> sendReaction(BastionChatMessage target, String emoji) async {
     await _send(text: emoji, destination: target.isBroadcast ? 0xffffffff : target.from,
         channel: target.channel, replyId: target.packetId, isReaction: true);
   }
 
-  static String _replyTo(String text) {
+  String _replyTo(String text) {
+    // A contact answers "Are you OK?" with a check-in, as a real app would.
+    if (isOkRequest(text)) return checkInText("I'm OK", _clock().toUtc());
     final lower = text.toLowerCase();
     if (lower.contains('position') || lower.contains('where')) return 'About 2 km up the east trail.';
     if (lower.contains('assist') || lower.contains('help')) return 'On our way to you now.';

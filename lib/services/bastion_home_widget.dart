@@ -85,7 +85,7 @@ class WidgetSnapshot {
       messages: unread == 0
           ? 'No unread messages'
           : '$unread unread${showMessage && last != null ? ' • ${radio.nodeName(last.from)}: ${last.text}' : ''}',
-      alert: sos.active
+      alert: sos.shown
           ? 'SOS active'
           : overdue.isNotEmpty
               ? 'Overdue: ${overdue.map(radio.nodeName).join(', ')}'
