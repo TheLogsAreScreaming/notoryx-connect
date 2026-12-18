@@ -201,10 +201,15 @@ class SosState {
   static const idle = SosState();
 
   /// Whether another transmission is due at [now].
-  bool dueAt(DateTime now) =>
-      active &&
-      acknowledgedBy == null &&
-      (lastSentAt == null || now.difference(lastSentAt!) >= interval);
+  /// A clock that jumped back (last send "in the future") counts as due, so
+  /// a wrong phone clock can never stall an SOS.
+  bool dueAt(DateTime now) {
+    if (!active || acknowledgedBy != null) return false;
+    final last = lastSentAt;
+    if (last == null) return true;
+    final since = now.difference(last);
+    return since.isNegative || since >= interval;
+  }
 
   /// When the next repeat goes out, or null when none will.
   DateTime? get nextSendAt => !active || acknowledgedBy != null ? null : lastSentAt?.add(interval);
@@ -305,6 +310,7 @@ String sosText(DateTime at, {double? latitude, double? longitude, int? battery})
         latitude: latitude, longitude: longitude, battery: battery, sayNoPosition: true);
 
 const _checkInTag = '[NOTORYX Check-in] ';
+const _sosTag = '[NOTORYX SOS]';
 const _okRequestTag = '[NOTORYX Check] Are you OK?';
 
 /// The "Are you OK?" request. Its own tag, so apps that read check-ins never
@@ -348,6 +354,10 @@ abstract interface class TripRadio {
 
   /// This radio's reading of how busy the channel is (percent), if known.
   double? get channelUtilization;
+
+  /// The link is up but nothing has come in from the radio for a while.
+  /// SOS sends wait instead of going into a link that passes nothing.
+  bool get linkSilent;
   String nodeName(int node);
   Future<int> sendText({required String text, required int destination, required int channel});
   void alert(BastionFieldAlert alert);
@@ -375,7 +385,8 @@ class BastionTripController extends ChangeNotifier {
   SosState _sos = SosState.idle;
   OkSweep? _sweep;
   final Set<int> _okRequestsDone = {};
-  List<int> _quietPackets = const [];
+  List<String> _quietSends = const [];
+  String? _pendingAlert;
   bool _reminderShown = false;
   final Set<int> _overdueAlerted = {};
   String? _problem;
@@ -389,19 +400,22 @@ class BastionTripController extends ChangeNotifier {
   CheckInRecord? get lastCheckIn => _checkIns.isEmpty ? null : _checkIns.first;
   SosState get sos => _sos;
 
-  /// Messages sent for a silent (duress) SOS or alert. They are kept out of
-  /// the chats so nothing on screen shows them.
-  Set<int> get quietPackets => _quietPackets.toSet();
-
-  /// Texts being sent quietly right now, hidden before their packet ids
-  /// are known so they never flash up in a chat.
-  final Set<String> _quietTexts = {};
+  /// Messages sent for a silent (duress) SOS or alert, as recipient and
+  /// text. They are kept out of the chats so nothing on screen shows them.
+  /// Marked by recipient and text rather than packet id, because a resend
+  /// (for example after fetching a missing key) gets a new id. Every such
+  /// text carries the time to the minute, so nothing else matches.
+  static String _quietKey(int to, String text) => '$to|$text';
+  static const _keptQuietSends = 200;
 
   /// Whether [m] was sent quietly and must stay out of the chats.
   bool isQuiet(BastionChatMessage m) =>
-      m.direction == BastionMessageDirection.outgoing &&
-      (_quietTexts.contains(m.text) || _quietPackets.contains(m.packetId));
-  static const _keptQuietPackets = 200;
+      m.direction == BastionMessageDirection.outgoing && _quietSends.contains(_quietKey(m.to, m.text));
+
+  /// A duress message waiting for a radio. It is held here, not in the
+  /// send queue, so no queued count shows it.
+  @visibleForTesting
+  String? get pendingAlert => _pendingAlert;
 
   /// The latest "Are you OK?" sent to the trip contacts, or null.
   OkSweep? get sweep => _sweep;
@@ -439,7 +453,8 @@ class BastionTripController extends ChangeNotifier {
         if (json['sweep'] case final Map sweep) {
           _sweep = OkSweep.fromJson(sweep.cast<String, Object?>());
         }
-        _quietPackets = [for (final p in json['quiet'] as List? ?? const []) p as int];
+        _quietSends = [for (final p in json['quiet'] as List? ?? const []) p as String];
+        _pendingAlert = json['pendingAlert'] as String?;
       }
     } catch (_) {
       _problem = 'Saved trip details could not be read; the trip starts empty.';
@@ -450,7 +465,7 @@ class BastionTripController extends ChangeNotifier {
 
   /// Checks run only while a trip or an SOS needs them.
   void _updateTimer() {
-    final needed = _plan.active || _sos.active;
+    final needed = _plan.active || _sos.active || _pendingAlert != null;
     if (needed) {
       _timer ??= Timer.periodic(const Duration(seconds: 30), (_) => tick());
     } else {
@@ -466,7 +481,8 @@ class BastionTripController extends ChangeNotifier {
         'checkIns': [for (final c in _checkIns) c.toJson()],
         if (_sos.active) 'sos': _sos.toJson(),
         if (_sweep case final sweep?) 'sweep': sweep.toJson(),
-        if (_quietPackets.isNotEmpty) 'quiet': _quietPackets,
+        if (_quietSends.isNotEmpty) 'quiet': _quietSends,
+        if (_pendingAlert != null) 'pendingAlert': _pendingAlert,
       }));
     } catch (error) {
       _problem = 'Trip details could not be saved ($error).';
@@ -549,7 +565,15 @@ class BastionTripController extends ChangeNotifier {
   Future<Map<int, int>> _sendToMembers(String text, List<int> members, {bool quiet = false}) async {
     final packets = <int, int>{};
     Object? lastError;
-    if (quiet) _quietTexts.add(text);
+    // Marked before sending, so the message never flashes up in a chat. A
+    // shown send of the same words (a visible SOS in the same minute as a
+    // silent one) is shown.
+    final keys = [for (final m in members) _quietKey(m, text)];
+    if (quiet) {
+      _hide(keys);
+    } else if (_quietSends.isNotEmpty) {
+      _quietSends = [for (final k in _quietSends) if (!keys.contains(k)) k];
+    }
     for (final member in members) {
       try {
         packets[member] = await _radio.sendText(text: text, destination: member, channel: 0);
@@ -557,19 +581,16 @@ class BastionTripController extends ChangeNotifier {
         lastError = error;
       }
     }
-    if (quiet) {
-      _quietTexts.remove(text);
-      _hide(packets.values);
+    if (!quiet) {
       // A silent send leaves no trace, not even a problem banner.
-    } else {
       _problem = lastError == null ? null : 'Not every message could be queued ($lastError).';
     }
     return packets;
   }
 
-  void _hide(Iterable<int> packets) {
-    final all = [..._quietPackets, ...packets];
-    _quietPackets = all.length > _keptQuietPackets ? all.sublist(all.length - _keptQuietPackets) : all;
+  void _hide(Iterable<String> keys) {
+    final all = [..._quietSends, ...keys];
+    _quietSends = all.length > _keptQuietSends ? all.sublist(all.length - _keptQuietSends) : all;
   }
 
   /// Starts an SOS: sends now, then repeats until a trip contact replies or
@@ -583,39 +604,64 @@ class BastionTripController extends ChangeNotifier {
     if (_sos.shown) return;
     final now = _clock().toUtc();
     _sos = SosState(active: true, startedAt: now);
-    _updateTimer();
     notifyListeners();
+    // The first send is marked before the repeat timer starts, so the two
+    // can never both send.
     await _sendSos(now);
+    _updateTimer();
   }
 
   /// Starts an SOS that nothing on screen shows, for the duress PIN. It
   /// needs no radio right now: it goes out as soon as one is ready.
   /// Does nothing without trip contacts or an SOS channel.
+  ///
+  /// Every duress unlock is a new emergency: it replaces any SOS already
+  /// open (acknowledged or not, silent or shown) with a fresh silent one
+  /// that sends now and repeats until a contact answers this one.
   Future<void> startSilentSos() async {
-    if (_sos.active) return;
     if (_plan.members.isEmpty && _plan.sosChannel < 0) return;
     final now = _clock().toUtc();
     _sos = SosState(active: true, startedAt: now, silent: true);
+    notifyListeners();
+    if (_radio.isReady && !_radio.linkSilent) {
+      await _sendSos(now);
+    } else {
+      await _save();
+    }
     _updateTimer();
-    await _save();
-    if (_radio.isReady) await _sendSos(now);
   }
 
-  /// Sends [text] once to the trip contacts, kept out of the chats. For the
-  /// duress PIN's own alert message.
-  /// Without a radio it waits in the send queue like any message.
+  /// Sends [text] once to the trip contacts and the SOS channel, kept out
+  /// of the chats. For the duress PIN's own alert message. Without a ready
+  /// radio it waits here, saved, and goes out once one is ready.
   Future<void> sendQuietAlert(String text) async {
-    if (_plan.members.isEmpty || text.trim().isEmpty) return;
+    if ((_plan.members.isEmpty && _plan.sosChannel < 0) || text.trim().isEmpty) return;
     final status = _radio.localStatus;
     String message;
     try {
-      message = _withExtras(text.trim(),
+      // Stamped, so each alert is its own message and can be told apart.
+      message = _withExtras('${text.trim()} | ${_stamp(_clock())} UTC',
           latitude: status.latitude, longitude: status.longitude, battery: status.battery);
     } on ArgumentError {
       message = text.trim();
     }
+    _pendingAlert = message;
+    if (_radio.isReady && !_radio.linkSilent) {
+      await _sendPendingAlert();
+    } else {
+      await _save();
+      _updateTimer();
+    }
+  }
+
+  Future<void> _sendPendingAlert() async {
+    final message = _pendingAlert;
+    if (message == null) return;
+    _pendingAlert = null;
     await _sendToMembers(message, _plan.members, quiet: true);
+    if (_plan.sosChannel >= 0) await _broadcast(message, _plan.sosChannel, quiet: true);
     await _save();
+    _updateTimer();
   }
 
   /// Stops the SOS. With [allClear] the recipients are told you are safe.
@@ -647,14 +693,16 @@ class BastionTripController extends ChangeNotifier {
   }
 
   Future<void> _broadcast(String text, int channel, {bool quiet = false}) async {
-    if (quiet) _quietTexts.add(text);
+    final key = _quietKey(0xffffffff, text);
+    if (quiet) {
+      _hide([key]);
+    } else {
+      _quietSends = [for (final k in _quietSends) if (k != key) k];
+    }
     try {
-      final id = await _radio.sendText(text: text, destination: 0xffffffff, channel: channel);
-      if (quiet) _hide([id]);
+      await _radio.sendText(text: text, destination: 0xffffffff, channel: channel);
     } catch (error) {
       if (!quiet) _problem = 'SOS could not be queued on channel $channel ($error).';
-    } finally {
-      _quietTexts.remove(text);
     }
   }
 
@@ -760,10 +808,13 @@ class BastionTripController extends ChangeNotifier {
         }
         await _save();
         notifyListeners();
-      } else if (_sos.dueAt(now) && _radio.isReady) {
+      } else if (_sos.dueAt(now) && _radio.isReady && !_radio.linkSilent) {
+        // On a silent link the send waits (and isn't counted) until the
+        // link works again; the app reconnects it meanwhile.
         await _sendSos(now);
       }
     }
+    if (_pendingAlert != null && _radio.isReady && !_radio.linkSilent) await _sendPendingAlert();
     if (!_plan.active) return;
     if (_plan.reminderMinutes > 0 && !_reminderShown) {
       final since = lastCheckIn?.at ?? _plan.startedAt;
@@ -783,7 +834,9 @@ class BastionTripController extends ChangeNotifier {
     }
   }
 
-  /// The trip contact who sent a direct message after the SOS started.
+  /// The trip contact who answered the SOS: a direct message after it
+  /// started that is not one of their own automatic messages (a check-in,
+  /// their own SOS, an "Are you OK?").
   String? _sosReply() {
     final started = _sos.startedAt;
     final me = _radio.localNodeNum;
@@ -793,8 +846,9 @@ class BastionTripController extends ChangeNotifier {
           m.to == me &&
           _plan.members.contains(m.from) &&
           !m.timestamp.isBefore(started) &&
-          // Their own "Are you OK?" is not an answer to the SOS.
-          !isOkRequest(m.text)) {
+          !isOkRequest(m.text) &&
+          checkInLabelOf(m.text) == null &&
+          !m.text.startsWith(_sosTag)) {
         return _radio.nodeName(m.from);
       }
     }

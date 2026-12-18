@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -35,6 +36,40 @@ class BastionLocalDeviceAuth implements BastionDeviceAuth {
   Future<bool> authenticate(String reason) => _auth.authenticate(localizedReason: reason);
 }
 
+/// Where PIN hashes are kept. Separate so tests avoid the platform.
+abstract interface class BastionPinVault {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
+
+/// The phone's secure storage: Android Keystore or the Apple keychain.
+class BastionSecurePinVault implements BastionPinVault {
+  const BastionSecurePinVault();
+  static const _storage = FlutterSecureStorage();
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) => _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
+/// What a PIN on the lock screen did.
+enum PinUnlock {
+  /// The app opened (the app PIN or the duress PIN; they look the same).
+  opened,
+
+  /// Not a PIN this app knows.
+  wrong,
+
+  /// Too many wrong tries: wait for [BastionAppLock.pinWait] first.
+  wait,
+}
+
 /// What the duress PIN sends, silently, to the trip contacts.
 enum DuressAction {
   /// An SOS that repeats until a contact replies, like the SOS button.
@@ -56,9 +91,35 @@ const duressMessageLimit = 120;
 /// Only the screen is locked: the radio link, alerts and background work
 /// carry on underneath. It is off until the person turns it on.
 class BastionAppLock extends ChangeNotifier {
-  BastionAppLock({BastionDeviceAuth? auth, DateTime Function()? now})
+  BastionAppLock({BastionDeviceAuth? auth, DateTime Function()? now, BastionPinVault? vault})
       : _auth = auth ?? BastionLocalDeviceAuth(),
-        _now = now ?? DateTime.now;
+        _now = now ?? DateTime.now,
+        _vault = vault ?? const BastionSecurePinVault();
+
+  final BastionPinVault _vault;
+  static const _failuresKey = 'bastion.app_lock.pin_failures';
+  static const _waitUntilKey = 'bastion.app_lock.pin_wait_until';
+
+  /// Wrong PINs allowed before each further try has to wait.
+  static const freeTries = 5;
+  int _failures = 0;
+  DateTime? _waitUntil;
+
+  /// How long until a PIN can be tried again; zero when it can now.
+  Duration get pinWait {
+    final until = _waitUntil;
+    if (until == null) return Duration.zero;
+    final left = until.difference(_now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// 30 seconds after the fifth wrong PIN, doubling each time, at most
+  /// 15 minutes.
+  static Duration waitAfter(int failures) {
+    if (failures < freeTries) return Duration.zero;
+    final seconds = 30 * (1 << (failures - freeTries).clamp(0, 5));
+    return Duration(seconds: seconds.clamp(30, 900));
+  }
 
   static final instance = BastionAppLock();
   static const _key = 'bastion.app_lock';
@@ -106,8 +167,11 @@ class BastionAppLock extends ChangeNotifier {
     try {
       final prefs = SharedPreferencesAsync();
       _enabled = await prefs.getBool(_key) ?? false;
-      _pin = await prefs.getString(_pinKey);
-      _duressPin = await prefs.getString(_duressKey);
+      _pin = await _vault.read(_pinKey);
+      _duressPin = await _vault.read(_duressKey);
+      _failures = await prefs.getInt(_failuresKey) ?? 0;
+      final until = await prefs.getInt(_waitUntilKey);
+      _waitUntil = until == null ? null : DateTime.fromMillisecondsSinceEpoch(until);
       _duressAction = DuressAction.values.asNameMap()[await prefs.getString(_duressActionKey)] ?? DuressAction.sos;
       _duressMessage = await prefs.getString(_duressMessageKey) ?? defaultDuressMessage;
     } catch (_) {
@@ -153,18 +217,17 @@ class BastionAppLock extends ChangeNotifier {
   Future<bool> setPin(String? pin, String reason) async {
     if (pin != null && !pinPattern.hasMatch(pin)) throw ArgumentError('A PIN is 4 to 8 digits.');
     if (await _auth.isAvailable() && !await _confirm(reason)) return false;
-    final prefs = SharedPreferencesAsync();
     if (pin == null) {
       _pin = null;
       _duressPin = null;
-      await prefs.remove(_pinKey);
-      await prefs.remove(_duressKey);
+      await _vault.delete(_pinKey);
+      await _vault.delete(_duressKey);
     } else {
       if (_duressPin != null && await _matches(pin, _duressPin!)) {
         throw ArgumentError('The app PIN must differ from the duress PIN.');
       }
       _pin = await _hash(pin);
-      await prefs.setString(_pinKey, _pin!);
+      await _vault.write(_pinKey, _pin!);
     }
     notifyListeners();
     return true;
@@ -179,13 +242,12 @@ class BastionAppLock extends ChangeNotifier {
       if (await _matches(pin, _pin!)) throw ArgumentError('The duress PIN must differ from the app PIN.');
     }
     if (await _auth.isAvailable() && !await _confirm(reason)) return false;
-    final prefs = SharedPreferencesAsync();
     if (pin == null) {
       _duressPin = null;
-      await prefs.remove(_duressKey);
+      await _vault.delete(_duressKey);
     } else {
       _duressPin = await _hash(pin);
-      await prefs.setString(_duressKey, _duressPin!);
+      await _vault.write(_duressKey, _duressPin!);
     }
     notifyListeners();
     return true;
@@ -207,23 +269,65 @@ class BastionAppLock extends ChangeNotifier {
 
   /// Opens the app with a PIN. The app PIN and the duress PIN both open it
   /// the same way, so whoever watches sees no difference; the duress PIN
-  /// also calls [onDuress]. Returns false for a wrong PIN.
-  Future<bool> unlockWithPin(String pin) async {
+  /// also calls [onDuress]. Both PINs are always checked, so the time taken
+  /// doesn't tell them apart either. After [freeTries] wrong PINs each try
+  /// waits (see [waitAfter]), for both PINs alike.
+  Future<PinUnlock> unlockWithPin(String pin) async {
     final stored = _pin;
-    if (!_locked || stored == null) return false;
-    final duress = _duressPin != null && await _matches(pin, _duressPin!);
-    if (!duress && !await _matches(pin, stored)) return false;
+    if (!_locked || stored == null) return PinUnlock.wrong;
+    if (pinWait > Duration.zero) return PinUnlock.wait;
+    final isPin = await _matches(pin, stored);
+    final isDuress = await _matches(pin, _duressPin ?? stored) && _duressPin != null;
+    if (!isPin && !isDuress) {
+      await _recordFailure();
+      return PinUnlock.wrong;
+    }
+    await _clearFailures();
     _locked = false;
     _leftAt = null;
     notifyListeners();
-    if (duress) {
+    if (isDuress) {
       final send = onDuress;
       if (send != null) {
         // Never let a failed send show up on screen.
-        unawaited(send(_duressAction, _duressMessage).catchError((Object _) {}));
+        unawaited(Future(() => send(_duressAction, _duressMessage)).catchError((Object _) {}));
       }
     }
-    return true;
+    return PinUnlock.opened;
+  }
+
+  /// Confirms the owner with the phone's own lock or, with [pin], the app
+  /// PIN only (never the duress PIN). Wrong PINs count towards the wait.
+  /// For showing or stopping a silent alert.
+  Future<bool> confirmOwner(String reason, {String? pin}) async {
+    if (pin == null) return await _auth.isAvailable() && await _confirm(reason);
+    final stored = _pin;
+    if (stored == null || pinWait > Duration.zero) return false;
+    if (await _matches(pin, stored)) {
+      await _clearFailures();
+      return true;
+    }
+    await _recordFailure();
+    return false;
+  }
+
+  Future<void> _recordFailure() async {
+    _failures++;
+    final wait = waitAfter(_failures);
+    _waitUntil = wait == Duration.zero ? null : _now().add(wait);
+    final prefs = SharedPreferencesAsync();
+    await prefs.setInt(_failuresKey, _failures);
+    if (_waitUntil case final until?) await prefs.setInt(_waitUntilKey, until.millisecondsSinceEpoch);
+    notifyListeners();
+  }
+
+  Future<void> _clearFailures() async {
+    if (_failures == 0 && _waitUntil == null) return;
+    _failures = 0;
+    _waitUntil = null;
+    final prefs = SharedPreferencesAsync();
+    await prefs.remove(_failuresKey);
+    await prefs.remove(_waitUntilKey);
   }
 
   /// Salted PBKDF2, so the stored value doesn't give the PIN away at a glance.

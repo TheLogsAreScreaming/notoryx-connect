@@ -3,8 +3,10 @@
 /// Transports send heartbeats out, but a radio that has hung, or a link that
 /// stopped passing data without dropping, still looks connected. This counts
 /// the time since anything at all came in from the radio. After [probeAfter]
-/// the app asks the radio something it always answers; if nothing arrives by
-/// [silentAfter], the link is reported as connected but silent.
+/// the app asks the radio something it always answers. The link is reported
+/// as connected but silent only once it has been quiet for [silentAfter]
+/// and that question has gone unanswered for [probeGrace]. So a phone that
+/// slept (and stopped checking) asks first instead of raising a false alarm.
 class BastionLinkWatchdog {
   BastionLinkWatchdog({
     this.probeAfter = const Duration(minutes: 4),
@@ -23,8 +25,14 @@ class BastionLinkWatchdog {
   /// How often the app checks.
   static const checkEvery = Duration(seconds: 30);
 
+  /// How long the radio gets to answer a question before silence counts.
+  static const probeGrace = Duration(minutes: 1);
+
   DateTime? _lastHeard;
   DateTime? _lastProbe;
+
+  /// The first question since anything was heard, still unanswered.
+  DateTime? _firstProbe;
   bool _watching = false;
 
   bool get watching => _watching;
@@ -35,6 +43,7 @@ class BastionLinkWatchdog {
     _watching = true;
     _lastHeard = at;
     _lastProbe = null;
+    _firstProbe = null;
   }
 
   /// The link went down or was closed: nothing to watch.
@@ -42,6 +51,7 @@ class BastionLinkWatchdog {
     _watching = false;
     _lastHeard = null;
     _lastProbe = null;
+    _firstProbe = null;
   }
 
   /// Something came in from the radio at [at].
@@ -49,6 +59,7 @@ class BastionLinkWatchdog {
     if (!_watching) return;
     _lastHeard = at;
     _lastProbe = null;
+    _firstProbe = null;
   }
 
   /// How long nothing has come in, or null when not watching.
@@ -62,7 +73,8 @@ class BastionLinkWatchdog {
   /// Whether the link is up but silent at [now].
   bool silentAt(DateTime now) {
     final quiet = quietFor(now);
-    return quiet != null && quiet >= silentAfter;
+    final asked = _firstProbe;
+    return quiet != null && quiet >= silentAfter && asked != null && now.difference(asked) >= probeGrace;
   }
 
   /// Whether to ask the radio for an answer at [now]. Records the probe, so
@@ -73,6 +85,7 @@ class BastionLinkWatchdog {
     final last = _lastProbe;
     if (last != null && now.difference(last) < probeEvery) return false;
     _lastProbe = now;
+    _firstProbe ??= now;
     return true;
   }
 }

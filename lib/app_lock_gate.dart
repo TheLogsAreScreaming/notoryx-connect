@@ -20,7 +20,7 @@ class _BastionAppLockGateState extends State<BastionAppLockGate> {
   /// overlays, and the old overlay is gone once the app opened.
   OverlayEntry _entry = OverlayEntry(builder: (_) => const SizedBox.shrink());
   final _pin = TextEditingController();
-  bool _wrongPin = false;
+  PinUnlock? _pinResult;
   bool _checking = false;
 
   /// Both the app PIN and the duress PIN open the app the same way: the
@@ -29,12 +29,12 @@ class _BastionAppLockGateState extends State<BastionAppLockGate> {
     if (_checking || _pin.text.isEmpty) return;
     setState(() => _checking = true);
     if (_entry.mounted) _entry.markNeedsBuild();
-    final ok = await widget.lock.unlockWithPin(_pin.text);
+    final result = await widget.lock.unlockWithPin(_pin.text);
     if (!mounted) return;
     _pin.clear();
     setState(() {
       _checking = false;
-      _wrongPin = !ok;
+      _pinResult = result == PinUnlock.opened ? null : result;
     });
     if (_entry.mounted) _entry.markNeedsBuild();
   }
@@ -105,7 +105,13 @@ class _BastionAppLockGateState extends State<BastionAppLockGate> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: InputDecoration(
                 labelText: l.lockPinLabel,
-                errorText: _wrongPin ? l.lockPinWrong : null,
+                errorText: switch (_pinResult) {
+                  PinUnlock.wrong when widget.lock.pinWait > Duration.zero =>
+                    l.lockPinWait(widget.lock.pinWait.inSeconds + 1),
+                  PinUnlock.wrong => l.lockPinWrong,
+                  PinUnlock.wait => l.lockPinWait(widget.lock.pinWait.inSeconds + 1),
+                  _ => null,
+                },
                 counterText: '',
               ),
               onSubmitted: (_) => _submitPin(),

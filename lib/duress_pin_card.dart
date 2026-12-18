@@ -9,7 +9,8 @@ import 'services/meshtastic_radio_coordinator.dart';
 ///
 /// The duress PIN opens the app exactly like the app PIN, and quietly sends
 /// an SOS or a message to the trip contacts. This card is the only place
-/// that shows a silent SOS is running, and the only place to stop it.
+/// that shows a silent SOS is running, and the only place to stop it, and
+/// only after the owner confirms with the phone's lock or the app PIN.
 class DuressPinCard extends StatefulWidget {
   const DuressPinCard({super.key, required this.lock, required this.radio});
   final BastionAppLock lock;
@@ -21,6 +22,10 @@ class DuressPinCard extends StatefulWidget {
 class _DuressPinCardState extends State<DuressPinCard> {
   late final _message = TextEditingController(text: widget.lock.duressMessage);
   String? _status;
+
+  /// The owner confirmed, so the alert status shows. Forgotten when the
+  /// page closes.
+  bool _revealed = false;
 
   AppLocalizations get l => AppLocalizations.of(context);
 
@@ -90,6 +95,70 @@ class _DuressPinCardState extends State<DuressPinCard> {
     } on StateError catch (e) {
       if (mounted) setState(() => _status = e.message);
     }
+  }
+
+  /// The phone's own lock, or the app PIN where there is none.
+  Future<bool> _confirmOwner() async {
+    final lock = widget.lock;
+    if (await lock.isAvailable()) return lock.confirmOwner(l.duressCheckReason);
+    if (!mounted) return false;
+    final pin = TextEditingController();
+    final entered = await showDialog<String>(context: context, builder: (context) => AlertDialog(
+      title: Text(l.duressCheckTitle),
+      content: TextField(
+        key: const ValueKey('duress-owner-pin'),
+        controller: pin,
+        obscureText: true,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        maxLength: 8,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(labelText: l.pinTitle, counterText: ''),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.commonCancel)),
+        FilledButton(
+          key: const ValueKey('duress-owner-ok'),
+          onPressed: () => Navigator.pop(context, pin.text),
+          child: Text(l.lockPinOpen),
+        ),
+      ],
+    ));
+    pin.dispose();
+    if (entered == null || entered.isEmpty) return false;
+    return lock.confirmOwner(l.duressCheckReason, pin: entered);
+  }
+
+  Future<void> _reveal() async {
+    final ok = await _confirmOwner();
+    if (!mounted) return;
+    setState(() {
+      _revealed = ok;
+      _status = ok ? null : l.pvLockUnchanged;
+    });
+  }
+
+  Future<void> _stopSilent() async {
+    final sure = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: Text(l.duressStopQ),
+      content: Text(l.duressStopBody),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
+        FilledButton(
+          key: const ValueKey('duress-stop-confirm'),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l.duressStop),
+        ),
+      ],
+    ));
+    if (sure != true || !mounted) return;
+    // Asked again: stopping a duress alert is the one thing an attacker
+    // would want, so it needs the owner at that moment.
+    if (!await _confirmOwner()) {
+      if (mounted) setState(() => _status = l.pvLockUnchanged);
+      return;
+    }
+    await widget.radio.trip.stopSos();
   }
 
   Future<void> _setPin() async {
@@ -189,7 +258,15 @@ class _DuressPinCardState extends State<DuressPinCard> {
                   style: Theme.of(context).textTheme.bodySmall),
             ),
           ],
-          if (silent)
+          if (lock.hasDuressPin && !_revealed)
+            ListTile(
+              key: const ValueKey('duress-check'),
+              leading: const Icon(Icons.visibility_outlined),
+              title: Text(l.duressCheck),
+              subtitle: Text(l.duressCheckSub),
+              onTap: _reveal,
+            ),
+          if (_revealed && silent)
             ListTile(
               key: const ValueKey('duress-silent-running'),
               leading: Icon(Icons.sos, color: scheme.error),
@@ -197,7 +274,16 @@ class _DuressPinCardState extends State<DuressPinCard> {
               subtitle: Text(trip.sos.acknowledgedBy == null
                   ? l.duressRunningSub(trip.sos.sends)
                   : l.homeSosReplied(trip.sos.acknowledgedBy!)),
-              trailing: TextButton(onPressed: trip.stopSos, child: Text(l.duressStop)),
+              trailing: TextButton(
+                key: const ValueKey('duress-stop'),
+                onPressed: _stopSilent,
+                child: Text(l.duressStop)),
+            ),
+          if (_revealed && !silent)
+            ListTile(
+              key: const ValueKey('duress-none-running'),
+              leading: const Icon(Icons.check_circle_outline),
+              title: Text(l.duressNoneRunning),
             ),
           if (_status != null)
             Padding(

@@ -2611,11 +2611,19 @@
   "duressSendsSosSub": "Se repite hasta que un contacto responda. No aparece nada en pantalla.",
   "duressSendsMessage": "Un mensaje con tus palabras",
   "duressMessageLabel": "Mensaje",
-  "duressHint": "Llega a tus contactos del viaje con tu posición. Explícales qué significa y que no respondan a la vista.",
+  "duressHint": "Llega a tus contactos del viaje, y a tu canal de SOS si lo tienes, con tu posición. Explícales qué significa y que no respondan a la vista.",
   "duressNoContacts": "Elige antes contactos del viaje, o el PIN de coacción no tendrá a quién avisar.",
   "duressSaved": "Guardado.",
   "duressTooLong": "El mensaje admite hasta {max} caracteres.",
   "duressRunning": "SOS silencioso en curso",
   "duressRunningSub": "Enviado {sends} veces. Solo se muestra aquí.",
-  "duressStop": "Detener"
+  "duressStop": "Detener",
+  "lockPinWait": "Demasiados intentos. Vuelve a probar en {seconds} s.",
+  "duressCheck": "Ver estado de la alerta",
+  "duressCheckSub": "Antes pide el bloqueo del teléfono o el PIN de la app.",
+  "duressCheckReason": "Mostrar el estado de la alerta",
+  "duressCheckTitle": "Escribe el PIN de la app",
+  "duressNoneRunning": "No hay ninguna alerta silenciosa en curso.",
+  "duressStopQ": "¿Detener el SOS silencioso?",
+  "duressStopBody": "Tus contactos del viaje no recibirán más repeticiones ni aviso de que todo está bien. Diles tú que estás a salvo."
 }

@@ -2611,11 +2611,19 @@
   "duressSendsSosSub": "Wird wiederholt, bis ein Kontakt antwortet. Auf dem Bildschirm erscheint nichts.",
   "duressSendsMessage": "Eine Nachricht in Ihren Worten",
   "duressMessageLabel": "Nachricht",
-  "duressHint": "Es geht mit Ihrer Position an Ihre Tourkontakte. Sagen Sie ihnen, was es bedeutet, und dass sie nicht offen antworten sollen.",
+  "duressHint": "Es geht mit Ihrer Position an Ihre Tourkontakte und, falls festgelegt, an Ihren SOS-Kanal. Sagen Sie ihnen, was es bedeutet, und dass sie nicht offen antworten sollen.",
   "duressNoContacts": "Wählen Sie zuerst Tourkontakte, sonst alarmiert die Notfall-PIN niemanden.",
   "duressSaved": "Gespeichert.",
   "duressTooLong": "Die Nachricht darf höchstens {max} Zeichen haben.",
   "duressRunning": "Stilles SOS läuft",
   "duressRunningSub": "{sends} Mal gesendet. Nur hier zu sehen.",
-  "duressStop": "Beenden"
+  "duressStop": "Beenden",
+  "lockPinWait": "Zu viele Versuche. Erneut in {seconds} s.",
+  "duressCheck": "Alarmstatus prüfen",
+  "duressCheckSub": "Fragt zuerst nach Telefonsperre oder App-PIN.",
+  "duressCheckReason": "Alarmstatus anzeigen",
+  "duressCheckTitle": "App-PIN eingeben",
+  "duressNoneRunning": "Kein stiller Alarm aktiv.",
+  "duressStopQ": "Stilles SOS beenden?",
+  "duressStopBody": "Ihre Tourkontakte bekommen keine Wiederholungen und keine Entwarnung mehr. Sagen Sie ihnen selbst, dass Sie sicher sind."
 }

@@ -28,6 +28,8 @@ class FakeRadio implements TripRadio {
   @override
   double? channelUtilization;
   @override
+  bool linkSilent = false;
+  @override
   DateTime? lastHeard(int node) => heard[node];
   @override
   String nodeName(int node) => switch (node) { alice => 'Alice', bob => 'Bob', _ => '!$node' };
@@ -443,13 +445,121 @@ void main() {
       expect(trip.isQuiet(radio.messages.last), isFalse);
     });
 
-    test('a quiet alert message goes once, with position, hidden', () async {
+    test('a quiet alert message goes once, with time and position, hidden', () async {
       await trip.updatePlan(trip.plan.copyWith(members: [alice, bob]));
       await trip.sendQuietAlert('Help quietly');
       expect(radio.sent.map((s) => s.destination), [alice, bob]);
-      expect(radio.sent.first.text, startsWith('Help quietly | Pos 35.12345,-83.50000'));
+      expect(radio.sent.first.text, 'Help quietly | 2026-10-24 09:00 UTC | Pos 35.12345,-83.50000 | Battery 80%');
       expect(radio.messages.every(trip.isQuiet), isTrue);
       expect(trip.sos.active, isFalse);
+    });
+
+    test('a quiet message stays hidden when it is resent under a new packet id', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+      await trip.startSilentSos();
+      // What the messaging service does after fetching a missing key.
+      final sent = radio.messages.single;
+      radio.messages[0] = BastionChatMessage(packetId: 777777, from: sent.from, to: sent.to, channel: sent.channel,
+          text: sent.text, timestamp: sent.timestamp, direction: sent.direction,
+          deliveryState: BastionDeliveryState.sent);
+      expect(trip.isQuiet(radio.messages.single), isTrue);
+      final again = BastionTripController(radio: radio, clock: () => now);
+      addTearDown(again.dispose);
+      await again.load();
+      expect(again.isQuiet(radio.messages.single), isTrue, reason: 'after a restart too');
+      expect(trip.isQuiet(BastionChatMessage(packetId: 1, from: me, to: alice, channel: 0, text: 'hello',
+          timestamp: now, direction: BastionMessageDirection.outgoing, deliveryState: BastionDeliveryState.sent)), isFalse);
+    });
+
+    test('every duress unlock sends, even after an earlier SOS was answered', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+      await trip.startSilentSos();
+      radio.messages.add(BastionChatMessage(packetId: 9, from: alice, to: me, channel: 0, text: 'ok',
+          timestamp: now.add(const Duration(minutes: 1)), direction: BastionMessageDirection.incoming,
+          deliveryState: BastionDeliveryState.received));
+      now = now.add(const Duration(minutes: 2));
+      await trip.tick();
+      expect(trip.sos.acknowledgedBy, 'Alice');
+
+      now = now.add(const Duration(hours: 1));
+      await trip.startSilentSos();
+      expect(radio.sent, hasLength(2), reason: 'the second duress unlock sends at once');
+      expect(trip.sos.acknowledgedBy, isNull, reason: 'the old reply does not answer the new SOS');
+      expect(trip.sos.silent, isTrue);
+      now = now.add(const Duration(minutes: 5));
+      await trip.tick();
+      expect(radio.sent, hasLength(3), reason: 'and it repeats');
+    });
+
+    test('a duress unlock during a visible SOS turns it into a fresh silent one', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+      await trip.startSos();
+      await trip.startSilentSos();
+      expect(radio.sent, hasLength(2));
+      expect((trip.sos.silent, trip.sos.sends), (true, 1));
+    });
+
+    test('a duress message without a radio waits outside the send queue', () async {
+      await trip.updatePlan(trip.plan.copyWith(sosChannel: 3));
+      radio.isReady = false;
+      await trip.sendQuietAlert('Code red');
+      expect(radio.sent, isEmpty, reason: 'nothing queued, so no queued count shows');
+      expect(trip.pendingAlert, startsWith('Code red'));
+      final again = BastionTripController(radio: radio, clock: () => now);
+      addTearDown(again.dispose);
+      await again.load();
+      expect(again.pendingAlert, trip.pendingAlert, reason: 'it survives a restart');
+      radio.isReady = true;
+      await again.tick();
+      expect(radio.sent.map((s) => (s.destination, s.channel)), [(0xffffffff, 3)],
+          reason: 'with only an SOS channel set, it goes there');
+      expect(radio.messages.every(again.isQuiet), isTrue);
+      expect(again.pendingAlert, isNull);
+      await again.tick();
+      expect(radio.sent, hasLength(1));
+    });
+  });
+
+  group('SOS acknowledgment', () {
+    BastionChatMessage from(int node, String text, {int id = 50}) => BastionChatMessage(
+        packetId: id, from: node, to: me, channel: 0, text: text,
+        timestamp: now.add(const Duration(minutes: 1)), direction: BastionMessageDirection.incoming,
+        deliveryState: BastionDeliveryState.received);
+
+    test("a contact's own check-in, SOS or question does not stop my SOS", () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+      await trip.startSos();
+      radio.messages
+        ..add(from(alice, checkInText("I'm OK", now), id: 51))
+        ..add(from(alice, sosText(now), id: 52))
+        ..add(from(alice, okRequestText(now), id: 53));
+      now = now.add(const Duration(minutes: 6));
+      await trip.tick();
+      expect(trip.sos.acknowledgedBy, isNull);
+      expect(trip.sos.sends, 2, reason: 'repeats carry on');
+      radio.messages.add(from(alice, 'Seen it, on my way', id: 54));
+      await trip.tick();
+      expect(trip.sos.acknowledgedBy, 'Alice');
+    });
+
+    test('nothing is sent into a silent link, and the send is not counted', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice]));
+      await trip.startSos();
+      radio.linkSilent = true;
+      now = now.add(const Duration(minutes: 30));
+      await trip.tick();
+      expect(trip.sos.sends, 1);
+      radio.linkSilent = false;
+      await trip.tick();
+      expect(trip.sos.sends, 2);
+      expect(trip.sos.interval, sosRepeatInterval, reason: 'the gap did not grow while silent');
+    });
+
+    test('a clock that jumped back does not stall the SOS', () {
+      final at = DateTime.utc(2026, 11, 8, 12);
+      final state = SosState(active: true, startedAt: at).sent(at);
+      expect(state.dueAt(at.subtract(const Duration(hours: 2))), isTrue);
+      expect(state.dueAt(at.add(const Duration(minutes: 1))), isFalse);
     });
   });
 }

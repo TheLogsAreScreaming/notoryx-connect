@@ -613,7 +613,16 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
       if (silent) connectionLog.add('link silent: nothing from the radio for ${_watchdog.quietFor(now)?.inMinutes} min');
       notifyListeners();
     }
+    // An SOS (shown or silent) must not wait on a hung link for someone to
+    // tap Reconnect: a silent one has nobody who will.
+    if (silent && trip.sos.active && !_silentReconnecting) {
+      _silentReconnecting = true;
+      connectionLog.add('reconnecting a silent link for the SOS');
+      unawaited(reconnectSilentLink().whenComplete(() => _silentReconnecting = false));
+    }
   }
+
+  bool _silentReconnecting = false;
 
   /// Records inbound traffic for the watchdog, for tests.
   @visibleForTesting
@@ -3590,6 +3599,9 @@ class _CoordinatorTripRadio implements TripRadio {
   @override
   double? get channelUtilization =>
       _radio.deviceTelemetry[_radio.localNodeNum]?.channelUtilization;
+
+  @override
+  bool get linkSilent => _radio.linkSilent;
 
   @override
   DateTime? lastHeard(int node) {

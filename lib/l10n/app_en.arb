@@ -6209,7 +6209,7 @@
   "duressSendsSosSub": "Repeats until a contact replies. Nothing shows on screen.",
   "duressSendsMessage": "One message in your words",
   "duressMessageLabel": "Message",
-  "duressHint": "It goes to your trip contacts with your position. Tell them what it means and not to reply in the open.",
+  "duressHint": "It goes to your trip contacts, and your SOS channel if you set one, with your position. Tell them what it means and not to reply in the open.",
   "duressNoContacts": "Choose trip contacts first, or the duress PIN has nobody to alert.",
   "duressSaved": "Saved.",
   "duressTooLong": "Keep the message to {max} characters.",
@@ -6217,5 +6217,14 @@
   "duressRunning": "Silent SOS running",
   "duressRunningSub": "Sent {sends} times. Only shown here.",
   "@duressRunningSub": {"placeholders": {"sends": {"type": "int"}}},
-  "duressStop": "Stop"
+  "duressStop": "Stop",
+  "lockPinWait": "Too many tries. Try again in {seconds} s.",
+  "@lockPinWait": {"placeholders": {"seconds": {"type": "int"}}},
+  "duressCheck": "Check alert status",
+  "duressCheckSub": "Asks for your phone lock or app PIN first.",
+  "duressCheckReason": "Show the alert status",
+  "duressCheckTitle": "Enter your app PIN",
+  "duressNoneRunning": "No silent alert is running.",
+  "duressStopQ": "Stop the silent SOS?",
+  "duressStopBody": "Your trip contacts get no more repeats and no all clear. Tell them yourself that you are safe."
 }
