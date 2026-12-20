@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
@@ -510,8 +510,33 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
+  /// Opens Map as a list: the same places, in words.
+  void _openList(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => MapListPage.live(
+      read: _listData,
+      changes: Listenable.merge(
+          [widget.radio, widget.radio.traceHistory, BastionDriveLog.instance]),
+      onOpenNode: (num) => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => NodeDetailPage(radio: widget.radio, nodeNum: num),
+      )),
+      onOpenRoute: (num) => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => TraceroutePage(radio: widget.radio, initialTarget: num),
+      )),
+    ),
+  ));
+
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  Widget build(BuildContext context) => Shortcuts(
+    // L opens Map as a list from anywhere on the map screen, except while
+    // typing in a text field.
+    shortcuts: const {SingleActivator(LogicalKeyboardKey.keyL): _OpenListIntent()},
+    child: Actions(
+      actions: {_OpenListIntent: _OpenListAction(() => _openList(context))},
+      child: _buildMap(context),
+    ),
+  );
+
+  Widget _buildMap(BuildContext context) => AnimatedBuilder(
         animation: Listenable.merge([widget.radio, _tak, BastionPreferences.instance]),
         builder: (context, _) {
           final placed = _placed;
@@ -769,7 +794,15 @@ class _MapPageState extends State<MapPage> {
                               cells.fold<int>(0, (sum, c) => sum + c.readings),
                             ), key: const ValueKey('heatmap-summary')),
                           )),
-                      Wrap(alignment: WrapAlignment.end, children: [
+                      // First in the toolbar, so a keyboard reaches the
+                      // list without tabbing through every map control.
+                      FocusTraversalGroup(child: Wrap(alignment: WrapAlignment.end, children: [
+                        IconButton(
+                          key: const ValueKey('map-as-list'),
+                          tooltip: l.mapListShortcutTip(l.mlTitle),
+                          icon: const Icon(Icons.format_list_bulleted),
+                          onPressed: () => _openList(context),
+                        ),
                         IconButton(
                           key: const ValueKey('map-favorites-only'),
                           tooltip: BastionPreferences.instance.favoritesOnly
@@ -889,24 +922,6 @@ class _MapPageState extends State<MapPage> {
                             onPressed: () => setState(() => _showLinks = !_showLinks),
                           ),
                         IconButton(
-                          key: const ValueKey('map-as-list'),
-                          tooltip: l.mlTitle,
-                          icon: const Icon(Icons.format_list_bulleted),
-                          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                            builder: (_) => MapListPage.live(
-                              read: _listData,
-                              changes: Listenable.merge(
-                                  [widget.radio, widget.radio.traceHistory, BastionDriveLog.instance]),
-                              onOpenNode: (num) => Navigator.of(context).push(MaterialPageRoute<void>(
-                                builder: (_) => NodeDetailPage(radio: widget.radio, nodeNum: num),
-                              )),
-                              onOpenRoute: (num) => Navigator.of(context).push(MaterialPageRoute<void>(
-                                builder: (_) => TraceroutePage(radio: widget.radio, initialTarget: num),
-                              )),
-                            ),
-                          )),
-                        ),
-                        IconButton(
                           key: const ValueKey('map-heatmap'),
                           tooltip: _showHeatmap ? l.mapHideHeatmap : l.mapShowHeatmap,
                           icon: Icon(_showHeatmap ? Icons.grid_on : Icons.grid_off),
@@ -926,7 +941,7 @@ class _MapPageState extends State<MapPage> {
                           icon: Icon(_showRemembered ? Icons.history : Icons.history_toggle_off),
                           onPressed: () => _toggleRemembered(context),
                         ),
-                      ]),
+                      ])),
                     ]),
                   ),
                 ),
@@ -2433,3 +2448,24 @@ LatLngBounds? offlineLayerBounds(OfflineMapInfo info) => switch (info.bounds) {
       (final w, final s, final e, final n) => LatLngBounds(LatLng(s, w), LatLng(n, e)),
       null => null,
     };
+
+class _OpenListIntent extends Intent {
+  const _OpenListIntent();
+}
+
+/// Opens Map as a list, but lets the key through while a text field has focus.
+class _OpenListAction extends Action<_OpenListIntent> {
+  _OpenListAction(this.open);
+  final VoidCallback open;
+
+  @override
+  bool isEnabled(_OpenListIntent intent) =>
+      primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() == null &&
+      primaryFocus?.context?.widget is! EditableText;
+
+  @override
+  Object? invoke(_OpenListIntent intent) {
+    open();
+    return null;
+  }
+}

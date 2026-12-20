@@ -6264,5 +6264,7 @@
   "commonLoading": "Loading…",
   "@commonLoading": {"description": "Screen-reader label for a spinner while data loads."},
   "commonSaving": "Saving…",
-  "@commonSaving": {"description": "Screen-reader label for the spinner that replaces Save while saving."}
+  "@commonSaving": {"description": "Screen-reader label for the spinner that replaces Save while saving."},
+  "mapListShortcutTip": "{title} (L)",
+  "@mapListShortcutTip": {"description": "Tooltip for the Map as a list button, naming its keyboard shortcut. Keep the (L): the key is L in every language.", "placeholders": {"title": {"type": "String"}}}
 }

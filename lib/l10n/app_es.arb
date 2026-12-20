@@ -2649,5 +2649,6 @@
   "homeSosConfirmHint": "Pide confirmación antes de enviar",
   "commonWorking": "Trabajando…",
   "commonLoading": "Cargando…",
-  "commonSaving": "Guardando…"
+  "commonSaving": "Guardando…",
+  "mapListShortcutTip": "{title} (L)"
 }
