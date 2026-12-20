@@ -2649,5 +2649,6 @@
   "homeSosConfirmHint": "Demande une confirmation avant l'envoi",
   "commonWorking": "En cours…",
   "commonLoading": "Chargement…",
-  "commonSaving": "Enregistrement…"
+  "commonSaving": "Enregistrement…",
+  "mapListShortcutTip": "{title} (L)"
 }

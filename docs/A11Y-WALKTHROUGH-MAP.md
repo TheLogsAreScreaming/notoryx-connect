@@ -44,7 +44,8 @@ Don't touch the mouse or screen. Use Tab, Shift+Tab, Enter, Space, Esc and the a
 
 | # | Do this | Expect | What happened | Pass / fail | Notes |
 |---|---|---|---|---|---|
-| B1 | On the Map screen, press Tab until **Map as a list** has focus. | A focus outline you can see clearly. (Tab count: ___. A follow-up will put this first.) | | | |
+| B1 | On the Map screen, press Tab until **Map as a list** has focus. | It's the first toolbar button Tab reaches (at most 2 Tabs), with a focus outline you can see clearly. Its tooltip says "Map as a list (L)". (Tab count: ___) | | | |
+| B1a | Press **L**. Then press Esc, and Tab back to **Map as a list**. | L opens Map as a list. Esc returns to the map. | | | |
 | B2 | Press Enter. | Map as a list opens. | | | |
 | B3 | Press Tab once. | The search field has focus. | | | |
 | B4 | Type **north**, wait a second. | Rows facing north stay. With Narrator on, the count is announced once. | | | |
@@ -59,7 +60,7 @@ Don't touch the mouse or screen. Use Tab, Shift+Tab, Enter, Space, Esc and the a
 | Part | Steps passed | Steps failed | Worst problem |
 |---|---|---|---|
 | A TalkBack | / 17 | | |
-| B Keyboard | / 9 | | |
+| B Keyboard | / 10 | | |
 
 Tester: `________`  Date: `________`
 

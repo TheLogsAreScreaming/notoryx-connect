@@ -6,7 +6,7 @@ This page lists the limits of the non-visual map in NOTORYX Connect (issue #231)
 
 ## What Map as a list gives you
 
-Open it from the map's toolbar (**Map as a list**). Every row is read as one item, and the words spoken are the same words shown on screen.
+Open it from the map's toolbar (**Map as a list**, the first button, so Tab reaches it first), or press **L** while focus is on the map screen. Every row is read as one item, and the words spoken are the same words shown on screen.
 
 | Section | Each row says |
 |---|---|
@@ -36,7 +36,6 @@ These are things the map shows that the list doesn't, or can't, give you:
 - **Point me to it for waypoints and coverage areas.** The compass guidance works for nodes only. Waypoint and area rows give distance and direction, and can't be tapped.
 - **Walking routes.** "Radio route" means the radios a message went through, never a path on the ground. Saved trail and walking routes aren't in the list.
 - **Planning a route, adding a zone or placing a waypoint** still needs the map.
-- **The map's toolbar order for keyboards:** on the map screen, a keyboard user tabs through the toolbar buttons to reach Map as a list. A follow-up will put it first.
 
 ## Where the numbers come from, and how far to trust them
 
