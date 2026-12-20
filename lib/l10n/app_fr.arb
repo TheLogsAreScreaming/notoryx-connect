@@ -2646,5 +2646,8 @@
   "mlRoutesNote": "Les routes radio sont les radios par lesquelles un message est passé, pas un chemin sur le terrain.",
   "mlStale": "ancien",
   "mlApprox": "approximative, à {distance} près",
-  "homeSosConfirmHint": "Demande une confirmation avant l'envoi"
+  "homeSosConfirmHint": "Demande une confirmation avant l'envoi",
+  "commonWorking": "En cours…",
+  "commonLoading": "Chargement…",
+  "commonSaving": "Enregistrement…"
 }

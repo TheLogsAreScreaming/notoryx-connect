@@ -92,7 +92,7 @@ class _RadioBackupPageState extends State<RadioBackupPage> {
       content: Text(l.rbSummary('!${snapshot.nodeNum.toRadixString(16)}', '${snapshot.firmware}',
           '${snapshot.createdAt.toLocal()}', '!${target.toRadixString(16)}',
           snapshot.configs.length, snapshot.modules.length)),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
+      actions: [TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.rbReplace))],
     ));
     if (confirmed != true || !mounted) return;
@@ -147,7 +147,7 @@ class _RadioBackupPageState extends State<RadioBackupPage> {
         if (others.isNotEmpty)
           l.ikDuplicate(others.map((n) => '!${n.toRadixString(16)}').join(', ')),
       ].join('\n\n')),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
+      actions: [TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
         FilledButton(key: const ValueKey('identity-restore-confirm'),
             onPressed: () => Navigator.pop(context, true), child: Text(l.ikRestore))],
     ));
@@ -230,8 +230,11 @@ class _RadioBackupPageState extends State<RadioBackupPage> {
       }, icon: const Icon(Icons.copy), label: Text(l.rbCopy)),
       OutlinedButton.icon(onPressed: _busy ? null : _restore,
           icon: const Icon(Icons.settings_backup_restore), label: Text(l.rbReview)),
-      if (_busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-      if (_status != null) Padding(padding: const EdgeInsets.all(16), child: Text(_status!)),
+      if (_busy) Padding(padding: const EdgeInsets.all(16),
+          child: Center(child: CircularProgressIndicator(key: const Key('radio-backup-busy'), semanticsLabel: l.commonWorking))),
+      // Results and problems are spoken when they appear.
+      if (_status != null) Padding(padding: const EdgeInsets.all(16),
+          child: Semantics(liveRegion: true, child: Text(_status!, key: const Key('radio-backup-status')))),
       // Below the status, so backup results stay next to the buttons.
       const SizedBox(height: 16),
       _identityCard(),

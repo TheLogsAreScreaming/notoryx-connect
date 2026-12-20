@@ -359,7 +359,7 @@ class _RadioDataCardState extends State<_RadioDataCard> {
         title: Text(l.setMoveTitle(from.label)),
         content: Text(l.setMoveBody(to, from.id)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
+          TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.setMove)),
         ],
       ),
@@ -388,7 +388,7 @@ class _RadioDataCardState extends State<_RadioDataCard> {
         builder: (context, snapshot) {
           if (snapshot.hasError) return Text(l.setDataUnreadable);
           final radios = snapshot.data;
-          if (radios == null) return const LinearProgressIndicator();
+          if (radios == null) return LinearProgressIndicator(semanticsLabel: l.commonLoading);
           if (radios.isEmpty) return Text(l.setNoData);
           return Column(children: [
             for (final r in radios)
@@ -408,8 +408,9 @@ class _RadioDataCardState extends State<_RadioDataCard> {
       ),
       if (!widget.radio.isReady)
         Text(l.setConnectNew),
-      if (_moving) const LinearProgressIndicator(),
-      if (_result != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_result!)),
+      if (_moving) LinearProgressIndicator(semanticsLabel: l.commonWorking),
+      if (_result != null) Padding(padding: const EdgeInsets.only(top: 8),
+          child: Semantics(liveRegion: true, child: Text(_result!))),
     ],
   ));
 }
