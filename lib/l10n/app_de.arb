@@ -2645,5 +2645,6 @@
   "mlTraced": "ermittelt {ago}",
   "mlRoutesNote": "Funkrouten sind die Funkgeräte, über die eine Nachricht lief, kein Weg im Gelände.",
   "mlStale": "veraltet",
-  "mlApprox": "ungefähr, auf {distance} genau"
+  "mlApprox": "ungefähr, auf {distance} genau",
+  "homeSosConfirmHint": "Fragt vor dem Senden nach einer Bestätigung"
 }
