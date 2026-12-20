@@ -6258,5 +6258,11 @@
   "homeSosConfirmHint": "Asks you to confirm before sending",
   "@homeSosConfirmHint": {
     "description": "Screen-reader hint on the SOS button: activating it opens a confirm dialog instead of the 2-second hold."
-  }
+  },
+  "commonWorking": "Working…",
+  "@commonWorking": {"description": "Screen-reader label for a busy spinner while something is being done."},
+  "commonLoading": "Loading…",
+  "@commonLoading": {"description": "Screen-reader label for a spinner while data loads."},
+  "commonSaving": "Saving…",
+  "@commonSaving": {"description": "Screen-reader label for the spinner that replaces Save while saving."}
 }

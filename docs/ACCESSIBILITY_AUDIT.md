@@ -55,6 +55,7 @@ The main tabs have large-text checks in the older test. Contrast for all themes 
 - **Reduce motion (beta.10):** already handled. Every animation uses `NxMotion.of`, which returns no motion when the system asks; the first scan missed it because it looked for the wrong capitalisation. The SOS button's 2-second fill is timing for the hold, not decoration, and screen readers get a confirm dialog instead of the hold.
 
 - Trip page dropdowns overflowed the screen with long option text. They now use the full width.
+- **Settings and backups:** busy spinners on Phone backup, Radio backup, Radio settings and the radio data card now say "Working…", "Loading…" or "Saving…" to screen readers; before, they were silent. Radio backup results and problems, a radio settings page that can't be read, and the result of moving radio data are now spoken when they appear, as Phone backup's already were. The dialogs that replace data (restore a phone or radio backup, restore an identity key, move radio data) start with focus on **Cancel**, so a stray Enter keeps your data. Settings section titles were already headings. Covered by `test/a11y_settings_backup_test.dart`.
 
 ## Reviewed and left as they are
 

@@ -2646,5 +2646,8 @@
   "mlRoutesNote": "Funkrouten sind die Funkgeräte, über die eine Nachricht lief, kein Weg im Gelände.",
   "mlStale": "veraltet",
   "mlApprox": "ungefähr, auf {distance} genau",
-  "homeSosConfirmHint": "Fragt vor dem Senden nach einer Bestätigung"
+  "homeSosConfirmHint": "Fragt vor dem Senden nach einer Bestätigung",
+  "commonWorking": "Wird bearbeitet…",
+  "commonLoading": "Wird geladen…",
+  "commonSaving": "Wird gespeichert…"
 }

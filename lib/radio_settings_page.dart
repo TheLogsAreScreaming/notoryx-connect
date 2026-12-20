@@ -496,9 +496,12 @@ class _AdminEditorState<T extends GeneratedMessage>
                   ? _save
                   : null,
               child: _saving
-                  ? const SizedBox.square(
+                  ? SizedBox.square(
                       dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        semanticsLabel: _l(context).commonSaving,
+                      ),
                     )
                   : Text(_l(context).rsSaveButton),
             ),
@@ -510,10 +513,13 @@ class _AdminEditorState<T extends GeneratedMessage>
             (_, final Object loadError) => ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Text(
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
                   loadError is MeshtasticSettingsUnavailable
                       ? _l(context).rsUnavailable(widget.title)
                       : _l(context).rsReadFailed('$loadError'),
+                ),
                 ),
                 const SizedBox(height: 12),
                 Align(
@@ -525,7 +531,11 @@ class _AdminEditorState<T extends GeneratedMessage>
                 ),
               ],
             ),
-            (null, _) => const Center(child: CircularProgressIndicator()),
+            (null, _) => Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: _l(context).commonLoading,
+              ),
+            ),
             (final T draft, _) => AbsorbPointer(
               absorbing: _saving,
               child: ListView(
@@ -1143,9 +1153,13 @@ class ChannelListPageState extends State<ChannelListPage> {
               ),
             ),
           if (_loading)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: _l(context).commonLoading,
+                ),
+              ),
             ),
           if (!_loading) ...[
             if (_channels.length == 8)

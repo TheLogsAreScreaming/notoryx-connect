@@ -200,7 +200,8 @@ class _PhoneBackupPageState extends State<PhoneBackupPage> {
       content: Text(l.pbSummary(summary.exportedAt.toString().substring(0, 16), '${summary.appVersion}',
           summary.radios, summary.messages, summary.items)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
+        // Cancel has focus first: replacing everything on the phone can't be undone.
+        TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.pbReplace)),
       ],
     ));
@@ -252,7 +253,8 @@ class _PhoneBackupPageState extends State<PhoneBackupPage> {
         const SizedBox(height: 8),
         OutlinedButton.icon(onPressed: _busy ? null : _restore,
             icon: const Icon(Icons.restore_page_outlined), label: Text(l.pbRestore)),
-        if (_busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+        if (_busy) Padding(padding: const EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator(key: const Key('backup-busy'), semanticsLabel: l.commonWorking))),
         if (_status != null) Padding(padding: const EdgeInsets.all(16),
             child: Semantics(liveRegion: true, child: Text(_status!))),
       ]),
