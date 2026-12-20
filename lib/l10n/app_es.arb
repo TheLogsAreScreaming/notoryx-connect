@@ -2645,5 +2645,6 @@
   "mlTraced": "trazada {ago}",
   "mlRoutesNote": "Las rutas de radio son las radios por las que pasó un mensaje, no un camino sobre el terreno.",
   "mlStale": "desactualizado",
-  "mlApprox": "aproximada, a menos de {distance}"
+  "mlApprox": "aproximada, a menos de {distance}",
+  "homeSosConfirmHint": "Pide confirmación antes de enviar"
 }

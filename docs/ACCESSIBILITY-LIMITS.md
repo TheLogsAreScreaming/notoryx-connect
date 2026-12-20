@@ -37,7 +37,6 @@ These are things the map shows that the list doesn't, or can't, give you:
 - **Walking routes.** "Radio route" means the radios a message went through, never a path on the ground. Saved trail and walking routes aren't in the list.
 - **Planning a route, adding a zone or placing a waypoint** still needs the map.
 - **The map's toolbar order for keyboards:** on the map screen, a keyboard user tabs through the toolbar buttons to reach Map as a list. A follow-up will put it first.
-- **SOS from a desktop keyboard:** the hold-to-send SOS on Home can't yet be reached with Tab. Screen-reader double-tap opens a confirm dialog, but a keyboard can't. This is tracked separately and isn't part of the list.
 
 ## Where the numbers come from, and how far to trust them
 

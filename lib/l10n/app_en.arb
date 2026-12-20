@@ -6254,5 +6254,9 @@
   "mlRoutesNote": "Radio routes are the radios a message passed through, not a path on the ground.",
   "mlStale": "stale",
   "mlApprox": "approximate, within {distance}",
-  "@mlApprox": {"placeholders": {"distance": {"type": "String"}}}
+  "@mlApprox": {"placeholders": {"distance": {"type": "String"}}},
+  "homeSosConfirmHint": "Asks you to confirm before sending",
+  "@homeSosConfirmHint": {
+    "description": "Screen-reader hint on the SOS button: activating it opens a confirm dialog instead of the 2-second hold."
+  }
 }

@@ -355,7 +355,8 @@ class _CheckInButtonsState extends State<_CheckInButtons> {
       else if (last != null)
         _Delivery(radio: widget.radio, record: last),
       if (_error != null)
-        Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        Semantics(liveRegion: true,
+          child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
     ]);
   }
 }
@@ -408,6 +409,8 @@ class _SosButtonState extends State<_SosButton> with SingleTickerProviderStateMi
       }
     });
   String? _error;
+  bool _focused = false;
+  bool _hasFocus = false;
 
   @override
   void dispose() {
@@ -424,15 +427,23 @@ class _SosButtonState extends State<_SosButton> with SingleTickerProviderStateMi
     }
   }
 
-  /// Screen readers can't hold, so they confirm in a dialog instead.
+  /// Screen readers and keyboards can't hold, so they confirm in a dialog
+  /// instead. Cancel has focus first, so a stray Enter doesn't send.
   Future<void> _confirm() async {
     final l = AppLocalizations.of(context);
     final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: Text(l.homeSendSosQ),
       content: Text(l.homeSosRepeats),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.homeSendSos)),
+        TextButton(
+          key: const ValueKey('home-sos-confirm-cancel'),
+          autofocus: true,
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l.commonCancel)),
+        FilledButton(
+          key: const ValueKey('home-sos-confirm-send'),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l.homeSendSos)),
       ],
     ));
     if (ok == true) await _start();
@@ -448,9 +459,27 @@ class _SosButtonState extends State<_SosButton> with SingleTickerProviderStateMi
         button: true,
         enabled: enabled,
         label: l.homeHoldSos,
+        // Why it can't be used, said on the button itself.
+        value: widget.trip.sosBlocked,
+        hint: enabled ? l.homeSosConfirmHint : null,
         onTap: enabled ? _confirm : null,
+        focusable: enabled,
+        focused: _hasFocus,
         excludeSemantics: true,
-        child: GestureDetector(
+        // Tab reaches it; Enter or Space opens the same confirm dialog.
+        child: FocusableActionDetector(
+          key: const ValueKey('home-sos-focus'),
+          enabled: enabled,
+          onShowFocusHighlight: (v) => setState(() => _focused = v),
+          onFocusChange: (v) => setState(() => _hasFocus = v),
+          actions: {
+            ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+              unawaited(_confirm());
+              return null;
+            }),
+          },
+          // The hold, for touch. Spoken through the Semantics above.
+          child: GestureDetector(
           key: const ValueKey('home-sos-hold'),
           onTapDown: enabled ? (_) => _hold.forward() : null,
           onTapUp: (_) => _hold.reverse(),
@@ -461,7 +490,9 @@ class _SosButtonState extends State<_SosButton> with SingleTickerProviderStateMi
               height: NxTouch.large,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(NxRadius.lg),
-                border: Border.all(color: enabled ? scheme.error : scheme.outlineVariant, width: enabled ? 1.5 : 1),
+                border: Border.all(
+                  color: _focused ? scheme.onErrorContainer : enabled ? scheme.error : scheme.outlineVariant,
+                  width: _focused ? 3 : enabled ? 1.5 : 1),
                 color: enabled ? scheme.errorContainer : Colors.white.withValues(alpha: _glassFill(context)),
               ),
               clipBehavior: Clip.antiAlias,
@@ -478,10 +509,12 @@ class _SosButtonState extends State<_SosButton> with SingleTickerProviderStateMi
             ),
           ),
         ),
+        ),
       ),
       if (_error != null)
         Padding(padding: const EdgeInsets.only(top: 6),
-          child: Text(_error!, style: TextStyle(color: scheme.error))),
+          child: Semantics(liveRegion: true, container: true,
+            child: Text(_error!, key: const ValueKey('home-sos-error'), style: TextStyle(color: scheme.error)))),
     ]);
   }
 }
@@ -501,7 +534,7 @@ class _SosBanner extends StatelessWidget {
         : next != null
             ? l.homeSosNextOpen(sos.sends, _time(next)) + (sos.intervalScale > 1 ? l.homeSosBusy : '')
             : l.homeSosWaiting;
-    return Semantics(liveRegion: true, child: Card(
+    return Card(
       color: scheme.errorContainer,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -509,10 +542,13 @@ class _SosBanner extends StatelessWidget {
           Row(children: [
             Icon(Icons.sos, color: scheme.onErrorContainer),
             const SizedBox(width: 10),
-            Text(l.homeSosActive, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: scheme.onErrorContainer)),
+            Expanded(child: Semantics(header: true,
+              child: Text(l.homeSosActive, style: Theme.of(context).textTheme.titleMedium?.copyWith(color: scheme.onErrorContainer)))),
           ]),
           const SizedBox(height: 6),
-          Text(detail, style: TextStyle(color: scheme.onErrorContainer)),
+          // Only the status line is spoken when it changes, not the buttons.
+          Semantics(liveRegion: true, container: true,
+            child: Text(detail, key: const ValueKey('home-sos-detail'), style: TextStyle(color: scheme.onErrorContainer))),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             FilledButton(onPressed: () => trip.stopSos(allClear: true), child: Text(l.homeImSafe)),
@@ -520,7 +556,7 @@ class _SosBanner extends StatelessWidget {
           ]),
         ]),
       ),
-    ));
+    );
   }
 }
 
@@ -659,7 +695,7 @@ class _OkSweepCardState extends State<_OkSweepCard> {
               ),
           ],
           if (_error != null)
-            Text(_error!, style: TextStyle(color: scheme.error)),
+            Semantics(liveRegion: true, child: Text(_error!, style: TextStyle(color: scheme.error))),
         ]),
       )),
     );

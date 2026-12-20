@@ -65,7 +65,7 @@ The main tabs have large-text checks in the older test. Contrast for all themes 
 
 1. **The map is visual by nature.** Pins are labelled for screen readers. **Map as a list** (#231) now gives every placed node, trip contact and waypoint with distance, direction and age, plus recent radio routes, with search and a keyboard order. What it can't give (shapes, clusters, lines) is in [ACCESSIBILITY-LIMITS.md](ACCESSIBILITY-LIMITS.md). Not yet checked with a screen reader on a phone.
 2. **The heatmap's squares can't be explored one by one on the map.** Map as a list now lists each weak and fair square with where it is, its number of readings, its average SNR and when it was last read. The squares on the map are hidden from screen readers, so they don't become hundreds of unlabelled items. Strong squares and squares with no readings aren't listed.
-3. **Hold-to-send SOS.** The Home button is a 2-second hold, with a confirm step. Whether it works well with TalkBack and VoiceOver is the most important thing to test.
+3. **Hold-to-send SOS.** On a touch screen the Home button is a 2-second hold. A screen reader's double-tap, or Tab then Enter or Space on a keyboard, opens a confirm dialog instead, with **Cancel** focused first and Esc to close. A disabled button says why. While an SOS is active, only its status line is announced when it changes, and an SOS that fails to start says why aloud. Covered by `test/a11y_sos_keyboard_test.dart`; whether it works well with TalkBack and VoiceOver on a phone is still the most important thing to test.
 4. **Reduce motion** is handled in code but hasn't been checked on a phone.
 5. **Untranslated screens** stay English, including Field records, Radio settings and backups.
 
