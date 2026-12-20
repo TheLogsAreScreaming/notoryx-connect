@@ -14,6 +14,7 @@ import 'node_detail_page.dart';
 import 'place_search_page.dart';
 import 'drive_page.dart';
 import 'map_list_page.dart';
+import 'traceroute_page.dart';
 import 'network_diagram_page.dart';
 import 'services/bastion_coverage_grid.dart';
 import 'services/bastion_drive_log.dart';
@@ -592,7 +593,9 @@ class _MapPageState extends State<MapPage> {
                         pattern: StrokePattern.dashed(segments: const [8, 6]),
                       ),
                     ]),
-                  if (_showHeatmap) _heatmapLayer(context),
+                  // The squares are colour and numbers only; the summary above
+                  // and Map as a list say the same in words.
+                  if (_showHeatmap) ExcludeSemantics(child: _heatmapLayer(context)),
                   if (widget.radio.geofences.isNotEmpty)
                     CircleLayer(circles: [
                       for (final zone in widget.radio.geofences)
@@ -889,20 +892,19 @@ class _MapPageState extends State<MapPage> {
                           key: const ValueKey('map-as-list'),
                           tooltip: l.mlTitle,
                           icon: const Icon(Icons.format_list_bulleted),
-                          onPressed: () {
-                            final me = widget.radio.localNode;
-                            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MapListPage(
-                              me: me != null && me.hasPosition ? (me.latitude!, me.longitude!) : null,
-                              selfNum: widget.radio.localNodeNum,
-                              nodes: widget.radio.nodes,
-                              waypoints: widget.radio.waypoints,
-                              cells: _coverage,
-                              team: _team,
+                          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => MapListPage.live(
+                              read: _listData,
+                              changes: Listenable.merge(
+                                  [widget.radio, widget.radio.traceHistory, BastionDriveLog.instance]),
                               onOpenNode: (num) => Navigator.of(context).push(MaterialPageRoute<void>(
                                 builder: (_) => NodeDetailPage(radio: widget.radio, nodeNum: num),
                               )),
-                            )));
-                          },
+                              onOpenRoute: (num) => Navigator.of(context).push(MaterialPageRoute<void>(
+                                builder: (_) => TraceroutePage(radio: widget.radio, initialTarget: num),
+                              )),
+                            ),
+                          )),
                         ),
                         IconButton(
                           key: const ValueKey('map-heatmap'),
@@ -1155,6 +1157,21 @@ class _MapPageState extends State<MapPage> {
     return (
       distance: BastionGeo.distanceMeters(me.latitude!, me.longitude!, lat, lon),
       bearing: BastionGeo.bearingDegrees(me.latitude!, me.longitude!, lat, lon),
+    );
+  }
+
+  /// What Map as a list shows, read again each time the radio, its
+  /// traceroutes or the coverage readings change.
+  MapListData _listData() {
+    final me = widget.radio.localNode;
+    return (
+      me: me != null && me.hasPosition ? (me.latitude!, me.longitude!) : null,
+      selfNum: widget.radio.localNodeNum,
+      team: _team,
+      nodes: widget.radio.nodes,
+      waypoints: widget.radio.waypoints,
+      cells: _coverage,
+      traces: widget.radio.traceHistory.all,
     );
   }
 

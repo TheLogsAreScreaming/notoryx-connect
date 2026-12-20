@@ -86,6 +86,9 @@ class BastionTraceHistory extends ChangeNotifier {
   List<PastTrace> to(int destination) =>
       List.unmodifiable(_traces.where((t) => t.destination == destination));
 
+  /// Every trace kept, newest first.
+  List<PastTrace> get all => List.unmodifiable(_traces);
+
   Future<void> load() async {
     try {
       _prefs ??= SharedPreferencesAsync();

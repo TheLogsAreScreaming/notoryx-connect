@@ -65,6 +65,7 @@ Tick each box when it behaves as described. If something doesn't, note what happ
 ## 10. Accessibility and layout
 - [ ] Android font size at maximum: every tab is readable with nothing cut off.
 - [ ] Light and dark theme, and both gesture and 3-button navigation: nothing hidden behind the system bars.
+- [ ] Map without seeing it: run [A11Y-WALKTHROUGH-MAP.md](A11Y-WALKTHROUGH-MAP.md) (TalkBack at the largest font and display size, then keyboard only) and paste its results table here.
 
 ## 11. Beta 14 and later
 Needs **two radio families** (for example an nRF52 board and an ESP32 board) and, where marked, a second phone.
@@ -76,7 +77,7 @@ Needs **two radio families** (for example an nRF52 board and an ESP32 board) and
 - [ ] **Settings sections:** on a radio without Wi-Fi, *Network* settings say the radio lacks the hardware and won't open.
 - [ ] **Identity key:** back it up (asks for the screen lock), restore it to a spare radio with the original **switched off**, and a contact can still DM it. Never leave both on.
 - [ ] **Offline map file:** import an MBTiles file, airplane mode, restart: the area draws and a dashed outline shows where it ends.
-- [ ] **Map as a list** with TalkBack on: each row reads name, distance, direction and age.
+- [ ] **Map as a list** with TalkBack on: each row reads name, distance, direction and age. (Full script: [A11Y-WALKTHROUGH-MAP.md](A11Y-WALKTHROUGH-MAP.md).)
 - [ ] **DM on a non-primary channel** arrives and replies go back on the same channel.
 - [ ] **Failed restore:** start a radio backup restore and turn the radio off midway: the app says it failed, and the radio still works afterwards.
 - [ ] **USB:** connect by USB, unplug the cable mid-use: the app says so and reconnects when plugged back in.

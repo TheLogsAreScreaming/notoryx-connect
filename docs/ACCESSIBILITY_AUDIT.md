@@ -63,12 +63,12 @@ The main tabs have large-text checks in the older test. Contrast for all themes 
 
 ## Known problems
 
-1. **The map is visual by nature.** Pins are labelled for screen readers, but there's no non-visual way to explore positions apart from the Nodes list.
-2. **The heatmap's squares can't be explored one by one.** The header now summarises them in words, but you can't find where a weak area is without looking.
+1. **The map is visual by nature.** Pins are labelled for screen readers. **Map as a list** (#231) now gives every placed node, trip contact and waypoint with distance, direction and age, plus recent radio routes, with search and a keyboard order. What it can't give (shapes, clusters, lines) is in [ACCESSIBILITY-LIMITS.md](ACCESSIBILITY-LIMITS.md). Not yet checked with a screen reader on a phone.
+2. **The heatmap's squares can't be explored one by one on the map.** Map as a list now lists each weak and fair square with where it is, its number of readings, its average SNR and when it was last read. The squares on the map are hidden from screen readers, so they don't become hundreds of unlabelled items. Strong squares and squares with no readings aren't listed.
 3. **Hold-to-send SOS.** The Home button is a 2-second hold, with a confirm step. Whether it works well with TalkBack and VoiceOver is the most important thing to test.
 4. **Reduce motion** is handled in code but hasn't been checked on a phone.
 5. **Untranslated screens** stay English, including Field records, Radio settings and backups.
 
 ## Next
 
-Do layers 4 and 5 on a real phone using section 10 of `docs/DEVICE-TEST-CHECKLIST.md`, starting with SOS, connecting a radio, sending a message and app lock.
+Do layers 4 and 5 on a real phone using section 10 of `docs/DEVICE-TEST-CHECKLIST.md`, starting with SOS, connecting a radio, sending a message and app lock. For the map, use the step-by-step script in [A11Y-WALKTHROUGH-MAP.md](A11Y-WALKTHROUGH-MAP.md).
