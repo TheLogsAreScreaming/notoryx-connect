@@ -2472,11 +2472,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeSosHint =>
-      'Hold for 2 seconds. It goes to your trip contacts, and repeats every 5 minutes until someone replies.';
+      'Hold for 2 seconds. It goes to your trip contacts and repeats until someone replies: every 5 minutes at first, then further apart.';
 
   @override
   String homeSosHintChannel(int channel) {
-    return 'Hold for 2 seconds. It goes to your trip contacts and channel $channel, and repeats every 5 minutes until someone replies.';
+    return 'Hold for 2 seconds. It goes to your trip contacts and channel $channel, and repeats until someone replies: every 5 minutes at first, then further apart.';
   }
 
   @override
@@ -2575,7 +2575,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeSosRepeats =>
-      'Your SOS repeats every 5 minutes until someone replies or you stop it.';
+      'Your SOS repeats until someone replies or you stop it. Every 5 minutes at first, then further apart. It carries on if the app closes.';
 
   @override
   String get homeSendSos => 'Send SOS';
@@ -8520,7 +8520,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get drvGuideListen =>
-      'A drive only listens: your radio sends nothing extra, so it adds no traffic to the mesh. Nodes show up when they send something on their own.';
+      'A drive only listens unless you turn on the transmit test or the two-way check: then your radio sends small, paced test packets. Otherwise it adds no traffic to the mesh. Nodes show up when they send something on their own.';
 
   @override
   String get drvGuideAntennaTitle => 'Antenna';
@@ -9047,6 +9047,115 @@ class AppLocalizationsEn extends AppLocalizations {
   String get drvCovAskUpload => 'Upload';
 
   @override
+  String drvCovTestsReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transmit tests ready to send.',
+      one: '1 transmit test ready to send.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drvCovTestsLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transmit tests at the start or end are left out.',
+      one: '1 transmit test at the start or end is left out.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drvCovTestsKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Transmit test results kept for $count areas.',
+      one: 'Transmit test results kept for 1 area.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get drvCovLinkMake => 'Make a link to this drive';
+
+  @override
+  String get drvCovLinkHelp =>
+      'Anyone with the link can see the areas this drive uploaded and the days it ran. You can take it down at any time.';
+
+  @override
+  String get drvCovLinkMade => 'Link ready. Copy it or share it.';
+
+  @override
+  String get drvCovLinkCopy => 'Copy link';
+
+  @override
+  String get drvCovLinkCopiedDrive => 'Drive link copied';
+
+  @override
+  String get drvCovLinkShare => 'Share link';
+
+  @override
+  String get drvCovLinkRevoke => 'Take link down';
+
+  @override
+  String get drvCovLinkRevokeQ => 'Take this link down?';
+
+  @override
+  String get drvCovLinkRevokeBody =>
+      'Within about a minute, nobody can open it any more. You can make a new link later.';
+
+  @override
+  String get drvCovLinkRevoked => 'Link taken down.';
+
+  @override
+  String get drvCovLinkNeedsUpload =>
+      'Upload this drive again first, then make a link.';
+
+  @override
+  String get drvCovTooMany => 'Too many requests. Try again in a minute.';
+
+  @override
+  String get drvCovBoard => 'Show me on the leaderboard';
+
+  @override
+  String get drvCovBoardOff => 'Off. Your uploads are not ranked.';
+
+  @override
+  String drvCovBoardOn(String handle) {
+    return 'On. Listed as $handle.';
+  }
+
+  @override
+  String get drvCovBoardUnnamed => 'Unnamed mapper';
+
+  @override
+  String get drvCovBoardHandle => 'Leaderboard handle (optional)';
+
+  @override
+  String get drvCovBoardHandleHelp =>
+      'Shown on the public leaderboard, apart from the mapper name. Don\'t use your real name, a node name or a callsign. Leave empty to show as Unnamed mapper.';
+
+  @override
+  String get drvCovBoardSave => 'Save handle';
+
+  @override
+  String get drvCovBoardJoined => 'You are on the leaderboard.';
+
+  @override
+  String get drvCovBoardLeft => 'You are off the leaderboard.';
+
+  @override
+  String get drvCovBoardTaken => 'That handle is taken. Pick another one.';
+
+  @override
+  String get drvCovBoardNodeId =>
+      'That looks like a node ID. Pick a handle that isn\'t one.';
+
+  @override
   String get pdCoverage => 'Coverage sharing';
 
   @override
@@ -9271,4 +9380,449 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get rsLicensedOnly =>
       'This band is for licensed (amateur radio) operators only. Use it only if you hold a licence.';
+
+  @override
+  String get drvTx => 'Transmit test (sends)';
+
+  @override
+  String get drvTxSub =>
+      'Off by default. Sends a tiny packet that only the nearest nodes pass on, at most once a minute, after 25 m of movement and 3 times per 100 m square. Your radio then reports whether a nearby node passed it on, which proves your own signal reached the mesh here. Pauses when the channel is busy or GPS is rough.';
+
+  @override
+  String get drvTxChannel => 'Channel for tests';
+
+  @override
+  String get drvTxModeNew => 'New ground';
+
+  @override
+  String get drvTxModeRetest => 'Retest';
+
+  @override
+  String get drvTxModeSub =>
+      'New ground skips 100 m squares heard in the last 7 days. Retest tests everywhere.';
+
+  @override
+  String get drvTxWaiting => 'Waiting for the radio to report…';
+
+  @override
+  String get drvTxReady => 'Tests are sent as you move.';
+
+  @override
+  String get drvTxRough => 'Paused: GPS is not accurate enough yet.';
+
+  @override
+  String drvTxResults(int heard, int missed) {
+    return 'Heard: $heard • not heard: $missed';
+  }
+
+  @override
+  String get drvShowTests => 'Show test results';
+
+  @override
+  String get drvShowTestsSub =>
+      'Solid outline with a tick: the latest test here was heard. Dashed outline with a cross: nothing heard.';
+
+  @override
+  String drvTestsSummary(int reached, int missed) {
+    return 'Tested squares: $reached heard, $missed not heard';
+  }
+
+  @override
+  String get drvShowGaps => 'Show gaps to drive';
+
+  @override
+  String get drvShowGapsSub =>
+      'Dotted outline: squares next to mapped ones with nothing known yet, or squares not driven for 30 days. Uses every saved drive on this phone.';
+
+  @override
+  String drvGapNearest(String distance, String direction) {
+    return 'Nearest gap: $distance $direction';
+  }
+
+  @override
+  String get drvGapNone => 'No gaps within 3 km of here.';
+
+  @override
+  String drvGapsCount(int unmapped, int stale) {
+    return 'Gaps within 3 km: $unmapped new, $stale to drive again';
+  }
+
+  @override
+  String drvNewGround(int squares) {
+    return 'New ground: $squares squares not covered on any earlier drive';
+  }
+
+  @override
+  String get drvStatNewGround => 'New ground';
+
+  @override
+  String get drvRelayTitle => 'Who relayed for you';
+
+  @override
+  String get drvRelaySub =>
+      'Nodes that passed packets on to your radio on this drive. The radio only gives the last two characters of a relayer\'s ID, so names are a best guess from nodes heard directly.';
+
+  @override
+  String get drvRelayEmpty =>
+      'No relayed packets with a relayer hint on this drive. Older radio firmware doesn\'t say who relayed.';
+
+  @override
+  String drvRelayOneOf(String names) {
+    return 'One of: $names';
+  }
+
+  @override
+  String drvRelayUnknown(String suffix) {
+    return 'Unknown node ending in $suffix';
+  }
+
+  @override
+  String drvRelayLine(int packets, String snr) {
+    return '$packets packets • average SNR $snr dB';
+  }
+
+  @override
+  String drvCovRetryWaiting(int count, String time) {
+    return 'Waiting to upload: $count. They go by themselves once the map can be reached. Next try at $time.';
+  }
+
+  @override
+  String get drvCovRetryNow => 'Try now';
+
+  @override
+  String homeSosNextOpen(int sends, String time) {
+    return 'Sent $sends times. Next at $time. It repeats until a contact replies, further apart over time.';
+  }
+
+  @override
+  String get homeSosWaiting =>
+      'Waiting for a radio. The SOS goes out as soon as one is connected.';
+
+  @override
+  String get homeLinkSilentTitle => 'Connected but silent';
+
+  @override
+  String homeLinkSilentBody(int minutes) {
+    return 'Nothing has come in from the radio for $minutes min. It may have stopped responding. Messages may not be getting through.';
+  }
+
+  @override
+  String get homeLinkReconnect => 'Reconnect';
+
+  @override
+  String get homeConnectedSilent => 'Connected but silent';
+
+  @override
+  String get okSweepSend => 'Ask the team: are you OK?';
+
+  @override
+  String get okSweepHint =>
+      'Sends one question to your trip contacts. Who answered, and who hasn\'t, shows here.';
+
+  @override
+  String okSweepAskedAt(String time) {
+    return 'Asked at $time';
+  }
+
+  @override
+  String okSweepAnswered(int answered, int total) {
+    return '$answered of $total answered';
+  }
+
+  @override
+  String get okSweepNoAnswer => 'No answer yet';
+
+  @override
+  String get okSweepClear => 'Clear';
+
+  @override
+  String okReqTitle(String name) {
+    return '$name asks: are you OK?';
+  }
+
+  @override
+  String get okReqBody => 'Your answer goes back to them only.';
+
+  @override
+  String get okReqDismiss => 'Dismiss';
+
+  @override
+  String get bgSosTitle => 'SOS active';
+
+  @override
+  String get bgSosBody =>
+      'NOTORYX Connect keeps sending your SOS until a contact replies.';
+
+  @override
+  String get bgSosAnsweredTitle => 'SOS answered';
+
+  @override
+  String get lockPinLabel => 'PIN';
+
+  @override
+  String get lockPinWrong => 'Wrong PIN';
+
+  @override
+  String get lockPinOpen => 'Open with PIN';
+
+  @override
+  String get pinTitle => 'App PIN';
+
+  @override
+  String get pinOnSub => 'The lock screen also opens with your PIN.';
+
+  @override
+  String get pinOffSub =>
+      'Open the lock screen with a PIN as well as the phone lock.';
+
+  @override
+  String get pinSet => 'Set';
+
+  @override
+  String get pinChange => 'Change';
+
+  @override
+  String get pinRemove => 'Remove';
+
+  @override
+  String get pinSetTitle => 'Set app PIN';
+
+  @override
+  String get pinRule => '4 to 8 digits.';
+
+  @override
+  String get pinNew => 'New PIN';
+
+  @override
+  String get pinAgain => 'Same PIN again';
+
+  @override
+  String get pinMismatch => 'The two PINs are different.';
+
+  @override
+  String get pinSave => 'Save';
+
+  @override
+  String get pinReason => 'Change the NOTORYX Connect PIN';
+
+  @override
+  String get duressTitle => 'Duress PIN';
+
+  @override
+  String get duressOnSub =>
+      'Opens the app like your PIN and silently alerts your trip contacts.';
+
+  @override
+  String get duressOffSub =>
+      'A second PIN for when someone makes you open the app. Set an app PIN first.';
+
+  @override
+  String get duressSetTitle => 'Set duress PIN';
+
+  @override
+  String get duressSendsLabel => 'The duress PIN sends';
+
+  @override
+  String get duressSendsSos => 'A silent SOS';
+
+  @override
+  String get duressSendsSosSub =>
+      'Repeats until a contact replies. Nothing shows on screen.';
+
+  @override
+  String get duressSendsMessage => 'One message in your words';
+
+  @override
+  String get duressMessageLabel => 'Message';
+
+  @override
+  String get duressHint =>
+      'It goes to your trip contacts, and your SOS channel if you set one, with your position. Tell them what it means and not to reply in the open.';
+
+  @override
+  String get duressNoContacts =>
+      'Choose trip contacts first, or the duress PIN has nobody to alert.';
+
+  @override
+  String get duressSaved => 'Saved.';
+
+  @override
+  String duressTooLong(int max) {
+    return 'Keep the message to $max characters.';
+  }
+
+  @override
+  String get duressRunning => 'Silent SOS running';
+
+  @override
+  String duressRunningSub(int sends) {
+    return 'Sent $sends times. Only shown here.';
+  }
+
+  @override
+  String get duressStop => 'Stop';
+
+  @override
+  String lockPinWait(int seconds) {
+    return 'Too many tries. Try again in $seconds s.';
+  }
+
+  @override
+  String get duressCheck => 'Check alert status';
+
+  @override
+  String get duressCheckSub => 'Asks for your phone lock or app PIN first.';
+
+  @override
+  String get duressCheckReason => 'Show the alert status';
+
+  @override
+  String get duressCheckTitle => 'Enter your app PIN';
+
+  @override
+  String get duressNoneRunning => 'No silent alert is running.';
+
+  @override
+  String get duressStopQ => 'Stop the silent SOS?';
+
+  @override
+  String get duressStopBody =>
+      'Your trip contacts get no more repeats and no all clear. Tell them yourself that you are safe.';
+
+  @override
+  String get mlSearchLabel => 'Search the map';
+
+  @override
+  String get mlSearchHint => 'Name, node ID, direction, or \"weak\"';
+
+  @override
+  String mlMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matches',
+      one: '1 match',
+      zero: 'No matches',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mlSortLabel => 'Order';
+
+  @override
+  String get mlSortNearest => 'Nearest first';
+
+  @override
+  String get mlSortRecent => 'Most recent first';
+
+  @override
+  String get mlUpdated =>
+      'The map has changed since this list was put in order. Rows stay where they are until you sort again.';
+
+  @override
+  String get mlSortAgain => 'Sort again';
+
+  @override
+  String get mlFairAreas => 'Fair coverage areas';
+
+  @override
+  String mlWeakAreaAt(String where) {
+    return 'Weak area, $where';
+  }
+
+  @override
+  String mlFairAreaAt(String where) {
+    return 'Fair area, $where';
+  }
+
+  @override
+  String mlWeakAreaN(int n) {
+    return 'Weak area $n';
+  }
+
+  @override
+  String mlFairAreaN(int n) {
+    return 'Fair area $n';
+  }
+
+  @override
+  String get mlRoutes => 'Recent radio routes';
+
+  @override
+  String mlRouteTo(String name) {
+    return 'Radio route to $name';
+  }
+
+  @override
+  String get mlRouteNoAnswer => 'No answer: no radio route found';
+
+  @override
+  String mlTraced(String ago) {
+    return 'traced $ago';
+  }
+
+  @override
+  String get mlRoutesNote =>
+      'Radio routes are the radios a message passed through, not a path on the ground.';
+
+  @override
+  String get mlStale => 'stale';
+
+  @override
+  String mlApprox(String distance) {
+    return 'approximate, within $distance';
+  }
+
+  @override
+  String get homeSosConfirmHint => 'Asks you to confirm before sending';
+
+  @override
+  String get commonWorking => 'Working…';
+
+  @override
+  String get commonLoading => 'Loading…';
+
+  @override
+  String get commonSaving => 'Saving…';
+
+  @override
+  String mapListShortcutTip(String title) {
+    return '$title (L)';
+  }
+
+  @override
+  String get safetySos => 'SOS';
+
+  @override
+  String get safetyAllClear => 'All clear';
+
+  @override
+  String get safetyDrill => 'Drill, not a real emergency';
+
+  @override
+  String get safetySosBeacon =>
+      'Distress beacon. The sender may not be able to answer.';
+
+  @override
+  String get safetyAllClearBeacon =>
+      'The sender stopped their beacon and says they are OK.';
+
+  @override
+  String get safetyDrillBeacon => 'A practice beacon. Nobody needs help.';
+
+  @override
+  String safetySosFrom(String name) {
+    return 'SOS from $name';
+  }
+
+  @override
+  String safetyAllClearFrom(String name) {
+    return 'All clear from $name';
+  }
+
+  @override
+  String safetyDrillFrom(String name) {
+    return 'Drill from $name, not a real emergency';
+  }
 }

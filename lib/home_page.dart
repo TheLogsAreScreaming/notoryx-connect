@@ -18,8 +18,10 @@ import 'services/bastion_radio_notice.dart';
 import 'services/bastion_safety_words.dart';
 import 'services/bastion_trip.dart';
 import 'services/meshtastic_radio_coordinator.dart';
+import 'theme/holiday_scene.dart';
 import 'theme/notoryx_theme.dart';
 import 'theme/notoryx_tokens.dart';
+import 'theme/nx_backdrop.dart';
 import 'theme/nx_components.dart';
 import 'theme/nx_glass.dart';
 import 'trip_page.dart';
@@ -180,6 +182,7 @@ class HomePage extends StatelessWidget {
           Expanded(child: Text(l.homeNotReceived,
             style: Theme.of(context).textTheme.bodySmall)),
         ]),
+        if (NxGlow.of(context).isHoliday) const HolidayBanner(margin: EdgeInsets.only(top: 16)),
       ]);
     },
   );

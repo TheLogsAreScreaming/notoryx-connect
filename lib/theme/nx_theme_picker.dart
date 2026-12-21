@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/bastion_preferences.dart';
+import 'holiday_scene.dart';
 import 'notoryx_tokens.dart';
 import 'nx_themes.dart';
 
@@ -11,6 +12,7 @@ String themeDescription(BastionTheme theme) => switch (theme) {
   BastionTheme.bareBeauty => 'Warm nude, dusty rose, cocoa and sage',
   BastionTheme.okabeIto => 'Color-blind safe, high clarity',
   BastionTheme.nightOps => 'Dim reds on near-black for low light',
+  BastionTheme.holiday => 'Santa, the elf, the snowman and friends in the snow',
 };
 
 /// Black or white, whichever reads better on [fill].
@@ -107,6 +109,11 @@ class _ThemeCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _MiniApp(palette: p),
+                if (theme == BastionTheme.holiday)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Image(image: AssetImage(HolidayScene.asset), excludeFromSemantics: true),
+                  ),
                 const SizedBox(height: NxSpace.xs),
                 Row(
                   children: [
