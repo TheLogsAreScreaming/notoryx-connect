@@ -2586,6 +2586,7 @@
   "okReqDismiss": "Descartar",
   "bgSosTitle": "SOS activo",
   "bgSosBody": "NOTORYX Connect sigue enviando tu SOS hasta que un contacto responda.",
+  "bgSosAnsweredTitle": "SOS respondido",
   "lockPinLabel": "PIN",
   "lockPinWrong": "PIN incorrecto",
   "lockPinOpen": "Abrir con PIN",
