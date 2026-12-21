@@ -640,10 +640,11 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
   }
 
   /// Shows an active SOS on the background service notification, so it is
-  /// clear the app must stay running. A silent SOS never shows.
+  /// clear the app must stay running, and who replied once someone has. A
+  /// silent SOS never shows.
   void _syncSosNotice() {
     if (_background case final BastionForegroundService service) {
-      service.sosActive = trip.sos.shown;
+      service.showSos(active: trip.sos.shown, answeredBy: trip.sos.acknowledgedBy);
     }
   }
 

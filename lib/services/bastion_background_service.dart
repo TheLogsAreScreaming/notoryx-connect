@@ -51,19 +51,24 @@ class BastionHeartbeatWatch {
 class BastionForegroundService implements BastionBackgroundKeeper {
   bool _initialized = false;
   bool _sosActive = false;
+  String? _sosAnsweredBy;
 
   /// Shows an active SOS on the notification while the service runs, so it
-  /// is clear the app keeps working on it. Never set for a silent SOS.
-  set sosActive(bool value) {
-    if (value == _sosActive) return;
-    _sosActive = value;
+  /// is clear the app keeps working on it. Once a contact has replied
+  /// ([answeredBy]) the repeats have stopped, and it says so instead. Never
+  /// set for a silent SOS.
+  void showSos({required bool active, String? answeredBy}) {
+    final by = active ? answeredBy : null;
+    if (active == _sosActive && by == _sosAnsweredBy) return;
+    _sosActive = active;
+    _sosAnsweredBy = by;
     if (!_supported) return;
     unawaited(() async {
       try {
         if (await FlutterForegroundTask.isRunningService) {
           await FlutterForegroundTask.updateService(
-            notificationTitle: _title,
-            notificationText: _text,
+            notificationTitle: title,
+            notificationText: text,
           );
         }
       } catch (error) {
@@ -75,14 +80,21 @@ class BastionForegroundService implements BastionBackgroundKeeper {
   String _radioName = '';
   bool _reconnecting = false;
 
-  String get _title => _sosActive
-      ? BastionText.l.bgSosTitle
+  /// The notification's title right now.
+  @visibleForTesting
+  String get title => _sosActive
+      ? (_sosAnsweredBy == null ? BastionText.l.bgSosTitle : BastionText.l.bgSosAnsweredTitle)
       : _reconnecting
           ? 'Reconnecting to $_radioName…'
           : 'Connected to $_radioName';
 
-  String get _text => _sosActive
-      ? BastionText.l.bgSosBody
+  /// The notification's text right now.
+  @visibleForTesting
+  String get text => _sosActive
+      ? switch (_sosAnsweredBy) {
+          null => BastionText.l.bgSosBody,
+          final by => BastionText.l.homeSosReplied(by),
+        }
       : 'NOTORYX Connect keeps the radio link open in the background.';
   Timer? _heartbeat;
 
@@ -138,8 +150,8 @@ class BastionForegroundService implements BastionBackgroundKeeper {
     if (!_supported) return;
     _radioName = radioName;
     _reconnecting = reconnecting;
-    final title = _title;
-    final text = _text;
+    final title = this.title;
+    final text = this.text;
     try {
       if (await FlutterForegroundTask.isRunningService) {
         await FlutterForegroundTask.updateService(
