@@ -10,6 +10,7 @@ import 'bastion_chat_message.dart';
 import 'bastion_field_alerts.dart';
 import 'bastion_geo.dart';
 import 'bastion_geofences.dart';
+import 'bastion_safety_message.dart';
 import 'meshtastic_channel_url.dart';
 import 'meshtastic_node_database.dart';
 import 'meshtastic_radio_coordinator.dart';
@@ -626,7 +627,7 @@ class AutomationEngine extends ChangeNotifier {
   static bool canTrigger(BastionChatMessage m, DateTime now) {
     if (m.direction != BastionMessageDirection.incoming || m.isReaction) return false;
     final t = m.text.trimLeft();
-    if (t.startsWith(marker.trim()) || t.startsWith('[NOTORYX')) return false;
+    if (t.startsWith(marker.trim()) || t.startsWith('[NOTORYX') || SafetyMessage.parse(t) != null) return false;
     return now.difference(m.timestamp).abs() <= maxAge;
   }
 

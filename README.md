@@ -82,6 +82,7 @@ The app has five tabs: **Home**, **Chats**, **Nodes**, **Map** and **More**. **M
 - **Check in** with one tap (I'm OK, At camp, Delayed, Heading back). It goes to every trip contact as a direct message with time, position and battery, and the **check-in delivery map** shows who it reached.
 - **Hold for SOS** sends to your trip contacts and optionally a channel, repeats while respecting the channel's airtime, stops when a contact answers, and **I'm safe** sends an all-clear.
 - **SOS relay** (off by default): when a NOTORYX SOS on a channel reaches you with no hops left, or your radio is set not to rebroadcast, your radio passes it on once.
+- **An SOS from another NOTORYX app** stands out in the chat and notifies you even with the app open. An all clear says so, and a drill is always marked as a drill.
 - **Team setup:** channels, radio settings and trip contacts in one QR code, so a group is ready in one scan.
 - **Track log:** record where you go, export it as GPX, and get a warning when you stray from it.
 - **Team view:** each trip contact's freshness, distance, direction and battery, 24-hour trails, **day replay** of team positions, **zone alerts** when people arrive or leave, and **off-route alerts**.

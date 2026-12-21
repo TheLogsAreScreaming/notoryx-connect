@@ -2650,5 +2650,14 @@
   "commonWorking": "En cours…",
   "commonLoading": "Chargement…",
   "commonSaving": "Enregistrement…",
-  "mapListShortcutTip": "{title} (L)"
+  "mapListShortcutTip": "{title} (L)",
+  "safetySos": "SOS",
+  "safetyAllClear": "Fin d'alerte",
+  "safetyDrill": "Exercice, pas une vraie urgence",
+  "safetySosBeacon": "Signal de détresse. L'expéditeur ne peut peut-être pas répondre.",
+  "safetyAllClearBeacon": "L'expéditeur a arrêté son signal de détresse et dit qu'il va bien.",
+  "safetyDrillBeacon": "Un signal d'exercice. Personne n'a besoin d'aide.",
+  "safetySosFrom": "SOS de {name}",
+  "safetyAllClearFrom": "Fin d'alerte de {name}",
+  "safetyDrillFrom": "Exercice de {name}, pas une vraie urgence"
 }

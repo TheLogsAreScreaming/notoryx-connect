@@ -77,7 +77,8 @@ class _ChatsPageState extends State<BastionChatsPage> {
     final m = s.last;
     if (m == null) return l.chatsNoMessagesYet;
     if (m.direction == BastionMessageDirection.outgoing) return l.chatsYouPrefix(m.text);
-    return s.conversation.isChannel ? '${_nodeName(m.from)}: ${m.text}' : m.text;
+    final text = m.isReaction ? m.text : safetyPreview(l, m.text);
+    return s.conversation.isChannel ? '${_nodeName(m.from)}: $text' : text;
   }
 
   String _when(DateTime t, DateTime now) =>

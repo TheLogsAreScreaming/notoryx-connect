@@ -6,15 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'bastion_chat_message.dart';
 import 'bastion_field_alerts.dart';
+import 'bastion_safety_message.dart';
 import '../l10n/bastion_text.dart';
 
-/// Check-in choices, in the order the buttons show them. These exact words
-/// go on air and other NOTORYX apps read them, so they are never translated
-/// ("Need help" matches the status other NOTORYX apps already receive).
-const checkInLabels = ["I'm OK", 'At camp', 'Delayed', 'Heading back', 'Need help', 'Pick me up'];
-
-/// Check-ins that ask for help, shown in the danger colour.
-const urgentCheckInLabels = {'Need help', 'Pick me up'};
+export 'bastion_safety_message.dart';
 
 /// Time between the first SOS repeats.
 const sosRepeatInterval = Duration(minutes: 5);
@@ -309,23 +304,8 @@ String sosText(DateTime at, {double? latitude, double? longitude, int? battery})
     _withExtras('[NOTORYX SOS] Need help | ${_stamp(at)} UTC',
         latitude: latitude, longitude: longitude, battery: battery, sayNoPosition: true);
 
-const _checkInTag = '[NOTORYX Check-in] ';
-const _sosTag = '[NOTORYX SOS]';
-const _okRequestTag = '[NOTORYX Check] Are you OK?';
-
-/// The "Are you OK?" request. Its own tag, so apps that read check-ins never
-/// mistake the question for an answer.
-String okRequestText(DateTime at) => '$_okRequestTag | ${_stamp(at)} UTC';
-
-/// Whether [text] is an "Are you OK?" request.
-bool isOkRequest(String text) => text.startsWith(_okRequestTag);
-
-/// The status word of a check-in message, or null for any other text.
-String? checkInLabelOf(String text) {
-  if (!text.startsWith(_checkInTag)) return null;
-  final label = text.substring(_checkInTag.length).split(' | ').first.trim();
-  return label.isEmpty ? null : label;
-}
+/// The "Are you OK?" request, in the form every NOTORYX app reads.
+String okRequestText(DateTime at) => '[NOTORYX Check-in] Are you OK? | ${_stamp(at)} UTC';
 
 /// Sent once when an SOS is stopped and the sender said they are safe.
 String sosAllClearText(DateTime at) => '[NOTORYX SOS] All clear | ${_stamp(at)} UTC';
@@ -738,7 +718,9 @@ class BastionTripController extends ChangeNotifier {
     for (final m in _radio.messages) {
       if (m.direction != BastionMessageDirection.incoming || m.to != me) continue;
       if (!answers.containsKey(m.from) || m.timestamp.isBefore(sweep.at)) continue;
-      if (isOkRequest(m.text)) continue;
+      // A question or a practice beacon says nothing about how they are.
+      final kind = SafetyMessage.parse(m.text)?.kind;
+      if (kind == SafetyKind.okRequest || kind == SafetyKind.drill) continue;
       // The latest answer wins: "I'm OK" then "Need help" means help.
       answers[m.from] = checkInLabelOf(m.text) ?? m.text;
     }
@@ -835,8 +817,8 @@ class BastionTripController extends ChangeNotifier {
   }
 
   /// The trip contact who answered the SOS: a direct message after it
-  /// started that is not one of their own automatic messages (a check-in,
-  /// their own SOS, an "Are you OK?").
+  /// started that is not one of their own safety messages (a check-in, their
+  /// own SOS or beacon, an "Are you OK?").
   String? _sosReply() {
     final started = _sos.startedAt;
     final me = _radio.localNodeNum;
@@ -846,9 +828,7 @@ class BastionTripController extends ChangeNotifier {
           m.to == me &&
           _plan.members.contains(m.from) &&
           !m.timestamp.isBefore(started) &&
-          !isOkRequest(m.text) &&
-          checkInLabelOf(m.text) == null &&
-          !m.text.startsWith(_sosTag)) {
+          SafetyMessage.parse(m.text) == null) {
         return _radio.nodeName(m.from);
       }
     }

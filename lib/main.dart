@@ -92,6 +92,8 @@ import 'backdrop_page.dart';
 import 'battery_watch_page.dart';
 import 'mesh_activity_page.dart';
 import 'antenna_hunt_page.dart';
+import 'services/bastion_safety_message.dart';
+import 'services/bastion_safety_words.dart';
 import 'services/bastion_sos_relay.dart';
 import 'services/bastion_trail_store.dart';
 import 'trail_routing_page.dart';

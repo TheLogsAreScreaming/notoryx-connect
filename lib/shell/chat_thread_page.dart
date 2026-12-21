@@ -616,6 +616,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     final type = Theme.of(context).textTheme;
     final outgoing = message.direction == BastionMessageDirection.outgoing;
     final mentioned = !outgoing && radio.mentionsMe(message.text);
+    final safety = outgoing ? null : SafetyMessage.parse(message.text);
+    final sos = safety?.kind == SafetyKind.sos;
     final pinned = radio.chatMarks.isPinned(message);
     final failed = message.deliveryState == BastionDeliveryState.failed;
     final statusColor = failed
@@ -623,12 +625,16 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
         : message.deliveryState == BastionDeliveryState.delivered
             ? NxStatusColors.of(context).success
             : scheme.onSurfaceVariant;
-    final background = mentioned
+    final background = sos
+        ? scheme.errorContainer
+        : mentioned
         ? scheme.primaryContainer
         : outgoing
             ? scheme.secondaryContainer
             : scheme.surfaceContainerHigh;
-    final foreground = mentioned
+    final foreground = sos
+        ? scheme.onErrorContainer
+        : mentioned
         ? scheme.onPrimaryContainer
         : outgoing
             ? scheme.onSecondaryContainer
@@ -657,7 +663,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                 bottomStart: Radius.circular(outgoing ? 16 : 4),
                 bottomEnd: Radius.circular(outgoing ? 4 : 16),
               ),
-              side: mentioned ? BorderSide(color: scheme.primary, width: 1.5) : BorderSide.none,
+              side: sos
+                  ? BorderSide(color: scheme.error, width: 1.5)
+                  : mentioned ? BorderSide(color: scheme.primary, width: 1.5) : BorderSide.none,
             ),
             child: Semantics(
               onTapHint: l.chatsReactHint,
@@ -674,9 +682,11 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                     if (!outgoing && conversation.isChannel)
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         Flexible(child: Text(_nodeName(message.from),
-                            style: type.labelLarge?.copyWith(color: mentioned ? foreground : scheme.primary))),
+                            style: type.labelLarge?.copyWith(color: mentioned || sos ? foreground : scheme.primary))),
                         SentinelFlag(message.from),
                       ]),
+                    if (safety != null && safetyTitle(l, safety) != null)
+                      _SafetyHeader(message: safety, foreground: foreground),
                     Text(message.text, style: type.bodyLarge?.copyWith(color: foreground)),
                     if (isSarnegMessage(message.text))
                       SarnegDecodeLine(text: message.text, at: message.timestamp, color: foreground),
@@ -1325,3 +1335,40 @@ class _LinkPreviewCard extends StatelessWidget {
       );
 }
 
+/// Says what a received SOS, all clear or drill is, above the message as it
+/// was sent. The icon and words carry the meaning, not the colour alone.
+class _SafetyHeader extends StatelessWidget {
+  const _SafetyHeader({required this.message, required this.foreground});
+
+  final SafetyMessage message;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final type = Theme.of(context).textTheme;
+    final explanation = safetyExplanation(l, message);
+    return Padding(
+      key: ValueKey('chat-safety-${message.kind.name}'),
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(
+            switch (message.kind) {
+              SafetyKind.sos => Icons.sos,
+              SafetyKind.allClear => Icons.check_circle_outline,
+              _ => Icons.info_outline,
+            },
+            size: 20,
+            color: foreground,
+          ),
+          const SizedBox(width: 6),
+          Flexible(child: Text(safetyTitle(l, message)!,
+              style: type.titleMedium?.copyWith(color: foreground, fontWeight: FontWeight.w800))),
+        ]),
+        if (explanation != null)
+          Text(explanation, style: type.bodyMedium?.copyWith(color: foreground)),
+      ]),
+    );
+  }
+}

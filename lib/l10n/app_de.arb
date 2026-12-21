@@ -2650,5 +2650,14 @@
   "commonWorking": "Wird bearbeitet…",
   "commonLoading": "Wird geladen…",
   "commonSaving": "Wird gespeichert…",
-  "mapListShortcutTip": "{title} (L)"
+  "mapListShortcutTip": "{title} (L)",
+  "safetySos": "SOS",
+  "safetyAllClear": "Entwarnung",
+  "safetyDrill": "Übung, kein echter Notfall",
+  "safetySosBeacon": "Notsignal. Der Absender kann möglicherweise nicht antworten.",
+  "safetyAllClearBeacon": "Der Absender hat sein Notsignal beendet und meldet, dass alles in Ordnung ist.",
+  "safetyDrillBeacon": "Ein Notsignal zur Übung. Niemand braucht Hilfe.",
+  "safetySosFrom": "SOS von {name}",
+  "safetyAllClearFrom": "Entwarnung von {name}",
+  "safetyDrillFrom": "Übung von {name}, kein echter Notfall"
 }
