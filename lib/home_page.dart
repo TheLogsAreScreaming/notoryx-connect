@@ -15,6 +15,7 @@ import 'services/bastion_preferences.dart';
 import 'services/bastion_radio_policy.dart';
 import 'services/bastion_telemetry_history.dart';
 import 'services/bastion_radio_notice.dart';
+import 'services/bastion_safety_words.dart';
 import 'services/bastion_trip.dart';
 import 'services/meshtastic_radio_coordinator.dart';
 import 'theme/notoryx_theme.dart';
@@ -681,17 +682,17 @@ class _OkSweepCardState extends State<_OkSweepCard> {
                 leading: Icon(
                   e.value == null
                       ? Icons.hourglass_empty
-                      : urgentCheckInLabels.contains(e.value)
+                      : isUrgentAnswer(e.value!)
                           ? Icons.priority_high
                           : Icons.check_circle_outline,
                   color: e.value == null
                       ? scheme.onSurfaceVariant
-                      : urgentCheckInLabels.contains(e.value)
+                      : isUrgentAnswer(e.value!)
                           ? scheme.error
                           : scheme.primary,
                 ),
                 title: Text(widget.radio.nodeName(e.key)),
-                subtitle: Text(e.value ?? l.okSweepNoAnswer),
+                subtitle: Text(e.value == null ? l.okSweepNoAnswer : safetyPreview(l, e.value!)),
               ),
           ],
           if (_error != null)

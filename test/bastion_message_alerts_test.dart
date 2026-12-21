@@ -98,6 +98,43 @@ void main() {
     expect(alerts.shown, isEmpty);
   });
 
+  MeshtasticTextMessage safety(String text, {int to = 0x1234, int channel = 0, bool replayed = false}) =>
+      MeshtasticTextMessage(
+          packetId: 7, from: 0xabcdef01, to: to, channel: channel, text: text, replayed: replayed);
+
+  test('a received SOS notifies urgently and says it is one, even with the app open', () {
+    radio.inForeground = true;
+    radio.alertIncomingForTest(safety('MECP/0/B01 P05 51.5007,-0.1246 fell on the ridge'));
+    radio.alertIncomingForTest(safety('[NOTORYX SOS] Need help | 2026-12-19 14:05 UTC | No position',
+        to: MeshtasticTextCodec.broadcastNode, channel: 2));
+    expect(alerts.shown, [
+      'DM SOS from !abcdef01: Distress beacon. The sender may not be able to answer.\n'
+          'MECP/0/B01 P05 51.5007,-0.1246 fell on the ridge',
+      'DM SOS from !abcdef01 • channel 2: [NOTORYX SOS] Need help | 2026-12-19 14:05 UTC | No position',
+    ]);
+  });
+
+  test('a drill never reads as an SOS, and an all clear says so', () {
+    radio.inForeground = true;
+    radio.alertIncomingForTest(safety('MECP/0/B01 D01 P05 51.5007,-0.1246'));
+    radio.alertIncomingForTest(safety('MECP/3/B03'));
+    expect(alerts.shown, isEmpty, reason: 'only a real SOS notifies with the app open');
+    radio.inForeground = false;
+    radio.alertIncomingForTest(safety('MECP/0/B01 D01 P05 51.5007,-0.1246',
+        to: MeshtasticTextCodec.broadcastNode, channel: 2));
+    radio.alertIncomingForTest(safety('MECP/3/B03'));
+    expect(alerts.shown, [
+      startsWith('ch2 Drill from !abcdef01, not a real emergency: A practice beacon.'),
+      startsWith('DM All clear from !abcdef01: The sender stopped their beacon'),
+    ]);
+  });
+
+  test('a replayed beacon never alerts', () {
+    radio.inForeground = false;
+    radio.alertIncomingForTest(safety('MECP/0/B01', replayed: true));
+    expect(alerts.shown, isEmpty);
+  });
+
   test('local alerts are a no-op off Android', () async {
     await BastionLocalMessageAlerts().show(
       packetId: 1, sender: 'A', text: 'b', isDirect: true, channel: 0);

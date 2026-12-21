@@ -355,6 +355,26 @@ void main() {
       expect(again.sweepAnswers, isEmpty);
     });
 
+    test('answers from the other apps are read, whatever their capitals', () async {
+      await trip.updatePlan(trip.plan.copyWith(members: [alice, bob]));
+      await trip.startSweep();
+      radio.messages.add(from(alice, '[NOTORYX Check-in] At Camp | 2026-12-19 13:00 UTC', id: 2));
+      radio.messages.add(from(bob, 'MECP/0/B01 fell on the ridge', id: 3));
+      expect(trip.sweepAnswers, {alice: 'At camp', bob: 'MECP/0/B01 fell on the ridge'});
+      expect(isUrgentAnswer(trip.sweepAnswers[bob]!), isTrue);
+      expect(isUrgentAnswer(trip.sweepAnswers[alice]!), isFalse);
+
+      // Their own question or a practice beacon is not an answer.
+      radio.messages.add(from(alice, '[NOTORYX Check-in] Are you OK? | 2026-12-19 13:00 UTC', id: 4, minutes: 2));
+      radio.messages.add(from(bob, 'MECP/0/B01 D01', id: 5, minutes: 2));
+      expect(trip.sweepAnswers, {alice: 'At camp', bob: 'MECP/0/B01 fell on the ridge'});
+    });
+
+    test('a question in the form Connect first used is still a question', () async {
+      radio.messages.add(from(bob, '[NOTORYX Check] Are you OK? | 2026-12-19 13:00 UTC', id: 5));
+      expect(trip.okRequest?.from, bob);
+    });
+
     test('messages from before the question do not count', () async {
       await trip.updatePlan(trip.plan.copyWith(members: [alice]));
       radio.messages.add(from(alice, checkInText("I'm OK", now), id: 2, minutes: -5));
@@ -532,7 +552,9 @@ void main() {
       radio.messages
         ..add(from(alice, checkInText("I'm OK", now), id: 51))
         ..add(from(alice, sosText(now), id: 52))
-        ..add(from(alice, okRequestText(now), id: 53));
+        ..add(from(alice, okRequestText(now), id: 53))
+        ..add(from(alice, 'MECP/0/B01 P05 51.5007,-0.1246', id: 55))
+        ..add(from(alice, 'MECP/3/B03', id: 56));
       now = now.add(const Duration(minutes: 6));
       await trip.tick();
       expect(trip.sos.acknowledgedBy, isNull);

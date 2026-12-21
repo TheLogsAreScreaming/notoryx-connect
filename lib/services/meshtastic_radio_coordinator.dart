@@ -62,6 +62,7 @@ import 'bastion_geofences.dart';
 import 'bastion_node_keys.dart';
 import 'bastion_telemetry_history.dart';
 import 'bastion_trails.dart';
+import 'bastion_safety_words.dart';
 import 'bastion_trip.dart';
 import 'bastion_link_watchdog.dart';
 import 'bastion_preferences.dart';
@@ -3275,21 +3276,39 @@ class MeshtasticRadioCoordinator extends ChangeNotifier
     for (final node in _nodes) {
       if (node.num == message.from) sender = node.displayName;
     }
+    // A received SOS, all clear or drill says so first, and a beacon, whose
+    // text is only codes, is put into words.
+    final l = BastionText.l;
+    final safety = message.isReaction
+        ? null
+        : SafetyMessage.parse(message.text);
+    final title = safety == null ? null : safetyTitleFrom(l, safety, sender);
+    final explanation = safety == null ? null : safetyExplanation(l, safety);
+    final isSos = safety?.kind == SafetyKind.sos;
     if (BastionPreferences.instance.readAloud && !message.isReaction) {
       unawaited(
         _speaker.speak(
-          '${message.isBroadcast ? 'Channel message' : 'Message'} from $sender. ${message.text}',
+          explanation != null
+              ? '$title. $explanation ${safety!.note}'.trim()
+              : '${message.isBroadcast ? 'Channel message' : 'Message'} from $sender. ${message.text}',
         ),
       );
     }
-    if (_inForeground) return;
+    // An SOS notifies even with the app open: its chat may not be on screen.
+    if (_inForeground && !isSos) return;
     unawaited(
       _alerts.show(
         packetId: message.packetId,
-        sender: sender,
-        text: message.text,
-        // A mention gets the same urgent alert as a direct message.
-        isDirect: !message.isBroadcast || mentionsMe(message.text),
+        // An urgent alert shows no channel, so an SOS names its own.
+        sender: isSos && message.isBroadcast
+            ? l.svcFromChannel(title!, message.channel)
+            : title ?? sender,
+        text: explanation == null
+            ? message.text
+            : '$explanation\n${message.text}',
+        // An SOS or a mention gets the same urgent alert as a direct message.
+        isDirect:
+            isSos || !message.isBroadcast || mentionsMe(message.text),
         channel: message.channel,
         replyDestination: message.isBroadcast
             ? MeshtasticTextCodec.broadcastNode

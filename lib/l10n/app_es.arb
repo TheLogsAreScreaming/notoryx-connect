@@ -2650,5 +2650,14 @@
   "commonWorking": "Trabajando…",
   "commonLoading": "Cargando…",
   "commonSaving": "Guardando…",
-  "mapListShortcutTip": "{title} (L)"
+  "mapListShortcutTip": "{title} (L)",
+  "safetySos": "SOS",
+  "safetyAllClear": "Fin de la alerta",
+  "safetyDrill": "Simulacro, no es una emergencia real",
+  "safetySosBeacon": "Señal de socorro. Es posible que el remitente no pueda responder.",
+  "safetyAllClearBeacon": "El remitente detuvo su señal de socorro y dice que está bien.",
+  "safetyDrillBeacon": "Una señal de práctica. Nadie necesita ayuda.",
+  "safetySosFrom": "SOS de {name}",
+  "safetyAllClearFrom": "Fin de la alerta de {name}",
+  "safetyDrillFrom": "Simulacro de {name}, no es una emergencia real"
 }
