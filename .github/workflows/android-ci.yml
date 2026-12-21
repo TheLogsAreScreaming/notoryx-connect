@@ -37,8 +37,18 @@ jobs:
           rm -f test/widget_test.dart
       - name: Verify release signing preparation
         run: python3 test/signing_scripts_test.py
+      - name: Verify Android manifest check
+        run: python3 test/android_manifest_check_test.py
       - name: Prepare permissions
-        run: python3 scripts/prepare_android.py
+        run: |
+          # The SMS sideload variant is prepared in a copy, only to check it.
+          SMS_PROJECT="$RUNNER_TEMP/sms-variant"
+          mkdir -p "$SMS_PROJECT"
+          cp -R android android_overlay android_sms_overlay "$SMS_PROJECT/"
+          (cd "$SMS_PROJECT" && python3 "$GITHUB_WORKSPACE/scripts/prepare_android.py" --sms)
+          python3 scripts/check_android_manifest.py --sms --project "$SMS_PROJECT"
+          python3 scripts/prepare_android.py
+          python3 scripts/check_android_manifest.py
       - name: Install dependencies and icons
         run: |
           flutter pub get --enforce-lockfile
@@ -55,6 +65,8 @@ jobs:
           flutter test --reporter expanded 2>&1 | tee build/ci-diagnostics/tests.log
       - name: Build development APK
         run: flutter build apk --release --target-platform android-arm64
+      - name: Check the merged manifest in the APK
+        run: python3 scripts/check_android_manifest.py --apk build/app/outputs/flutter-apk/app-release.apk
       - name: Verify and document test APK
         run: |
           test -s build/app/outputs/flutter-apk/app-release.apk
