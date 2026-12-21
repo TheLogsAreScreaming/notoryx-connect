@@ -2505,11 +2505,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get homeSosHint =>
-      'Maintenez 2 secondes. Il part vers vos contacts de sortie et se répète toutes les 5 minutes jusqu\'à ce que quelqu\'un réponde.';
+      'Maintenez 2 secondes. Il part vers vos contacts de sortie et se répète jusqu\'à ce que quelqu\'un réponde : toutes les 5 minutes au début, puis plus espacé.';
 
   @override
   String homeSosHintChannel(int channel) {
-    return 'Maintenez 2 secondes. Il part vers vos contacts de sortie et le canal $channel, et se répète toutes les 5 minutes jusqu\'à ce que quelqu\'un réponde.';
+    return 'Maintenez 2 secondes. Il part vers vos contacts de sortie et le canal $channel, et se répète jusqu\'à ce que quelqu\'un réponde : toutes les 5 minutes au début, puis plus espacé.';
   }
 
   @override
@@ -2608,7 +2608,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get homeSosRepeats =>
-      'Votre SOS se répète toutes les 5 minutes jusqu\'à ce que quelqu\'un réponde ou que vous l\'arrêtiez.';
+      'Votre SOS se répète jusqu\'à ce que quelqu\'un réponde ou que vous l\'arrêtiez. Toutes les 5 minutes au début, puis plus espacé. Il continue si l\'app se ferme.';
 
   @override
   String get homeSendSos => 'Envoyer le SOS';
@@ -8615,7 +8615,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get drvGuideListen =>
-      'Un trajet ne fait qu\'écouter : votre radio n\'envoie rien de plus et n\'ajoute aucun trafic au maillage. Les nœuds apparaissent quand ils émettent d\'eux-mêmes.';
+      'Un trajet ne fait qu\'écouter, sauf si vous activez le test d\'émission ou la vérification dans les deux sens : votre radio envoie alors de petits paquets de test espacés. Sinon, il n\'ajoute aucun trafic au maillage. Les nœuds apparaissent quand ils émettent d\'eux-mêmes.';
 
   @override
   String get drvGuideAntennaTitle => 'Antenne';
@@ -9145,6 +9145,116 @@ class AppLocalizationsFr extends AppLocalizations {
   String get drvCovAskUpload => 'Envoyer';
 
   @override
+  String drvCovTestsReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tests d\'émission prêts à envoyer.',
+      one: '1 test d\'émission prêt à envoyer.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drvCovTestsLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tests d\'émission au début ou à la fin sont écartés.',
+      one: '1 test d\'émission au début ou à la fin est écarté.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drvCovTestsKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Résultats des tests d\'émission gardés pour $count zones.',
+      one: 'Résultats des tests d\'émission gardés pour 1 zone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get drvCovLinkMake => 'Créer un lien vers ce trajet';
+
+  @override
+  String get drvCovLinkHelp =>
+      'Toute personne ayant le lien voit les zones envoyées par ce trajet et les jours où il a eu lieu. Vous pouvez le retirer à tout moment.';
+
+  @override
+  String get drvCovLinkMade => 'Lien prêt. Copiez-le ou partagez-le.';
+
+  @override
+  String get drvCovLinkCopy => 'Copier le lien';
+
+  @override
+  String get drvCovLinkCopiedDrive => 'Lien du trajet copié';
+
+  @override
+  String get drvCovLinkShare => 'Partager le lien';
+
+  @override
+  String get drvCovLinkRevoke => 'Retirer le lien';
+
+  @override
+  String get drvCovLinkRevokeQ => 'Retirer ce lien ?';
+
+  @override
+  String get drvCovLinkRevokeBody =>
+      'Dans environ une minute, plus personne ne pourra l\'ouvrir. Vous pourrez créer un nouveau lien plus tard.';
+
+  @override
+  String get drvCovLinkRevoked => 'Lien retiré.';
+
+  @override
+  String get drvCovLinkNeedsUpload =>
+      'Envoyez d\'abord ce trajet à nouveau, puis créez un lien.';
+
+  @override
+  String get drvCovTooMany => 'Trop de demandes. Réessayez dans une minute.';
+
+  @override
+  String get drvCovBoard => 'M\'afficher dans le classement';
+
+  @override
+  String get drvCovBoardOff => 'Désactivé. Vos envois ne sont pas classés.';
+
+  @override
+  String drvCovBoardOn(String handle) {
+    return 'Activé. Affiché comme $handle.';
+  }
+
+  @override
+  String get drvCovBoardUnnamed => 'Cartographe sans nom';
+
+  @override
+  String get drvCovBoardHandle => 'Pseudo du classement (facultatif)';
+
+  @override
+  String get drvCovBoardHandleHelp =>
+      'Affiché dans le classement public, séparé du nom de cartographe. N\'utilisez pas votre vrai nom, un nom de nœud ou un indicatif. Laissez vide pour apparaître comme Cartographe sans nom.';
+
+  @override
+  String get drvCovBoardSave => 'Enregistrer le pseudo';
+
+  @override
+  String get drvCovBoardJoined => 'Vous êtes dans le classement.';
+
+  @override
+  String get drvCovBoardLeft => 'Vous n\'êtes plus dans le classement.';
+
+  @override
+  String get drvCovBoardTaken =>
+      'Ce pseudo est déjà pris. Choisissez-en un autre.';
+
+  @override
+  String get drvCovBoardNodeId =>
+      'Cela ressemble à un ID de nœud. Choisissez un autre pseudo.';
+
+  @override
   String get pdCoverage => 'Partage de couverture';
 
   @override
@@ -9372,4 +9482,452 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get rsLicensedOnly =>
       'Cette bande est réservée aux opérateurs titulaires d\'une licence (radioamateurs). Utilisez-la seulement si vous en avez une.';
+
+  @override
+  String get drvTx => 'Test d\'émission (envoie)';
+
+  @override
+  String get drvTxSub =>
+      'Désactivé par défaut. Envoie un tout petit paquet que seuls les nœuds les plus proches retransmettent, au plus une fois par minute, après 25 m de déplacement et 3 fois par carré de 100 m. Votre radio indique ensuite si un nœud proche l\'a retransmis, ce qui prouve que votre propre signal atteint le maillage ici. Se met en pause si le canal est chargé ou si le GPS est imprécis.';
+
+  @override
+  String get drvTxChannel => 'Canal des tests';
+
+  @override
+  String get drvTxModeNew => 'Nouvelles zones';
+
+  @override
+  String get drvTxModeRetest => 'Retester';
+
+  @override
+  String get drvTxModeSub =>
+      'Nouvelles zones ignore les carrés de 100 m entendus ces 7 derniers jours. Retester teste partout.';
+
+  @override
+  String get drvTxWaiting => 'En attente du rapport de la radio…';
+
+  @override
+  String get drvTxReady => 'Les tests sont envoyés pendant vos déplacements.';
+
+  @override
+  String get drvTxRough => 'En pause : le GPS n\'est pas encore assez précis.';
+
+  @override
+  String drvTxResults(int heard, int missed) {
+    return 'Entendus : $heard • non entendus : $missed';
+  }
+
+  @override
+  String get drvShowTests => 'Afficher les résultats des tests';
+
+  @override
+  String get drvShowTestsSub =>
+      'Contour plein avec une coche : le dernier test ici a été entendu. Contour en tirets avec une croix : rien n\'a été entendu.';
+
+  @override
+  String drvTestsSummary(int reached, int missed) {
+    return 'Carrés testés : $reached entendus, $missed non entendus';
+  }
+
+  @override
+  String get drvShowGaps => 'Afficher les zones à parcourir';
+
+  @override
+  String get drvShowGapsSub =>
+      'Contour en pointillés : carrés voisins de carrés déjà cartographiés et encore inconnus, ou carrés non parcourus depuis 30 jours. Utilise tous les trajets enregistrés sur ce téléphone.';
+
+  @override
+  String drvGapNearest(String distance, String direction) {
+    return 'Zone la plus proche : $distance $direction';
+  }
+
+  @override
+  String get drvGapNone => 'Aucune zone à parcourir à moins de 3 km.';
+
+  @override
+  String drvGapsCount(int unmapped, int stale) {
+    return 'Zones à moins de 3 km : $unmapped nouvelles, $stale à refaire';
+  }
+
+  @override
+  String drvNewGround(int squares) {
+    return 'Nouvelles zones : $squares carrés non couverts lors des trajets précédents';
+  }
+
+  @override
+  String get drvStatNewGround => 'Nouvelles zones';
+
+  @override
+  String get drvRelayTitle => 'Qui a relayé pour vous';
+
+  @override
+  String get drvRelaySub =>
+      'Nœuds qui ont retransmis des paquets vers votre radio pendant ce trajet. La radio ne donne que les deux derniers caractères de l\'ID du relais, les noms sont donc une estimation d\'après les nœuds entendus directement.';
+
+  @override
+  String get drvRelayEmpty =>
+      'Aucun paquet relayé avec indication du relais pendant ce trajet. Les anciens micrologiciels ne l\'indiquent pas.';
+
+  @override
+  String drvRelayOneOf(String names) {
+    return 'L\'un de : $names';
+  }
+
+  @override
+  String drvRelayUnknown(String suffix) {
+    return 'Nœud inconnu se terminant par $suffix';
+  }
+
+  @override
+  String drvRelayLine(int packets, String snr) {
+    return '$packets paquets • SNR moyen $snr dB';
+  }
+
+  @override
+  String drvCovRetryWaiting(int count, String time) {
+    return 'En attente d\'envoi : $count. Ils partiront seuls dès que la carte sera joignable. Prochain essai à $time.';
+  }
+
+  @override
+  String get drvCovRetryNow => 'Réessayer maintenant';
+
+  @override
+  String homeSosNextOpen(int sends, String time) {
+    return 'Envoyé $sends fois. Prochain envoi à $time. Il se répète jusqu\'à ce qu\'un contact réponde, de plus en plus espacé.';
+  }
+
+  @override
+  String get homeSosWaiting =>
+      'En attente d\'une radio. Le SOS part dès qu\'une radio est connectée.';
+
+  @override
+  String get homeLinkSilentTitle => 'Connectée mais silencieuse';
+
+  @override
+  String homeLinkSilentBody(int minutes) {
+    return 'Rien n\'arrive de la radio depuis $minutes min. Elle ne répond peut-être plus. Les messages risquent de ne pas passer.';
+  }
+
+  @override
+  String get homeLinkReconnect => 'Reconnecter';
+
+  @override
+  String get homeConnectedSilent => 'Connectée mais silencieuse';
+
+  @override
+  String get okSweepSend => 'Demander à l\'équipe : ça va ?';
+
+  @override
+  String get okSweepHint =>
+      'Envoie une question à vos contacts de sortie. Ceux qui ont répondu, et les autres, s\'affichent ici.';
+
+  @override
+  String okSweepAskedAt(String time) {
+    return 'Demandé à $time';
+  }
+
+  @override
+  String okSweepAnswered(int answered, int total) {
+    return '$answered sur $total ont répondu';
+  }
+
+  @override
+  String get okSweepNoAnswer => 'Pas encore de réponse';
+
+  @override
+  String get okSweepClear => 'Effacer';
+
+  @override
+  String okReqTitle(String name) {
+    return '$name demande : ça va ?';
+  }
+
+  @override
+  String get okReqBody => 'Votre réponse ne va qu\'à cette personne.';
+
+  @override
+  String get okReqDismiss => 'Ignorer';
+
+  @override
+  String get bgSosTitle => 'SOS actif';
+
+  @override
+  String get bgSosBody =>
+      'NOTORYX Connect continue d\'envoyer votre SOS jusqu\'à ce qu\'un contact réponde.';
+
+  @override
+  String get bgSosAnsweredTitle => 'SOS : réponse reçue';
+
+  @override
+  String get lockPinLabel => 'Code PIN';
+
+  @override
+  String get lockPinWrong => 'Code PIN incorrect';
+
+  @override
+  String get lockPinOpen => 'Ouvrir avec le code';
+
+  @override
+  String get pinTitle => 'Code PIN de l\'app';
+
+  @override
+  String get pinOnSub =>
+      'L\'écran de verrouillage s\'ouvre aussi avec votre code.';
+
+  @override
+  String get pinOffSub =>
+      'Ouvrez l\'écran de verrouillage avec un code en plus du verrouillage du téléphone.';
+
+  @override
+  String get pinSet => 'Définir';
+
+  @override
+  String get pinChange => 'Modifier';
+
+  @override
+  String get pinRemove => 'Retirer';
+
+  @override
+  String get pinSetTitle => 'Définir le code de l\'app';
+
+  @override
+  String get pinRule => '4 à 8 chiffres.';
+
+  @override
+  String get pinNew => 'Nouveau code';
+
+  @override
+  String get pinAgain => 'Répétez le code';
+
+  @override
+  String get pinMismatch => 'Les deux codes sont différents.';
+
+  @override
+  String get pinSave => 'Enregistrer';
+
+  @override
+  String get pinReason => 'Modifier le code de NOTORYX Connect';
+
+  @override
+  String get duressTitle => 'Code de contrainte';
+
+  @override
+  String get duressOnSub =>
+      'Ouvre l\'app comme votre code et alerte en silence vos contacts de sortie.';
+
+  @override
+  String get duressOffSub =>
+      'Un second code pour le cas où quelqu\'un vous force à ouvrir l\'app. Définissez d\'abord un code de l\'app.';
+
+  @override
+  String get duressSetTitle => 'Définir le code de contrainte';
+
+  @override
+  String get duressSendsLabel => 'Le code de contrainte envoie';
+
+  @override
+  String get duressSendsSos => 'Un SOS silencieux';
+
+  @override
+  String get duressSendsSosSub =>
+      'Se répète jusqu\'à ce qu\'un contact réponde. Rien ne s\'affiche à l\'écran.';
+
+  @override
+  String get duressSendsMessage => 'Un message avec vos mots';
+
+  @override
+  String get duressMessageLabel => 'Message';
+
+  @override
+  String get duressHint =>
+      'Il part vers vos contacts de sortie, et votre canal SOS si vous en avez un, avec votre position. Dites-leur ce que cela signifie et de ne pas répondre ouvertement.';
+
+  @override
+  String get duressNoContacts =>
+      'Choisissez d\'abord des contacts de sortie, sinon le code de contrainte n\'alerte personne.';
+
+  @override
+  String get duressSaved => 'Enregistré.';
+
+  @override
+  String duressTooLong(int max) {
+    return 'Le message est limité à $max caractères.';
+  }
+
+  @override
+  String get duressRunning => 'SOS silencieux en cours';
+
+  @override
+  String duressRunningSub(int sends) {
+    return 'Envoyé $sends fois. Affiché ici seulement.';
+  }
+
+  @override
+  String get duressStop => 'Arrêter';
+
+  @override
+  String lockPinWait(int seconds) {
+    return 'Trop d\'essais. Réessayez dans $seconds s.';
+  }
+
+  @override
+  String get duressCheck => 'Voir l\'état de l\'alerte';
+
+  @override
+  String get duressCheckSub =>
+      'Demande d\'abord le verrouillage du téléphone ou le code de l\'app.';
+
+  @override
+  String get duressCheckReason => 'Afficher l\'état de l\'alerte';
+
+  @override
+  String get duressCheckTitle => 'Saisissez le code de l\'app';
+
+  @override
+  String get duressNoneRunning => 'Aucune alerte silencieuse en cours.';
+
+  @override
+  String get duressStopQ => 'Arrêter le SOS silencieux ?';
+
+  @override
+  String get duressStopBody =>
+      'Vos contacts de sortie ne recevront plus de répétitions ni de fin d\'alerte. Dites-leur vous-même que vous êtes en sécurité.';
+
+  @override
+  String get mlSearchLabel => 'Rechercher sur la carte';
+
+  @override
+  String get mlSearchHint => 'Nom, ID de nœud, direction ou « faible »';
+
+  @override
+  String mlMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count résultats',
+      one: '1 résultat',
+      zero: 'Aucun résultat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mlSortLabel => 'Ordre';
+
+  @override
+  String get mlSortNearest => 'Les plus proches d\'abord';
+
+  @override
+  String get mlSortRecent => 'Les plus récents d\'abord';
+
+  @override
+  String get mlUpdated =>
+      'La carte a changé depuis que cette liste a été triée. Les lignes restent en place jusqu\'à un nouveau tri.';
+
+  @override
+  String get mlSortAgain => 'Trier à nouveau';
+
+  @override
+  String get mlFairAreas => 'Zones de couverture moyenne';
+
+  @override
+  String mlWeakAreaAt(String where) {
+    return 'Zone faible, $where';
+  }
+
+  @override
+  String mlFairAreaAt(String where) {
+    return 'Zone moyenne, $where';
+  }
+
+  @override
+  String mlWeakAreaN(int n) {
+    return 'Zone faible $n';
+  }
+
+  @override
+  String mlFairAreaN(int n) {
+    return 'Zone moyenne $n';
+  }
+
+  @override
+  String get mlRoutes => 'Routes radio récentes';
+
+  @override
+  String mlRouteTo(String name) {
+    return 'Route radio vers $name';
+  }
+
+  @override
+  String get mlRouteNoAnswer => 'Pas de réponse : aucune route radio trouvée';
+
+  @override
+  String mlTraced(String ago) {
+    return 'tracée $ago';
+  }
+
+  @override
+  String get mlRoutesNote =>
+      'Les routes radio sont les radios par lesquelles un message est passé, pas un chemin sur le terrain.';
+
+  @override
+  String get mlStale => 'ancien';
+
+  @override
+  String mlApprox(String distance) {
+    return 'approximative, à $distance près';
+  }
+
+  @override
+  String get homeSosConfirmHint => 'Demande une confirmation avant l\'envoi';
+
+  @override
+  String get commonWorking => 'En cours…';
+
+  @override
+  String get commonLoading => 'Chargement…';
+
+  @override
+  String get commonSaving => 'Enregistrement…';
+
+  @override
+  String mapListShortcutTip(String title) {
+    return '$title (L)';
+  }
+
+  @override
+  String get safetySos => 'SOS';
+
+  @override
+  String get safetyAllClear => 'Fin d\'alerte';
+
+  @override
+  String get safetyDrill => 'Exercice, pas une vraie urgence';
+
+  @override
+  String get safetySosBeacon =>
+      'Signal de détresse. L\'expéditeur ne peut peut-être pas répondre.';
+
+  @override
+  String get safetyAllClearBeacon =>
+      'L\'expéditeur a arrêté son signal de détresse et dit qu\'il va bien.';
+
+  @override
+  String get safetyDrillBeacon =>
+      'Un signal d\'exercice. Personne n\'a besoin d\'aide.';
+
+  @override
+  String safetySosFrom(String name) {
+    return 'SOS de $name';
+  }
+
+  @override
+  String safetyAllClearFrom(String name) {
+    return 'Fin d\'alerte de $name';
+  }
+
+  @override
+  String safetyDrillFrom(String name) {
+    return 'Exercice de $name, pas une vraie urgence';
+  }
 }

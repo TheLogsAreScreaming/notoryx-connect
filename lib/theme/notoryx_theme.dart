@@ -344,7 +344,8 @@ abstract final class NotoryxTheme {
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
-        indicatorColor: c.primary.withValues(alpha: .18),
+        indicatorColor:
+            c.surface == BastionTheme.holiday.palette.bg ? c.primaryContainer : c.primary.withValues(alpha: .18),
         indicatorShape: const StadiumBorder(),
         elevation: 0,
         height: 64,

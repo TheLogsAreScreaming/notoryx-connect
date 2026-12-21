@@ -2500,11 +2500,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get homeSosHint =>
-      '2 Sekunden halten. Es geht an Ihre Tourkontakte und wird alle 5 Minuten wiederholt, bis jemand antwortet.';
+      '2 Sekunden halten. Es geht an Ihre Tourkontakte und wird wiederholt, bis jemand antwortet: anfangs alle 5 Minuten, dann seltener.';
 
   @override
   String homeSosHintChannel(int channel) {
-    return '2 Sekunden halten. Es geht an Ihre Tourkontakte und Kanal $channel und wird alle 5 Minuten wiederholt, bis jemand antwortet.';
+    return '2 Sekunden halten. Es geht an Ihre Tourkontakte und Kanal $channel und wird wiederholt, bis jemand antwortet: anfangs alle 5 Minuten, dann seltener.';
   }
 
   @override
@@ -2603,7 +2603,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get homeSosRepeats =>
-      'Ihr SOS wird alle 5 Minuten wiederholt, bis jemand antwortet oder Sie es beenden.';
+      'Ihr SOS wird wiederholt, bis jemand antwortet oder Sie es beenden. Anfangs alle 5 Minuten, dann seltener. Es läuft weiter, wenn die App geschlossen wird.';
 
   @override
   String get homeSendSos => 'SOS senden';
@@ -8612,7 +8612,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get drvGuideListen =>
-      'Eine Fahrt hört nur zu: Dein Funkgerät sendet nichts zusätzlich und belastet das Mesh nicht. Knoten erscheinen, wenn sie von selbst etwas senden.';
+      'Eine Fahrt hört nur zu, außer du schaltest den Sendetest oder die Prüfung in beide Richtungen ein: Dann sendet dein Funkgerät kleine Testpakete in Abständen. Sonst belastet sie das Mesh nicht. Knoten erscheinen, wenn sie von selbst etwas senden.';
 
   @override
   String get drvGuideAntennaTitle => 'Antenne';
@@ -9144,6 +9144,117 @@ class AppLocalizationsDe extends AppLocalizations {
   String get drvCovAskUpload => 'Hochladen';
 
   @override
+  String drvCovTestsReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Sendetests bereit zum Senden.',
+      one: '1 Sendetest bereit zum Senden.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drvCovTestsLeftOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Sendetests am Anfang oder Ende werden weggelassen.',
+      one: '1 Sendetest am Anfang oder Ende wird weggelassen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drvCovTestsKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sendetestergebnisse für $count Gebiete gespeichert.',
+      one: 'Sendetestergebnisse für 1 Gebiet gespeichert.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get drvCovLinkMake => 'Link zu dieser Fahrt erstellen';
+
+  @override
+  String get drvCovLinkHelp =>
+      'Wer den Link hat, sieht die Gebiete, die diese Fahrt hochgeladen hat, und an welchen Tagen sie lief. Du kannst ihn jederzeit entfernen.';
+
+  @override
+  String get drvCovLinkMade => 'Link bereit. Kopiere oder teile ihn.';
+
+  @override
+  String get drvCovLinkCopy => 'Link kopieren';
+
+  @override
+  String get drvCovLinkCopiedDrive => 'Fahrtlink kopiert';
+
+  @override
+  String get drvCovLinkShare => 'Link teilen';
+
+  @override
+  String get drvCovLinkRevoke => 'Link entfernen';
+
+  @override
+  String get drvCovLinkRevokeQ => 'Diesen Link entfernen?';
+
+  @override
+  String get drvCovLinkRevokeBody =>
+      'Nach etwa einer Minute kann ihn niemand mehr öffnen. Du kannst später einen neuen Link erstellen.';
+
+  @override
+  String get drvCovLinkRevoked => 'Link entfernt.';
+
+  @override
+  String get drvCovLinkNeedsUpload =>
+      'Lade diese Fahrt zuerst erneut hoch und erstelle dann einen Link.';
+
+  @override
+  String get drvCovTooMany =>
+      'Zu viele Anfragen. Versuche es in einer Minute erneut.';
+
+  @override
+  String get drvCovBoard => 'Mich in der Bestenliste zeigen';
+
+  @override
+  String get drvCovBoardOff => 'Aus. Deine Uploads werden nicht gewertet.';
+
+  @override
+  String drvCovBoardOn(String handle) {
+    return 'An. Gelistet als $handle.';
+  }
+
+  @override
+  String get drvCovBoardUnnamed => 'Unbenannter Kartierer';
+
+  @override
+  String get drvCovBoardHandle => 'Name in der Bestenliste (optional)';
+
+  @override
+  String get drvCovBoardHandleHelp =>
+      'Wird öffentlich in der Bestenliste gezeigt, getrennt vom Kartierernamen. Verwende nicht deinen echten Namen, einen Knotennamen oder ein Rufzeichen. Leer lassen für Unbenannter Kartierer.';
+
+  @override
+  String get drvCovBoardSave => 'Namen speichern';
+
+  @override
+  String get drvCovBoardJoined => 'Du bist in der Bestenliste.';
+
+  @override
+  String get drvCovBoardLeft => 'Du bist nicht mehr in der Bestenliste.';
+
+  @override
+  String get drvCovBoardTaken =>
+      'Dieser Name ist vergeben. Wähle einen anderen.';
+
+  @override
+  String get drvCovBoardNodeId =>
+      'Das sieht aus wie eine Knotenkennung. Wähle einen anderen Namen.';
+
+  @override
   String get pdCoverage => 'Abdeckung teilen';
 
   @override
@@ -9372,4 +9483,451 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get rsLicensedOnly =>
       'Dieses Band ist nur für lizenzierte Funkamateure. Nutze es nur mit Lizenz.';
+
+  @override
+  String get drvTx => 'Sendetest (sendet)';
+
+  @override
+  String get drvTxSub =>
+      'Standardmäßig aus. Sendet ein sehr kleines Paket, das nur die nächsten Knoten weitergeben, höchstens einmal pro Minute, nach 25 m Bewegung und 3 Mal pro 100-m-Quadrat. Dein Funkgerät meldet dann, ob ein Knoten in der Nähe es weitergegeben hat. Das beweist, dass dein eigenes Signal hier das Mesh erreicht. Pausiert, wenn der Kanal ausgelastet oder das GPS ungenau ist.';
+
+  @override
+  String get drvTxChannel => 'Kanal für Tests';
+
+  @override
+  String get drvTxModeNew => 'Neue Gebiete';
+
+  @override
+  String get drvTxModeRetest => 'Erneut testen';
+
+  @override
+  String get drvTxModeSub =>
+      'Neue Gebiete überspringt 100-m-Quadrate, die in den letzten 7 Tagen gehört wurden. Erneut testen testet überall.';
+
+  @override
+  String get drvTxWaiting => 'Warte auf die Meldung des Funkgeräts…';
+
+  @override
+  String get drvTxReady => 'Tests werden gesendet, während du dich bewegst.';
+
+  @override
+  String get drvTxRough => 'Pausiert: Das GPS ist noch nicht genau genug.';
+
+  @override
+  String drvTxResults(int heard, int missed) {
+    return 'Gehört: $heard • nicht gehört: $missed';
+  }
+
+  @override
+  String get drvShowTests => 'Testergebnisse anzeigen';
+
+  @override
+  String get drvShowTestsSub =>
+      'Durchgehender Rand mit Haken: Der letzte Test hier wurde gehört. Gestrichelter Rand mit Kreuz: Nichts wurde gehört.';
+
+  @override
+  String drvTestsSummary(int reached, int missed) {
+    return 'Getestete Quadrate: $reached gehört, $missed nicht gehört';
+  }
+
+  @override
+  String get drvShowGaps => 'Lücken zum Abfahren anzeigen';
+
+  @override
+  String get drvShowGapsSub =>
+      'Gepunkteter Rand: Quadrate neben bereits erfassten, über die noch nichts bekannt ist, oder Quadrate, die seit 30 Tagen nicht befahren wurden. Nutzt alle auf diesem Telefon gespeicherten Fahrten.';
+
+  @override
+  String drvGapNearest(String distance, String direction) {
+    return 'Nächste Lücke: $distance $direction';
+  }
+
+  @override
+  String get drvGapNone => 'Keine Lücken im Umkreis von 3 km.';
+
+  @override
+  String drvGapsCount(int unmapped, int stale) {
+    return 'Lücken im Umkreis von 3 km: $unmapped neu, $stale erneut abzufahren';
+  }
+
+  @override
+  String drvNewGround(int squares) {
+    return 'Neue Gebiete: $squares Quadrate, die auf keiner früheren Fahrt abgedeckt waren';
+  }
+
+  @override
+  String get drvStatNewGround => 'Neue Gebiete';
+
+  @override
+  String get drvRelayTitle => 'Wer für dich weitergeleitet hat';
+
+  @override
+  String get drvRelaySub =>
+      'Knoten, die auf dieser Fahrt Pakete an dein Funkgerät weitergegeben haben. Das Funkgerät nennt nur die letzten zwei Zeichen der ID, daher sind die Namen eine Schätzung anhand direkt gehörter Knoten.';
+
+  @override
+  String get drvRelayEmpty =>
+      'Keine weitergeleiteten Pakete mit Hinweis auf den Weiterleiter auf dieser Fahrt. Ältere Firmware gibt das nicht an.';
+
+  @override
+  String drvRelayOneOf(String names) {
+    return 'Einer von: $names';
+  }
+
+  @override
+  String drvRelayUnknown(String suffix) {
+    return 'Unbekannter Knoten, endet auf $suffix';
+  }
+
+  @override
+  String drvRelayLine(int packets, String snr) {
+    return '$packets Pakete • mittleres SNR $snr dB';
+  }
+
+  @override
+  String drvCovRetryWaiting(int count, String time) {
+    return 'Warten auf Hochladen: $count. Sie werden von selbst gesendet, sobald die Karte erreichbar ist. Nächster Versuch um $time.';
+  }
+
+  @override
+  String get drvCovRetryNow => 'Jetzt versuchen';
+
+  @override
+  String homeSosNextOpen(int sends, String time) {
+    return '$sends Mal gesendet. Nächstes Mal um $time. Es wird wiederholt, bis ein Kontakt antwortet, mit wachsendem Abstand.';
+  }
+
+  @override
+  String get homeSosWaiting =>
+      'Warte auf ein Funkgerät. Das SOS geht raus, sobald eins verbunden ist.';
+
+  @override
+  String get homeLinkSilentTitle => 'Verbunden, aber stumm';
+
+  @override
+  String homeLinkSilentBody(int minutes) {
+    return 'Seit $minutes Min. kommt nichts vom Funkgerät. Es antwortet vielleicht nicht mehr. Nachrichten kommen eventuell nicht durch.';
+  }
+
+  @override
+  String get homeLinkReconnect => 'Neu verbinden';
+
+  @override
+  String get homeConnectedSilent => 'Verbunden, aber stumm';
+
+  @override
+  String get okSweepSend => 'Team fragen: Alles OK?';
+
+  @override
+  String get okSweepHint =>
+      'Sendet eine Frage an Ihre Tourkontakte. Hier sehen Sie, wer geantwortet hat und wer nicht.';
+
+  @override
+  String okSweepAskedAt(String time) {
+    return 'Gefragt um $time';
+  }
+
+  @override
+  String okSweepAnswered(int answered, int total) {
+    return '$answered von $total haben geantwortet';
+  }
+
+  @override
+  String get okSweepNoAnswer => 'Noch keine Antwort';
+
+  @override
+  String get okSweepClear => 'Leeren';
+
+  @override
+  String okReqTitle(String name) {
+    return '$name fragt: Alles OK?';
+  }
+
+  @override
+  String get okReqBody => 'Ihre Antwort geht nur an diese Person.';
+
+  @override
+  String get okReqDismiss => 'Ausblenden';
+
+  @override
+  String get bgSosTitle => 'SOS aktiv';
+
+  @override
+  String get bgSosBody =>
+      'NOTORYX Connect sendet Ihr SOS weiter, bis ein Kontakt antwortet.';
+
+  @override
+  String get bgSosAnsweredTitle => 'SOS beantwortet';
+
+  @override
+  String get lockPinLabel => 'PIN';
+
+  @override
+  String get lockPinWrong => 'Falsche PIN';
+
+  @override
+  String get lockPinOpen => 'Mit PIN öffnen';
+
+  @override
+  String get pinTitle => 'App-PIN';
+
+  @override
+  String get pinOnSub => 'Der Sperrbildschirm öffnet sich auch mit Ihrer PIN.';
+
+  @override
+  String get pinOffSub =>
+      'Den Sperrbildschirm zusätzlich zur Telefonsperre mit einer PIN öffnen.';
+
+  @override
+  String get pinSet => 'Festlegen';
+
+  @override
+  String get pinChange => 'Ändern';
+
+  @override
+  String get pinRemove => 'Entfernen';
+
+  @override
+  String get pinSetTitle => 'App-PIN festlegen';
+
+  @override
+  String get pinRule => '4 bis 8 Ziffern.';
+
+  @override
+  String get pinNew => 'Neue PIN';
+
+  @override
+  String get pinAgain => 'PIN wiederholen';
+
+  @override
+  String get pinMismatch => 'Die beiden PINs sind verschieden.';
+
+  @override
+  String get pinSave => 'Speichern';
+
+  @override
+  String get pinReason => 'PIN von NOTORYX Connect ändern';
+
+  @override
+  String get duressTitle => 'Notfall-PIN';
+
+  @override
+  String get duressOnSub =>
+      'Öffnet die App wie Ihre PIN und alarmiert still Ihre Tourkontakte.';
+
+  @override
+  String get duressOffSub =>
+      'Eine zweite PIN, falls Sie jemand zwingt, die App zu öffnen. Legen Sie zuerst eine App-PIN fest.';
+
+  @override
+  String get duressSetTitle => 'Notfall-PIN festlegen';
+
+  @override
+  String get duressSendsLabel => 'Die Notfall-PIN sendet';
+
+  @override
+  String get duressSendsSos => 'Ein stilles SOS';
+
+  @override
+  String get duressSendsSosSub =>
+      'Wird wiederholt, bis ein Kontakt antwortet. Auf dem Bildschirm erscheint nichts.';
+
+  @override
+  String get duressSendsMessage => 'Eine Nachricht in Ihren Worten';
+
+  @override
+  String get duressMessageLabel => 'Nachricht';
+
+  @override
+  String get duressHint =>
+      'Es geht mit Ihrer Position an Ihre Tourkontakte und, falls festgelegt, an Ihren SOS-Kanal. Sagen Sie ihnen, was es bedeutet, und dass sie nicht offen antworten sollen.';
+
+  @override
+  String get duressNoContacts =>
+      'Wählen Sie zuerst Tourkontakte, sonst alarmiert die Notfall-PIN niemanden.';
+
+  @override
+  String get duressSaved => 'Gespeichert.';
+
+  @override
+  String duressTooLong(int max) {
+    return 'Die Nachricht darf höchstens $max Zeichen haben.';
+  }
+
+  @override
+  String get duressRunning => 'Stilles SOS läuft';
+
+  @override
+  String duressRunningSub(int sends) {
+    return '$sends Mal gesendet. Nur hier zu sehen.';
+  }
+
+  @override
+  String get duressStop => 'Beenden';
+
+  @override
+  String lockPinWait(int seconds) {
+    return 'Zu viele Versuche. Erneut in $seconds s.';
+  }
+
+  @override
+  String get duressCheck => 'Alarmstatus prüfen';
+
+  @override
+  String get duressCheckSub => 'Fragt zuerst nach Telefonsperre oder App-PIN.';
+
+  @override
+  String get duressCheckReason => 'Alarmstatus anzeigen';
+
+  @override
+  String get duressCheckTitle => 'App-PIN eingeben';
+
+  @override
+  String get duressNoneRunning => 'Kein stiller Alarm aktiv.';
+
+  @override
+  String get duressStopQ => 'Stilles SOS beenden?';
+
+  @override
+  String get duressStopBody =>
+      'Ihre Tourkontakte bekommen keine Wiederholungen und keine Entwarnung mehr. Sagen Sie ihnen selbst, dass Sie sicher sind.';
+
+  @override
+  String get mlSearchLabel => 'Karte durchsuchen';
+
+  @override
+  String get mlSearchHint => 'Name, Knoten-ID, Richtung oder „schwach“';
+
+  @override
+  String mlMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Treffer',
+      one: '1 Treffer',
+      zero: 'Keine Treffer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mlSortLabel => 'Reihenfolge';
+
+  @override
+  String get mlSortNearest => 'Nächste zuerst';
+
+  @override
+  String get mlSortRecent => 'Neueste zuerst';
+
+  @override
+  String get mlUpdated =>
+      'Die Karte hat sich geändert, seit diese Liste sortiert wurde. Die Zeilen bleiben, wo sie sind, bis Sie neu sortieren.';
+
+  @override
+  String get mlSortAgain => 'Neu sortieren';
+
+  @override
+  String get mlFairAreas => 'Bereiche mit mittlerer Abdeckung';
+
+  @override
+  String mlWeakAreaAt(String where) {
+    return 'Schwacher Bereich, $where';
+  }
+
+  @override
+  String mlFairAreaAt(String where) {
+    return 'Mittlerer Bereich, $where';
+  }
+
+  @override
+  String mlWeakAreaN(int n) {
+    return 'Schwacher Bereich $n';
+  }
+
+  @override
+  String mlFairAreaN(int n) {
+    return 'Mittlerer Bereich $n';
+  }
+
+  @override
+  String get mlRoutes => 'Letzte Funkrouten';
+
+  @override
+  String mlRouteTo(String name) {
+    return 'Funkroute zu $name';
+  }
+
+  @override
+  String get mlRouteNoAnswer => 'Keine Antwort: keine Funkroute gefunden';
+
+  @override
+  String mlTraced(String ago) {
+    return 'ermittelt $ago';
+  }
+
+  @override
+  String get mlRoutesNote =>
+      'Funkrouten sind die Funkgeräte, über die eine Nachricht lief, kein Weg im Gelände.';
+
+  @override
+  String get mlStale => 'veraltet';
+
+  @override
+  String mlApprox(String distance) {
+    return 'ungefähr, auf $distance genau';
+  }
+
+  @override
+  String get homeSosConfirmHint =>
+      'Fragt vor dem Senden nach einer Bestätigung';
+
+  @override
+  String get commonWorking => 'Wird bearbeitet…';
+
+  @override
+  String get commonLoading => 'Wird geladen…';
+
+  @override
+  String get commonSaving => 'Wird gespeichert…';
+
+  @override
+  String mapListShortcutTip(String title) {
+    return '$title (L)';
+  }
+
+  @override
+  String get safetySos => 'SOS';
+
+  @override
+  String get safetyAllClear => 'Entwarnung';
+
+  @override
+  String get safetyDrill => 'Übung, kein echter Notfall';
+
+  @override
+  String get safetySosBeacon =>
+      'Notsignal. Der Absender kann möglicherweise nicht antworten.';
+
+  @override
+  String get safetyAllClearBeacon =>
+      'Der Absender hat sein Notsignal beendet und meldet, dass alles in Ordnung ist.';
+
+  @override
+  String get safetyDrillBeacon =>
+      'Ein Notsignal zur Übung. Niemand braucht Hilfe.';
+
+  @override
+  String safetySosFrom(String name) {
+    return 'SOS von $name';
+  }
+
+  @override
+  String safetyAllClearFrom(String name) {
+    return 'Entwarnung von $name';
+  }
+
+  @override
+  String safetyDrillFrom(String name) {
+    return 'Übung von $name, kein echter Notfall';
+  }
 }

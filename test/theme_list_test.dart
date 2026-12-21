@@ -18,8 +18,8 @@ Map<String, BastionPalette> allPalettes() => {for (final t in BastionTheme.value
 void main() {
   setUp(() => SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty());
 
-  test('five themes, in order, BLACKOUT first and the default', () {
-    expect(BastionTheme.values.map((t) => t.label), ['BLACKOUT', 'Blaze', 'Bare Beauty', 'Okabe-Ito', 'Night Ops']);
+  test('six themes, in order, BLACKOUT first and the default', () {
+    expect(BastionTheme.values.map((t) => t.label), ['BLACKOUT', 'Blaze', 'Bare Beauty', 'Okabe-Ito', 'Night Ops', 'Holiday']);
     expect(BastionPreferences().appTheme, BastionTheme.blackout.id);
   });
 

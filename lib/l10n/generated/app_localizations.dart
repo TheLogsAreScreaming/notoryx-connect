@@ -4113,13 +4113,13 @@ abstract class AppLocalizations {
   /// No description provided for @homeSosHint.
   ///
   /// In en, this message translates to:
-  /// **'Hold for 2 seconds. It goes to your trip contacts, and repeats every 5 minutes until someone replies.'**
+  /// **'Hold for 2 seconds. It goes to your trip contacts and repeats until someone replies: every 5 minutes at first, then further apart.'**
   String get homeSosHint;
 
   /// No description provided for @homeSosHintChannel.
   ///
   /// In en, this message translates to:
-  /// **'Hold for 2 seconds. It goes to your trip contacts and channel {channel}, and repeats every 5 minutes until someone replies.'**
+  /// **'Hold for 2 seconds. It goes to your trip contacts and channel {channel}, and repeats until someone replies: every 5 minutes at first, then further apart.'**
   String homeSosHintChannel(int channel);
 
   /// No description provided for @homeNotReceived.
@@ -4269,7 +4269,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeSosRepeats.
   ///
   /// In en, this message translates to:
-  /// **'Your SOS repeats every 5 minutes until someone replies or you stop it.'**
+  /// **'Your SOS repeats until someone replies or you stop it. Every 5 minutes at first, then further apart. It carries on if the app closes.'**
   String get homeSosRepeats;
 
   /// No description provided for @homeSendSos.
@@ -13936,7 +13936,7 @@ abstract class AppLocalizations {
   /// No description provided for @drvGuideListen.
   ///
   /// In en, this message translates to:
-  /// **'A drive only listens: your radio sends nothing extra, so it adds no traffic to the mesh. Nodes show up when they send something on their own.'**
+  /// **'A drive only listens unless you turn on the transmit test or the two-way check: then your radio sends small, paced test packets. Otherwise it adds no traffic to the mesh. Nodes show up when they send something on their own.'**
   String get drvGuideListen;
 
   /// No description provided for @drvGuideAntennaTitle.
@@ -14725,6 +14725,162 @@ abstract class AppLocalizations {
   /// **'Upload'**
   String get drvCovAskUpload;
 
+  /// No description provided for @drvCovTestsReady.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transmit test ready to send.} other{{count} transmit tests ready to send.}}'**
+  String drvCovTestsReady(int count);
+
+  /// No description provided for @drvCovTestsLeftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transmit test at the start or end is left out.} other{{count} transmit tests at the start or end are left out.}}'**
+  String drvCovTestsLeftOut(int count);
+
+  /// No description provided for @drvCovTestsKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Transmit test results kept for 1 area.} other{Transmit test results kept for {count} areas.}}'**
+  String drvCovTestsKept(int count);
+
+  /// No description provided for @drvCovLinkMake.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a link to this drive'**
+  String get drvCovLinkMake;
+
+  /// No description provided for @drvCovLinkHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with the link can see the areas this drive uploaded and the days it ran. You can take it down at any time.'**
+  String get drvCovLinkHelp;
+
+  /// No description provided for @drvCovLinkMade.
+  ///
+  /// In en, this message translates to:
+  /// **'Link ready. Copy it or share it.'**
+  String get drvCovLinkMade;
+
+  /// No description provided for @drvCovLinkCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get drvCovLinkCopy;
+
+  /// No description provided for @drvCovLinkCopiedDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Drive link copied'**
+  String get drvCovLinkCopiedDrive;
+
+  /// No description provided for @drvCovLinkShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share link'**
+  String get drvCovLinkShare;
+
+  /// No description provided for @drvCovLinkRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Take link down'**
+  String get drvCovLinkRevoke;
+
+  /// No description provided for @drvCovLinkRevokeQ.
+  ///
+  /// In en, this message translates to:
+  /// **'Take this link down?'**
+  String get drvCovLinkRevokeQ;
+
+  /// No description provided for @drvCovLinkRevokeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Within about a minute, nobody can open it any more. You can make a new link later.'**
+  String get drvCovLinkRevokeBody;
+
+  /// No description provided for @drvCovLinkRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Link taken down.'**
+  String get drvCovLinkRevoked;
+
+  /// No description provided for @drvCovLinkNeedsUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload this drive again first, then make a link.'**
+  String get drvCovLinkNeedsUpload;
+
+  /// No description provided for @drvCovTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many requests. Try again in a minute.'**
+  String get drvCovTooMany;
+
+  /// No description provided for @drvCovBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Show me on the leaderboard'**
+  String get drvCovBoard;
+
+  /// No description provided for @drvCovBoardOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Your uploads are not ranked.'**
+  String get drvCovBoardOff;
+
+  /// No description provided for @drvCovBoardOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Listed as {handle}.'**
+  String drvCovBoardOn(String handle);
+
+  /// No description provided for @drvCovBoardUnnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unnamed mapper'**
+  String get drvCovBoardUnnamed;
+
+  /// No description provided for @drvCovBoardHandle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaderboard handle (optional)'**
+  String get drvCovBoardHandle;
+
+  /// No description provided for @drvCovBoardHandleHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown on the public leaderboard, apart from the mapper name. Don\'t use your real name, a node name or a callsign. Leave empty to show as Unnamed mapper.'**
+  String get drvCovBoardHandleHelp;
+
+  /// No description provided for @drvCovBoardSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save handle'**
+  String get drvCovBoardSave;
+
+  /// No description provided for @drvCovBoardJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'You are on the leaderboard.'**
+  String get drvCovBoardJoined;
+
+  /// No description provided for @drvCovBoardLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'You are off the leaderboard.'**
+  String get drvCovBoardLeft;
+
+  /// No description provided for @drvCovBoardTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'That handle is taken. Pick another one.'**
+  String get drvCovBoardTaken;
+
+  /// No description provided for @drvCovBoardNodeId.
+  ///
+  /// In en, this message translates to:
+  /// **'That looks like a node ID. Pick a handle that isn\'t one.'**
+  String get drvCovBoardNodeId;
+
   /// No description provided for @pdCoverage.
   ///
   /// In en, this message translates to:
@@ -15090,6 +15246,726 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This band is for licensed (amateur radio) operators only. Use it only if you hold a licence.'**
   String get rsLicensedOnly;
+
+  /// No description provided for @drvTx.
+  ///
+  /// In en, this message translates to:
+  /// **'Transmit test (sends)'**
+  String get drvTx;
+
+  /// No description provided for @drvTxSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default. Sends a tiny packet that only the nearest nodes pass on, at most once a minute, after 25 m of movement and 3 times per 100 m square. Your radio then reports whether a nearby node passed it on, which proves your own signal reached the mesh here. Pauses when the channel is busy or GPS is rough.'**
+  String get drvTxSub;
+
+  /// No description provided for @drvTxChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel for tests'**
+  String get drvTxChannel;
+
+  /// No description provided for @drvTxModeNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New ground'**
+  String get drvTxModeNew;
+
+  /// No description provided for @drvTxModeRetest.
+  ///
+  /// In en, this message translates to:
+  /// **'Retest'**
+  String get drvTxModeRetest;
+
+  /// No description provided for @drvTxModeSub.
+  ///
+  /// In en, this message translates to:
+  /// **'New ground skips 100 m squares heard in the last 7 days. Retest tests everywhere.'**
+  String get drvTxModeSub;
+
+  /// No description provided for @drvTxWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the radio to report…'**
+  String get drvTxWaiting;
+
+  /// No description provided for @drvTxReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests are sent as you move.'**
+  String get drvTxReady;
+
+  /// No description provided for @drvTxRough.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused: GPS is not accurate enough yet.'**
+  String get drvTxRough;
+
+  /// No description provided for @drvTxResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Heard: {heard} • not heard: {missed}'**
+  String drvTxResults(int heard, int missed);
+
+  /// No description provided for @drvShowTests.
+  ///
+  /// In en, this message translates to:
+  /// **'Show test results'**
+  String get drvShowTests;
+
+  /// No description provided for @drvShowTestsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid outline with a tick: the latest test here was heard. Dashed outline with a cross: nothing heard.'**
+  String get drvShowTestsSub;
+
+  /// No description provided for @drvTestsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Tested squares: {reached} heard, {missed} not heard'**
+  String drvTestsSummary(int reached, int missed);
+
+  /// No description provided for @drvShowGaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Show gaps to drive'**
+  String get drvShowGaps;
+
+  /// No description provided for @drvShowGapsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Dotted outline: squares next to mapped ones with nothing known yet, or squares not driven for 30 days. Uses every saved drive on this phone.'**
+  String get drvShowGapsSub;
+
+  /// No description provided for @drvGapNearest.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearest gap: {distance} {direction}'**
+  String drvGapNearest(String distance, String direction);
+
+  /// No description provided for @drvGapNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No gaps within 3 km of here.'**
+  String get drvGapNone;
+
+  /// No description provided for @drvGapsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Gaps within 3 km: {unmapped} new, {stale} to drive again'**
+  String drvGapsCount(int unmapped, int stale);
+
+  /// No description provided for @drvNewGround.
+  ///
+  /// In en, this message translates to:
+  /// **'New ground: {squares} squares not covered on any earlier drive'**
+  String drvNewGround(int squares);
+
+  /// No description provided for @drvStatNewGround.
+  ///
+  /// In en, this message translates to:
+  /// **'New ground'**
+  String get drvStatNewGround;
+
+  /// No description provided for @drvRelayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who relayed for you'**
+  String get drvRelayTitle;
+
+  /// No description provided for @drvRelaySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Nodes that passed packets on to your radio on this drive. The radio only gives the last two characters of a relayer\'s ID, so names are a best guess from nodes heard directly.'**
+  String get drvRelaySub;
+
+  /// No description provided for @drvRelayEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No relayed packets with a relayer hint on this drive. Older radio firmware doesn\'t say who relayed.'**
+  String get drvRelayEmpty;
+
+  /// No description provided for @drvRelayOneOf.
+  ///
+  /// In en, this message translates to:
+  /// **'One of: {names}'**
+  String drvRelayOneOf(String names);
+
+  /// No description provided for @drvRelayUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown node ending in {suffix}'**
+  String drvRelayUnknown(String suffix);
+
+  /// No description provided for @drvRelayLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{packets} packets • average SNR {snr} dB'**
+  String drvRelayLine(int packets, String snr);
+
+  /// No description provided for @drvCovRetryWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to upload: {count}. They go by themselves once the map can be reached. Next try at {time}.'**
+  String drvCovRetryWaiting(int count, String time);
+
+  /// No description provided for @drvCovRetryNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Try now'**
+  String get drvCovRetryNow;
+
+  /// No description provided for @homeSosNextOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent {sends} times. Next at {time}. It repeats until a contact replies, further apart over time.'**
+  String homeSosNextOpen(int sends, String time);
+
+  /// No description provided for @homeSosWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a radio. The SOS goes out as soon as one is connected.'**
+  String get homeSosWaiting;
+
+  /// No description provided for @homeLinkSilentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected but silent'**
+  String get homeLinkSilentTitle;
+
+  /// No description provided for @homeLinkSilentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has come in from the radio for {minutes} min. It may have stopped responding. Messages may not be getting through.'**
+  String homeLinkSilentBody(int minutes);
+
+  /// No description provided for @homeLinkReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get homeLinkReconnect;
+
+  /// No description provided for @homeConnectedSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected but silent'**
+  String get homeConnectedSilent;
+
+  /// No description provided for @okSweepSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the team: are you OK?'**
+  String get okSweepSend;
+
+  /// No description provided for @okSweepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends one question to your trip contacts. Who answered, and who hasn\'t, shows here.'**
+  String get okSweepHint;
+
+  /// No description provided for @okSweepAskedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked at {time}'**
+  String okSweepAskedAt(String time);
+
+  /// No description provided for @okSweepAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'{answered} of {total} answered'**
+  String okSweepAnswered(int answered, int total);
+
+  /// No description provided for @okSweepNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer yet'**
+  String get okSweepNoAnswer;
+
+  /// No description provided for @okSweepClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get okSweepClear;
+
+  /// No description provided for @okReqTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} asks: are you OK?'**
+  String okReqTitle(String name);
+
+  /// No description provided for @okReqBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your answer goes back to them only.'**
+  String get okReqBody;
+
+  /// No description provided for @okReqDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get okReqDismiss;
+
+  /// No description provided for @bgSosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS active'**
+  String get bgSosTitle;
+
+  /// No description provided for @bgSosBody.
+  ///
+  /// In en, this message translates to:
+  /// **'NOTORYX Connect keeps sending your SOS until a contact replies.'**
+  String get bgSosBody;
+
+  /// No description provided for @bgSosAnsweredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS answered'**
+  String get bgSosAnsweredTitle;
+
+  /// No description provided for @lockPinLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN'**
+  String get lockPinLabel;
+
+  /// No description provided for @lockPinWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong PIN'**
+  String get lockPinWrong;
+
+  /// No description provided for @lockPinOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open with PIN'**
+  String get lockPinOpen;
+
+  /// No description provided for @pinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App PIN'**
+  String get pinTitle;
+
+  /// No description provided for @pinOnSub.
+  ///
+  /// In en, this message translates to:
+  /// **'The lock screen also opens with your PIN.'**
+  String get pinOnSub;
+
+  /// No description provided for @pinOffSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the lock screen with a PIN as well as the phone lock.'**
+  String get pinOffSub;
+
+  /// No description provided for @pinSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set'**
+  String get pinSet;
+
+  /// No description provided for @pinChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get pinChange;
+
+  /// No description provided for @pinRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get pinRemove;
+
+  /// No description provided for @pinSetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set app PIN'**
+  String get pinSetTitle;
+
+  /// No description provided for @pinRule.
+  ///
+  /// In en, this message translates to:
+  /// **'4 to 8 digits.'**
+  String get pinRule;
+
+  /// No description provided for @pinNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New PIN'**
+  String get pinNew;
+
+  /// No description provided for @pinAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Same PIN again'**
+  String get pinAgain;
+
+  /// No description provided for @pinMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The two PINs are different.'**
+  String get pinMismatch;
+
+  /// No description provided for @pinSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get pinSave;
+
+  /// No description provided for @pinReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the NOTORYX Connect PIN'**
+  String get pinReason;
+
+  /// No description provided for @duressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Duress PIN'**
+  String get duressTitle;
+
+  /// No description provided for @duressOnSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens the app like your PIN and silently alerts your trip contacts.'**
+  String get duressOnSub;
+
+  /// No description provided for @duressOffSub.
+  ///
+  /// In en, this message translates to:
+  /// **'A second PIN for when someone makes you open the app. Set an app PIN first.'**
+  String get duressOffSub;
+
+  /// No description provided for @duressSetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set duress PIN'**
+  String get duressSetTitle;
+
+  /// No description provided for @duressSendsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'The duress PIN sends'**
+  String get duressSendsLabel;
+
+  /// No description provided for @duressSendsSos.
+  ///
+  /// In en, this message translates to:
+  /// **'A silent SOS'**
+  String get duressSendsSos;
+
+  /// No description provided for @duressSendsSosSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats until a contact replies. Nothing shows on screen.'**
+  String get duressSendsSosSub;
+
+  /// No description provided for @duressSendsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'One message in your words'**
+  String get duressSendsMessage;
+
+  /// No description provided for @duressMessageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get duressMessageLabel;
+
+  /// No description provided for @duressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It goes to your trip contacts, and your SOS channel if you set one, with your position. Tell them what it means and not to reply in the open.'**
+  String get duressHint;
+
+  /// No description provided for @duressNoContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose trip contacts first, or the duress PIN has nobody to alert.'**
+  String get duressNoContacts;
+
+  /// No description provided for @duressSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get duressSaved;
+
+  /// No description provided for @duressTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the message to {max} characters.'**
+  String duressTooLong(int max);
+
+  /// No description provided for @duressRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent SOS running'**
+  String get duressRunning;
+
+  /// No description provided for @duressRunningSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent {sends} times. Only shown here.'**
+  String duressRunningSub(int sends);
+
+  /// No description provided for @duressStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get duressStop;
+
+  /// No description provided for @lockPinWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Try again in {seconds} s.'**
+  String lockPinWait(int seconds);
+
+  /// No description provided for @duressCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check alert status'**
+  String get duressCheck;
+
+  /// No description provided for @duressCheckSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks for your phone lock or app PIN first.'**
+  String get duressCheckSub;
+
+  /// No description provided for @duressCheckReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the alert status'**
+  String get duressCheckReason;
+
+  /// No description provided for @duressCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your app PIN'**
+  String get duressCheckTitle;
+
+  /// No description provided for @duressNoneRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'No silent alert is running.'**
+  String get duressNoneRunning;
+
+  /// No description provided for @duressStopQ.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the silent SOS?'**
+  String get duressStopQ;
+
+  /// No description provided for @duressStopBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trip contacts get no more repeats and no all clear. Tell them yourself that you are safe.'**
+  String get duressStopBody;
+
+  /// No description provided for @mlSearchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the map'**
+  String get mlSearchLabel;
+
+  /// No description provided for @mlSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name, node ID, direction, or \"weak\"'**
+  String get mlSearchHint;
+
+  /// No description provided for @mlMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No matches} =1{1 match} other{{count} matches}}'**
+  String mlMatches(int count);
+
+  /// No description provided for @mlSortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Order'**
+  String get mlSortLabel;
+
+  /// No description provided for @mlSortNearest.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearest first'**
+  String get mlSortNearest;
+
+  /// No description provided for @mlSortRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Most recent first'**
+  String get mlSortRecent;
+
+  /// No description provided for @mlUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'The map has changed since this list was put in order. Rows stay where they are until you sort again.'**
+  String get mlUpdated;
+
+  /// No description provided for @mlSortAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort again'**
+  String get mlSortAgain;
+
+  /// No description provided for @mlFairAreas.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair coverage areas'**
+  String get mlFairAreas;
+
+  /// No description provided for @mlWeakAreaAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak area, {where}'**
+  String mlWeakAreaAt(String where);
+
+  /// No description provided for @mlFairAreaAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair area, {where}'**
+  String mlFairAreaAt(String where);
+
+  /// No description provided for @mlWeakAreaN.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak area {n}'**
+  String mlWeakAreaN(int n);
+
+  /// No description provided for @mlFairAreaN.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair area {n}'**
+  String mlFairAreaN(int n);
+
+  /// No description provided for @mlRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent radio routes'**
+  String get mlRoutes;
+
+  /// No description provided for @mlRouteTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio route to {name}'**
+  String mlRouteTo(String name);
+
+  /// No description provided for @mlRouteNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer: no radio route found'**
+  String get mlRouteNoAnswer;
+
+  /// No description provided for @mlTraced.
+  ///
+  /// In en, this message translates to:
+  /// **'traced {ago}'**
+  String mlTraced(String ago);
+
+  /// No description provided for @mlRoutesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio routes are the radios a message passed through, not a path on the ground.'**
+  String get mlRoutesNote;
+
+  /// No description provided for @mlStale.
+  ///
+  /// In en, this message translates to:
+  /// **'stale'**
+  String get mlStale;
+
+  /// No description provided for @mlApprox.
+  ///
+  /// In en, this message translates to:
+  /// **'approximate, within {distance}'**
+  String mlApprox(String distance);
+
+  /// Screen-reader hint on the SOS button: activating it opens a confirm dialog instead of the 2-second hold.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks you to confirm before sending'**
+  String get homeSosConfirmHint;
+
+  /// Screen-reader label for a busy spinner while something is being done.
+  ///
+  /// In en, this message translates to:
+  /// **'Working…'**
+  String get commonWorking;
+
+  /// Screen-reader label for a spinner while data loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get commonLoading;
+
+  /// Screen-reader label for the spinner that replaces Save while saving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get commonSaving;
+
+  /// Tooltip for the Map as a list button, naming its keyboard shortcut. Keep the (L): the key is L in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} (L)'**
+  String mapListShortcutTip(String title);
+
+  /// Heading on a received SOS message in a chat.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS'**
+  String get safetySos;
+
+  /// Heading on a received message saying the sender's SOS is over.
+  ///
+  /// In en, this message translates to:
+  /// **'All clear'**
+  String get safetyAllClear;
+
+  /// Heading on a received practice SOS. It must be clear that nobody is in danger.
+  ///
+  /// In en, this message translates to:
+  /// **'Drill, not a real emergency'**
+  String get safetyDrill;
+
+  /// Explains a received automatic distress beacon, whose own text is only codes.
+  ///
+  /// In en, this message translates to:
+  /// **'Distress beacon. The sender may not be able to answer.'**
+  String get safetySosBeacon;
+
+  /// Explains a received message that ends a distress beacon.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender stopped their beacon and says they are OK.'**
+  String get safetyAllClearBeacon;
+
+  /// Explains a received practice distress beacon.
+  ///
+  /// In en, this message translates to:
+  /// **'A practice beacon. Nobody needs help.'**
+  String get safetyDrillBeacon;
+
+  /// Notification title for a received SOS.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS from {name}'**
+  String safetySosFrom(String name);
+
+  /// Notification title when someone's SOS is over.
+  ///
+  /// In en, this message translates to:
+  /// **'All clear from {name}'**
+  String safetyAllClearFrom(String name);
+
+  /// Notification title for a received practice SOS. It must be clear that nobody is in danger.
+  ///
+  /// In en, this message translates to:
+  /// **'Drill from {name}, not a real emergency'**
+  String safetyDrillFrom(String name);
 }
 
 class _AppLocalizationsDelegate

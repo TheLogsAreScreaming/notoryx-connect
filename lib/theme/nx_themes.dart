@@ -18,7 +18,7 @@ abstract final class OkabeIto {
 /// `NotoryxTheme.fromPalette` turns one into the Material color scheme and
 /// status colors, so every screen follows the chosen theme.
 ///
-/// BLACKOUT, the brand look, plus four themes shared with NOTORYX Core.
+/// BLACKOUT, the brand look, plus themes shared with NOTORYX Core.
 class BastionPalette {
   final Brightness brightness;
 
@@ -162,7 +162,8 @@ enum BastionTheme {
   blaze('blaze', 'Blaze'),
   bareBeauty('bare_beauty', 'Bare Beauty'),
   okabeIto('okabe_ito', 'Okabe-Ito'),
-  nightOps('night_ops', 'Night Ops');
+  nightOps('night_ops', 'Night Ops'),
+  holiday('holiday', 'Holiday');
 
   const BastionTheme(this.id, this.label);
 
@@ -182,6 +183,7 @@ enum BastionTheme {
     bareBeauty => _bareBeauty,
     okabeIto => _okabeIto,
     nightOps => _nightOps,
+    holiday => _holiday,
   };
 
   /// Connect's earlier light/dark choices and the theme each now opens as.
@@ -345,4 +347,28 @@ final _nightOps = BastionPalette.derive(
   primaryContainer: const Color(0xFF5A1A16),
   secondaryContainer: const Color(0xFF852722),
   tertiaryContainer: const Color(0xFF3A1218),
+);
+
+// Holiday: evergreen pages, candy red glows, bubbles and selections, and
+// snow-white buttons and text. Its backdrop adds the HolidayScene characters,
+// candy-cane stripe and lights. Buttons are white rather than red, so they
+// never look like SOS.
+final _holiday = BastionPalette.derive(
+  brightness: _dark,
+  bg: const Color(0xFF052616),
+  surface: const Color(0xFF0F4429),
+  ink: const Color(0xFFFFFFFF),
+  muted: const Color(0xFFD3E6DA),
+  accent: const Color(0xFFFFFFFF),
+  onAccent: const Color(0xFFA3142A),
+  secondary: const Color(0xFFFF9AA2),
+  tertiary: const Color(0xFF7BE0A3),
+  signal: const Color(0xFF8BE39B),
+  warn: const Color(0xFFFFC24A),
+  alert: const Color(0xFFFF6459),
+  me: const Color(0xFFB3162C),
+  meInk: const Color(0xFFFFFFFF),
+  primaryContainer: const Color(0xFFA3142A),
+  secondaryContainer: const Color(0xFF1B6B3F),
+  tertiaryContainer: const Color(0xFF7A1A26),
 );

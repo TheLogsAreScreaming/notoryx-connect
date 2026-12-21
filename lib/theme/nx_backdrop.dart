@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../services/bastion_backdrop.dart';
+import 'holiday_scene.dart';
 import 'nx_themes.dart';
 
 /// The theme colours the backdrop glows with, carried on the app theme so
@@ -30,6 +31,9 @@ class NxGlow extends ThemeExtension<NxGlow> {
 
   final Color ground, glow, secondary, tertiary, contour;
   final List<Color>? sparkle;
+
+  /// Whether this is the Holiday theme, which adds its characters.
+  bool get isHoliday => ground == BastionTheme.holiday.palette.bg;
 
   static NxGlow of(BuildContext context) =>
       Theme.of(context).extension<NxGlow>() ?? NxGlow.fromPalette(BastionTheme.fallback.palette);
@@ -98,18 +102,29 @@ class NxBackdropLayer extends StatelessWidget {
       NxScene.nodes || NxScene.more => g.tertiary,
     };
     return ExcludeSemantics(
-      child: RepaintBoundary(
-        child: CustomPaint(
-          painter: NxGlowPainter(
-            scene: scene,
-            ground: g.ground,
-            glow: g.glow,
-            second: second,
-            contour: g.contour,
-            dark: dark,
-            sparkle: g.sparkle,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(
+            child: CustomPaint(
+              painter: NxGlowPainter(
+                scene: scene,
+                ground: g.ground,
+                glow: g.isHoliday ? HolidayScene.glowRed : g.glow,
+                second: g.isHoliday ? HolidayScene.glowRed : second,
+                contour: g.contour,
+                dark: dark,
+                sparkle: g.sparkle,
+              ),
+            ),
           ),
-        ),
+          // Home shows the characters in a HolidayBanner instead.
+          if (g.isHoliday)
+            HolidayScene(
+              characters: scene != NxScene.home,
+              bottomInset: MediaQuery.viewPaddingOf(context).bottom + 72,
+            ),
+        ],
       ),
     );
   }
