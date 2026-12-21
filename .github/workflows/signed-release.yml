@@ -33,6 +33,7 @@ jobs:
           git checkout -- pubspec.lock
           rm -f test/widget_test.dart
           python3 scripts/prepare_android.py
+          python3 scripts/check_android_manifest.py
           python3 scripts/configure_android_signing.py
           flutter pub get --enforce-lockfile
           dart run flutter_launcher_icons
@@ -61,6 +62,7 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --verbose --print-certs "build/signed-package/$NAME.apk" > build/signed-package/SIGNATURE.txt
           python3 scripts/verify_release_package.py "build/signed-package/$NAME.apk" build/signed-package/SIGNATURE.txt
+          python3 scripts/check_android_manifest.py --apk "build/signed-package/$NAME.apk"
           jarsigner -verify "build/signed-package/$NAME.aab"
           (cd build/signed-package && sha256sum "$NAME.apk" "$NAME.aab" > SHA256SUMS.txt)
           printf 'Version: %s\nCommit: %s\nRun: %s\n' "$VERSION" "$GITHUB_SHA" "$GITHUB_RUN_ID" > build/signed-package/BUILD-INFO.txt
