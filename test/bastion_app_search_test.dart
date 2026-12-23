@@ -131,6 +131,18 @@ void main() {
       expect(find.text('Choose file'), findsOneWidget);
     });
 
+    testWidgets('the app lock and PIN settings are found by name', (tester) async {
+      await tester.pumpWidget(const BastionApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('app-search')));
+      await tester.pumpAndSettle();
+      for (final words in ['app lock', 'app pin', 'duress']) {
+        await tester.enterText(find.byKey(const ValueKey('app-search-field')), words);
+        await tester.pumpAndSettle();
+        expect(find.text('Privacy & data'), findsOneWidget, reason: words);
+      }
+    });
+
     testWidgets('a feature on a tab closes search and switches to that tab', (tester) async {
       await tester.pumpWidget(const BastionApp());
       await tester.pumpAndSettle();

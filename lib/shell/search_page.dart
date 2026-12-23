@@ -70,6 +70,7 @@ class _AppSearchPageState extends State<AppSearchPage> {
       f('import-nodes', l.setImportNodes, l.setImportNodesSub, icon: Icons.group_add_outlined,
           page: () => NodeDbImportPage(radio: radio)),
       f('privacy', l.setPrivacy, l.setPrivacySub, icon: Icons.privacy_tip_outlined,
+          keywords: '${l.pvAppLock} ${l.pinTitle} ${l.duressTitle}',
           page: () => PrivacyPage(radio: radio)),
       f('demo', l.setDemo, l.setDemoSub, icon: Icons.play_circle_outline, tab: ShellTab.settings),
       f('doctor', l.toolsDoctor, l.toolsDoctorSub, icon: Icons.medical_services_outlined,
