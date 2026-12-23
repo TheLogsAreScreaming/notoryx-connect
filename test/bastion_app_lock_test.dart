@@ -312,6 +312,29 @@ void main() {
     });
   });
 
+  testWidgets('the duress card asks for an app PIN only while there is none', (tester) async {
+    late BastionAppLock lock;
+    await tester.runAsync(() async {
+      lock = make();
+      await lock.setEnabled(true, 'r');
+    });
+    final radio = BastionDemoRadio(replyDelay: const Duration(hours: 1));
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: SingleChildScrollView(child: DuressPinCard(lock: lock, radio: radio))),
+    ));
+    await tester.pump();
+    expect(find.textContaining('Set an app PIN first.'), findsOneWidget);
+
+    await tester.runAsync(() => lock.setPin('1234', 'r'));
+    await tester.pump();
+    expect(find.textContaining('Set an app PIN first.'), findsNothing);
+    expect(find.text('A second PIN for when someone makes you open the app.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    radio.dispose();
+  });
+
   testWidgets('the duress card hides a silent SOS until the owner confirms, and asks before stopping', (tester) async {
     tester.view.physicalSize = const Size(420, 1600);
     tester.view.devicePixelRatio = 1;

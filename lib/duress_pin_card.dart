@@ -206,7 +206,11 @@ class _DuressPinCardState extends State<DuressPinCard> {
             key: const ValueKey('duress-pin-tile'),
             leading: const Icon(Icons.shield_outlined),
             title: Text(l.duressTitle),
-            subtitle: Text(lock.hasDuressPin ? l.duressOnSub : l.duressOffSub),
+            subtitle: Text(lock.hasDuressPin
+                ? l.duressOnSub
+                : lock.hasPin
+                    ? l.duressOffSub
+                    : '${l.duressOffSub} ${l.duressNeedsPin}'),
             enabled: lock.hasPin,
             trailing: Wrap(spacing: 4, children: [
               TextButton(
