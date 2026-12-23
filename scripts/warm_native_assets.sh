@@ -8,9 +8,16 @@
 # result is cached in .dart_tool, so the tests that follow don't download.
 set -uo pipefail
 
+# Any small test will do: running it is what builds the assets.
+warm_test=test/bastion_geo_test.dart
+if [ ! -f "$warm_test" ]; then
+  echo "::error::$warm_test is gone; point scripts/warm_native_assets.sh at another small test"
+  exit 1
+fi
+
 log="${RUNNER_TEMP:-/tmp}/warm-native-assets.log"
 for wait in 30 60 120 240 0; do
-  flutter test test/bastion_bot_rules_test.dart > "$log" 2>&1
+  flutter test "$warm_test" > "$log" 2>&1
   status=$?
   if ! grep -q 'Building native assets failed' "$log"; then
     # Any other result, pass or fail, is for the real test run to report.
