@@ -1,8 +1,11 @@
 name: NOTORYX iOS Build
 
 # Proves NOTORYX Connect compiles for iOS. The result is NOT signed and can't
-# be installed on a phone: that needs an Apple Developer account, a Team ID
-# and signing secrets.
+# be installed on a phone as it is: a signed build needs an Apple Developer
+# account, a Team ID and signing secrets.
+#
+# The unsigned app is saved as an .ipa artifact for 14 days. A tester can sign
+# it with their own Apple ID (Sideloadly does this) to try it on an iPhone.
 on:
   workflow_dispatch:
   pull_request:
@@ -49,3 +52,18 @@ jobs:
           APP=build/ios/iphoneos/Runner.app
           test -d "$APP"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = com.bastionmesh.connect
+      - name: Pack the unsigned .ipa
+        run: |
+          # 1.0.0+84 becomes 1.0.0-84, as in the Android file names.
+          version=$(sed -n 's/^version: *//p' pubspec.yaml | head -1 | tr '+' '-')
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R build/ios/iphoneos/Runner.app "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "NOTORYX-Connect-$version-ios-unsigned.ipa" Payload
+          ls -l ./*.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NOTORYX-Connect-ios-unsigned
+          path: ${{ runner.temp }}/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 14
