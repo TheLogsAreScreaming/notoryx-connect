@@ -8,6 +8,11 @@ name: NOTORYX iOS Build
 # it with their own Apple ID (Sideloadly does this) to try it on an iPhone.
 on:
   workflow_dispatch:
+  # A fresh fork can't start a workflow by hand until it has run once there,
+  # so a push to this branch starts it too.
+  push:
+    branches:
+      - ci/ios-unsigned-ipa
   pull_request:
     paths:
       - 'scripts/prepare_ios.py'
