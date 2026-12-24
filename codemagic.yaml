@@ -1,0 +1,59 @@
+# Fork only. Builds NOTORYX Connect for iPhone on Codemagic without signing and
+# saves it as an unsigned .ipa. The file can't be installed as it is: a tester
+# signs it with their own Apple ID first (Sideloadly does this).
+#
+# Start it by hand in Codemagic: Start new build, branch ci/ios-unsigned-ipa,
+# workflow "iOS unsigned". Nothing starts on its own and nothing is published.
+#
+# The steps are the ones in .github/workflows/ios-build.yml.
+workflows:
+  ios-unsigned:
+    name: iOS unsigned
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      flutter: 3.47.7
+      xcode: 26.6
+      cocoapods: default
+    scripts:
+      - name: Show the tools
+        script: |
+          set -e
+          xcodebuild -version
+          flutter --version
+      - name: Generate and prepare the iOS project
+        script: |
+          set -e
+          flutter create --no-pub --platforms=ios --org com.bastionmesh --project-name bastion .
+          # flutter create replaces pubspec.lock with a template; restore the committed one.
+          git checkout -- pubspec.lock
+          rm -f test/widget_test.dart
+          flutter pub get --enforce-lockfile
+          # The Podfile only exists once Flutter has configured the iOS build.
+          flutter build ios --config-only --no-codesign
+          python3 scripts/prepare_ios.py
+          # Replace Flutter's blank placeholder with the NOTORYX icon.
+          dart run flutter_launcher_icons -f tool/ios_launcher_icons.yaml
+      - name: Build without signing
+        script: flutter build ios --release --no-codesign
+      - name: Check the app bundle
+        script: |
+          set -e
+          app="$CM_BUILD_DIR/build/ios/iphoneos/Runner.app"
+          test -d "$app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.bastionmesh.connect
+      - name: Pack the unsigned .ipa
+        script: |
+          set -e
+          # 1.0.0+84 becomes 1.0.0-84, as in the Android file names.
+          version=$(sed -n 's/^version: *//p' pubspec.yaml | head -1 | tr '+' '-')
+          out="$CM_BUILD_DIR/build/ios/unsigned"
+          rm -rf "$out"
+          mkdir -p "$out/Payload"
+          cp -R "$CM_BUILD_DIR/build/ios/iphoneos/Runner.app" "$out/Payload/"
+          cd "$out"
+          zip -qry "NOTORYX-Connect-$version-ios-unsigned.ipa" Payload
+          rm -rf Payload
+          ls -l ./*.ipa
+    artifacts:
+      - build/ios/unsigned/*.ipa
