@@ -30,10 +30,18 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-latest
+    # Fork only: macos-15, because this account got no machine for the usual type.
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+      # macos-latest (macOS 26) uses Xcode 26 by default; pick it on macos-15 too.
+      - name: Use Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          test -n "$XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.7'
